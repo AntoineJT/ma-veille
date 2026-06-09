@@ -109,11 +109,33 @@ fn build_sidebar_entries(rss: &[String], builtins: &[String]) -> Vec<SidebarEntr
 }
 
 fn reload_items(db: &Db, app: &mut App) {
+    // Count items per source before reload to detect new arrivals for flash
+    let old_counts: std::collections::HashMap<String, usize> =
+        app.items.iter().fold(std::collections::HashMap::new(), |mut m, i| {
+            *m.entry(i.source_name.clone()).or_insert(0) += 1;
+            m
+        });
+
     // Always load all items — source filtering is applied in-memory by filtered_items()
     match db.load_items(app.show_read, None) {
         Ok(items) => app.items = items,
         Err(e) => eprintln!("[tui] DB load error: {}", e),
     }
+
+    // Flash sources that gained new items
+    let now = std::time::Instant::now();
+    let new_counts: std::collections::HashMap<&str, usize> =
+        app.items.iter().fold(std::collections::HashMap::new(), |mut m, i| {
+            *m.entry(i.source_name.as_str()).or_insert(0) += 1;
+            m
+        });
+    for (src, &new_n) in &new_counts {
+        if new_n > old_counts.get(*src).copied().unwrap_or(0) {
+            app.flash_sources.insert(src.to_string(), now);
+        }
+    }
+    // Expire old flash entries
+    app.flash_sources.retain(|_, t| t.elapsed().as_millis() < 5000);
     match db.source_names_by_kind() {
         Ok((rss, builtins)) => {
             app.sidebar_entries = build_sidebar_entries(&rss, &builtins);
@@ -204,6 +226,9 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
         KeyCode::Char('T') => {
             app.theme = app.theme.toggle();
             app.palette = Palette::from(app.theme);
+        }
+        KeyCode::Char('d') => {
+            app.relative_dates = !app.relative_dates;
         }
         KeyCode::Char('/') => {
             app.filtering = true;

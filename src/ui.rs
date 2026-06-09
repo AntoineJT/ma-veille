@@ -1,4 +1,4 @@
-use chrono::Local;
+use chrono::{Local, Utc};
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},
@@ -64,6 +64,15 @@ fn draw_sources(f: &mut Frame, app: &mut App, area: Rect) {
 
     let section_style = Style::default().fg(app.palette.section_fg);
     let brew_style = Style::default().fg(app.palette.brew_fg);
+    let flash_style = Style::default()
+        .fg(app.palette.unread_dot)
+        .add_modifier(Modifier::BOLD);
+
+    let flash_active = |name: &str| -> bool {
+        app.flash_sources
+            .get(name)
+            .is_some_and(|t| t.elapsed().as_millis() < 1500)
+    };
 
     let rows: Vec<ListItem> = app
         .sidebar_entries
@@ -77,14 +86,15 @@ fn draw_sources(f: &mut Frame, app: &mut App, area: Rect) {
             }
             SidebarEntry::Source(name) => {
                 let (u, t) = counts.get(name.as_str()).copied().unwrap_or((0, 0));
-                ListItem::new(format!("{} ({}/{})", truncate_chars(name, 13), u, t))
+                let label = format!("{} ({}/{})", truncate_chars(name, 13), u, t);
+                let style = if flash_active(name) { flash_style } else { Style::default() };
+                ListItem::new(Span::styled(label, style))
             }
             SidebarEntry::Builtin(name) => {
                 let (u, t) = counts.get(name.as_str()).copied().unwrap_or((0, 0));
-                ListItem::new(Span::styled(
-                    format!("⌘ {} ({}/{})", truncate_chars(name, 11), u, t),
-                    brew_style,
-                ))
+                let label = format!("⌘ {} ({}/{})", truncate_chars(name, 11), u, t);
+                let style = if flash_active(name) { flash_style } else { brew_style };
+                ListItem::new(Span::styled(label, style))
             }
         })
         .collect();
@@ -140,11 +150,7 @@ fn draw_items(f: &mut Frame, app: &mut App, area: Rect) {
                 } else {
                     source_fg
                 };
-                let date = item
-                    .fetched_at
-                    .with_timezone(&Local)
-                    .format("%Y-%m-%d")
-                    .to_string();
+                let date = format_date(item.fetched_at, app.relative_dates);
                 Row::new(vec![
                     Cell::from(Span::styled(dot, dot_style)),
                     Cell::from(Span::styled(item.title.clone(), title_style)),
@@ -254,7 +260,8 @@ fn draw_status(f: &mut Frame, app: &mut App, area: Rect) {
         " [Enter] Confirm  [Esc] Cancel filter ".to_string()
     } else {
         format!(
-            " [j/k] Navigate  [Tab] Switch  [o] Open  [r] Read  [u] Unread  [/] Filter  [T] Theme ({})  [q] Quit",
+            " [j/k] Navigate  [Tab] Switch  [o] Open  [r] Read  [u] Unread  [d] Dates ({})  [/] Filter  [T] Theme ({})  [q] Quit",
+            if app.relative_dates { "rel" } else { "abs" },
             app.theme.name()
         )
     };
@@ -264,6 +271,22 @@ fn draw_status(f: &mut Frame, app: &mut App, area: Rect) {
             .fg(app.palette.status_fg),
     );
     f.render_widget(para, area);
+}
+
+/// Format a UTC datetime as relative ("2h ago") or absolute ("2026-06-10").
+pub fn format_date(dt: chrono::DateTime<Utc>, relative: bool) -> String {
+    if !relative {
+        return dt.with_timezone(&Local).format("%Y-%m-%d").to_string();
+    }
+    let secs = Utc::now().signed_duration_since(dt).num_seconds().max(0);
+    match secs {
+        s if s < 60        => "just now".to_string(),
+        s if s < 3_600     => format!("{}m ago", s / 60),
+        s if s < 86_400    => format!("{}h ago", s / 3_600),
+        s if s < 172_800   => "yesterday".to_string(),
+        s if s < 604_800   => format!("{}d ago", s / 86_400),
+        _                  => dt.with_timezone(&Local).format("%Y-%m-%d").to_string(),
+    }
 }
 
 /// Truncate to `max_chars` Unicode scalar values, appending "…" if truncated.

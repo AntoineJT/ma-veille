@@ -1,3 +1,6 @@
+use std::collections::HashMap;
+use std::time::Instant;
+
 use ratatui::style::Color;
 use ratatui::widgets::{ListState, TableState};
 
@@ -162,6 +165,7 @@ pub struct App {
     pub sidebar_entries: Vec<SidebarEntry>,
     pub source_filter: Option<String>,
     pub show_read: bool,
+    pub relative_dates: bool,
     pub filter_text: String,
     pub filtering: bool,
     pub focus: Focus,
@@ -170,6 +174,8 @@ pub struct App {
     pub detail_scroll: u16,
     pub theme: ThemeMode,
     pub palette: Palette,
+    /// Sources that recently received new items → flash in sidebar for 1.5s
+    pub flash_sources: HashMap<String, Instant>,
 }
 
 impl App {
@@ -194,6 +200,8 @@ impl App {
             detail_scroll: 0,
             theme,
             palette,
+            relative_dates: true,
+            flash_sources: HashMap::new(),
         }
     }
 
