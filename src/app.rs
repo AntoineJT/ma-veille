@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
 use ratatui::style::Color;
@@ -178,6 +178,8 @@ pub struct App {
     pub palette: Palette,
     /// Sources that recently received new items → highlighted in sidebar for 1.5s
     pub highlight_sources: HashMap<String, Instant>,
+    /// Sources excluded from the items list (session-only, highlight still applies)
+    pub hidden_sources: HashSet<String>,
 }
 
 impl App {
@@ -204,6 +206,7 @@ impl App {
             palette,
             relative_dates: true,
             highlight_sources: HashMap::new(),
+            hidden_sources: HashSet::new(),
         }
     }
 
@@ -214,6 +217,9 @@ impl App {
                 if let Some(src) = &self.source_filter
                     && &item.source_name != src
                 {
+                    return false;
+                }
+                if self.hidden_sources.contains(&item.source_name) {
                     return false;
                 }
                 if !self.filter_text.is_empty()
@@ -227,6 +233,15 @@ impl App {
                 true
             })
             .collect()
+    }
+
+    /// Toggle the hidden state of a source by name.
+    pub fn toggle_hidden(&mut self, source: &str) {
+        if self.hidden_sources.contains(source) {
+            self.hidden_sources.remove(source);
+        } else {
+            self.hidden_sources.insert(source.to_string());
+        }
     }
 
     pub fn selected_item(&self) -> Option<&Item> {
@@ -365,6 +380,66 @@ mod tests {
         app.filter_text = "rust".to_string();
         assert_eq!(app.filtered_items().len(), 1);
         assert_eq!(app.filtered_items()[0].id, 1);
+    }
+
+    // ── hidden sources ───────────────────────────────────────────────────────
+
+    #[test]
+    fn toggle_hidden_adds_source() {
+        let mut app = App::new(true, ThemeMode::Dark);
+        app.toggle_hidden("Feed A");
+        assert!(app.hidden_sources.contains("Feed A"));
+    }
+
+    #[test]
+    fn toggle_hidden_removes_source() {
+        let mut app = App::new(true, ThemeMode::Dark);
+        app.toggle_hidden("Feed A");
+        app.toggle_hidden("Feed A");
+        assert!(!app.hidden_sources.contains("Feed A"));
+    }
+
+    #[test]
+    fn filtered_items_excludes_hidden_source() {
+        let mut app = app_with_items(vec![
+            item(1, "A", "visible", false),
+            item(2, "B", "hidden", false),
+        ]);
+        app.toggle_hidden("B");
+        let filtered = app.filtered_items();
+        assert_eq!(filtered.len(), 1);
+        assert_eq!(filtered[0].id, 1);
+    }
+
+    #[test]
+    fn filtered_items_all_hidden_returns_empty() {
+        let mut app = app_with_items(vec![
+            item(1, "A", "one", false),
+            item(2, "A", "two", false),
+        ]);
+        app.toggle_hidden("A");
+        assert!(app.filtered_items().is_empty());
+    }
+
+    #[test]
+    fn filtered_items_unhide_restores_items() {
+        let mut app = app_with_items(vec![item(1, "A", "one", false)]);
+        app.toggle_hidden("A");
+        assert!(app.filtered_items().is_empty());
+        app.toggle_hidden("A");
+        assert_eq!(app.filtered_items().len(), 1);
+    }
+
+    #[test]
+    fn hidden_source_and_highlight_are_independent() {
+        // A source can be hidden (no items shown) and highlighted (new items
+        // notification) at the same time — the two sets are orthogonal.
+        let mut app = App::new(true, ThemeMode::Dark);
+        app.toggle_hidden("Feed A");
+        app.highlight_sources
+            .insert("Feed A".to_string(), std::time::Instant::now());
+        assert!(app.hidden_sources.contains("Feed A"));
+        assert!(app.highlight_sources.contains_key("Feed A"));
     }
 
     // ── navigation ────────────────────────────────────────────────────────────

@@ -235,6 +235,26 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
         KeyCode::Char('d') => {
             app.relative_dates = !app.relative_dates;
         }
+        KeyCode::Char('h') => {
+            if app.focus == Focus::Sources {
+                let idx = app.sources_state.selected().unwrap_or(0);
+                let name = match app.sidebar_entries.get(idx) {
+                    Some(SidebarEntry::Source(n) | SidebarEntry::Builtin(n)) => {
+                        Some(n.clone())
+                    }
+                    _ => None,
+                };
+                if let Some(name) = name {
+                    app.toggle_hidden(&name);
+                    // Deselect source filter if we just hid the active one
+                    if app.source_filter.as_deref() == Some(&name)
+                        && app.hidden_sources.contains(&name)
+                    {
+                        app.source_filter = None;
+                    }
+                }
+            }
+        }
         KeyCode::Char('/') => {
             app.filtering = true;
             app.filter_text.clear();

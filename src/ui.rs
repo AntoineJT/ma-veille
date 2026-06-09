@@ -64,6 +64,7 @@ fn draw_sources(f: &mut Frame, app: &mut App, area: Rect) {
 
     let section_style = Style::default().fg(app.palette.section_fg);
     let brew_style = Style::default().fg(app.palette.brew_fg);
+    let hidden_style = Style::default().fg(app.palette.read_fg);
     let highlight_style = Style::default()
         .fg(app.palette.unread_dot)
         .add_modifier(Modifier::BOLD);
@@ -72,6 +73,25 @@ fn draw_sources(f: &mut Frame, app: &mut App, area: Rect) {
         app.highlight_sources
             .get(name)
             .is_some_and(|t| t.elapsed().as_millis() < HIGHLIGHT_DURATION_MS)
+    };
+
+    // Prefix for hidden sources; highlight overrides the dimmed style.
+    let source_style = |name: &str, default: Style| -> Style {
+        if is_highlighted(name) {
+            highlight_style
+        } else if app.hidden_sources.contains(name) {
+            hidden_style
+        } else {
+            default
+        }
+    };
+
+    let source_prefix = |name: &str, base: &str| -> String {
+        if app.hidden_sources.contains(name) {
+            format!("· {}", base)
+        } else {
+            base.to_string()
+        }
     };
 
     let rows: Vec<ListItem> = app
@@ -86,23 +106,15 @@ fn draw_sources(f: &mut Frame, app: &mut App, area: Rect) {
             }
             SidebarEntry::Source(name) => {
                 let (u, t) = counts.get(name.as_str()).copied().unwrap_or((0, 0));
-                let label = format!("{} ({}/{})", truncate_chars(name, 13), u, t);
-                let style = if is_highlighted(name) {
-                    highlight_style
-                } else {
-                    Style::default()
-                };
-                ListItem::new(Span::styled(label, style))
+                let base = format!("{} ({}/{})", truncate_chars(name, 13), u, t);
+                let label = source_prefix(name, &base);
+                ListItem::new(Span::styled(label, source_style(name, Style::default())))
             }
             SidebarEntry::Builtin(name) => {
                 let (u, t) = counts.get(name.as_str()).copied().unwrap_or((0, 0));
-                let label = format!("⌘ {} ({}/{})", truncate_chars(name, 11), u, t);
-                let style = if is_highlighted(name) {
-                    highlight_style
-                } else {
-                    brew_style
-                };
-                ListItem::new(Span::styled(label, style))
+                let base = format!("⌘ {} ({}/{})", truncate_chars(name, 11), u, t);
+                let label = source_prefix(name, &base);
+                ListItem::new(Span::styled(label, source_style(name, brew_style)))
             }
         })
         .collect();
@@ -268,7 +280,7 @@ fn draw_status(f: &mut Frame, app: &mut App, area: Rect) {
         " [Enter] Confirm  [Esc] Cancel filter ".to_string()
     } else {
         format!(
-            " [j/k] Navigate  [Tab] Switch  [o] Open  [r] Read  [u] Unread  [d] Dates ({})  [/] Filter  [T] Theme ({})  [q] Quit",
+            " [j/k] Navigate  [Tab] Switch  [o] Open  [r] Read  [u] Unread  [h] Hide source  [d] Dates ({})  [/] Filter  [T] Theme ({})  [q] Quit",
             if app.relative_dates { "rel" } else { "abs" },
             app.theme.name()
         )
