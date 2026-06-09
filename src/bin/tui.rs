@@ -1,0 +1,221 @@
+use anyhow::Result;
+use crossterm::{
+    event::{KeyCode, KeyModifiers},
+    execute,
+    terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
+};
+use ma_veille::{
+    app::{App, Focus},
+    config::Config,
+    db::Db,
+    events::{AppEvent, spawn_input_task},
+    ui,
+};
+use ratatui::{Terminal, backend::CrosstermBackend};
+use std::io;
+use std::process::Command;
+use std::time::Duration;
+use tokio::sync::mpsc;
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    let config = Config::load()?;
+    let db = Db::open()?;
+
+    let (tx, mut rx) = mpsc::channel::<AppEvent>(256);
+
+    // Input task: crossterm events → channel
+    let tx_input = tx.clone();
+    spawn_input_task(tx_input);
+
+    // DB poll timer: reload items periodically
+    let tx_poll = tx.clone();
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_secs(5));
+        loop {
+            interval.tick().await;
+            let _ = tx_poll.send(AppEvent::DbPoll).await;
+        }
+    });
+
+    // UI tick for smooth rendering
+    let tx_tick = tx.clone();
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_millis(200));
+        loop {
+            interval.tick().await;
+            let _ = tx_tick.send(AppEvent::Tick).await;
+        }
+    });
+
+    // Setup terminal
+    enable_raw_mode()?;
+    let mut stdout = io::stdout();
+    execute!(stdout, EnterAlternateScreen)?;
+    let backend = CrosstermBackend::new(stdout);
+    let mut terminal = Terminal::new(backend)?;
+
+    let mut app = App::new(config.app.show_read);
+
+    // Initial load
+    reload_items(&db, &mut app);
+
+    let result = run_loop(&mut terminal, &mut app, &mut rx, &db).await;
+
+    // Restore terminal
+    disable_raw_mode()?;
+    execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
+    terminal.show_cursor()?;
+
+    result
+}
+
+async fn run_loop(
+    terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
+    app: &mut App,
+    rx: &mut mpsc::Receiver<AppEvent>,
+    db: &Db,
+) -> Result<()> {
+    loop {
+        terminal.draw(|f| ui::draw(f, app))?;
+
+        let Some(event) = rx.recv().await else { break };
+
+        match event {
+            AppEvent::DbPoll => reload_items(db, app),
+            AppEvent::Tick => {}
+            AppEvent::Terminal(ev) => {
+                if handle_input(ev, app, db) {
+                    break;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn reload_items(db: &Db, app: &mut App) {
+    // Always load all items — source filtering is applied in-memory by filtered_items()
+    match db.load_items(app.show_read, None) {
+        Ok(items) => app.items = items,
+        Err(e) => eprintln!("[tui] DB load error: {}", e),
+    }
+    match db.source_names() {
+        Ok(names) => app.sources = names,
+        Err(e) => eprintln!("[tui] DB source names error: {}", e),
+    }
+    // Keep selection in bounds
+    let len = app.filtered_items().len();
+    if len == 0 {
+        app.items_state.select(None);
+    } else if app.items_state.selected().map_or(true, |i| i >= len) {
+        app.items_state.select(Some(len.saturating_sub(1)));
+    }
+}
+
+fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
+    use crossterm::event::Event;
+
+    let Event::Key(key) = ev else { return false };
+
+    // Filter mode input
+    if app.filtering {
+        match key.code {
+            KeyCode::Esc => {
+                app.filtering = false;
+                app.filter_text.clear();
+            }
+            KeyCode::Enter => {
+                app.filtering = false;
+            }
+            KeyCode::Backspace => {
+                app.filter_text.pop();
+            }
+            KeyCode::Char(c) => {
+                app.filter_text.push(c);
+            }
+            _ => {}
+        }
+        return false;
+    }
+
+    // Quit
+    if key.code == KeyCode::Char('q') && key.modifiers.is_empty() {
+        return true;
+    }
+    if key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL) {
+        return true;
+    }
+
+    match key.code {
+        KeyCode::Tab => {
+            app.focus = match app.focus {
+                Focus::Sources => Focus::Items,
+                Focus::Items => Focus::Detail,
+                Focus::Detail => Focus::Sources,
+            };
+        }
+        KeyCode::Char('j') | KeyCode::Down => match app.focus {
+            Focus::Items => app.next_item(),
+            Focus::Sources => app.next_source(),
+            Focus::Detail => app.detail_scroll = app.detail_scroll.saturating_add(1),
+        },
+        KeyCode::Char('k') | KeyCode::Up => match app.focus {
+            Focus::Items => app.prev_item(),
+            Focus::Sources => app.prev_source(),
+            Focus::Detail => app.detail_scroll = app.detail_scroll.saturating_sub(1),
+        },
+        KeyCode::Char('g') => app.jump_top(),
+        KeyCode::Char('G') => app.jump_bottom(),
+        KeyCode::Char('r') => {
+            if let Some(item) = app.selected_item() {
+                let id = item.id;
+                let new_read = !item.read;
+                if let Err(e) = db.mark_read(id, new_read) {
+                    eprintln!("[tui] mark_read error: {}", e);
+                }
+                if let Some(i) = app.items.iter_mut().find(|x| x.id == id) {
+                    i.read = new_read;
+                }
+            }
+        }
+        KeyCode::Char('u') => {
+            app.show_read = !app.show_read;
+        }
+        KeyCode::Char('/') => {
+            app.filtering = true;
+            app.filter_text.clear();
+        }
+        KeyCode::Char('o') => {
+            if let Some(item) = app.selected_item() {
+                if let Some(url) = item.url.clone() {
+                    let _ = Command::new("open").arg(&url).spawn();
+                }
+            }
+        }
+        KeyCode::Enter => match app.focus {
+            Focus::Sources => {
+                let idx = app.sources_state.selected().unwrap_or(0);
+                app.source_filter = if idx == 0 {
+                    None
+                } else {
+                    app.sources.get(idx - 1).cloned()
+                };
+                app.focus = Focus::Items;
+                app.jump_top();
+                reload_items(db, app);
+            }
+            Focus::Items => {
+                if let Some(item) = app.selected_item() {
+                    if let Some(url) = item.url.clone() {
+                        let _ = Command::new("open").arg(&url).spawn();
+                    }
+                }
+            }
+            Focus::Detail => {}
+        },
+        _ => {}
+    }
+
+    false
+}

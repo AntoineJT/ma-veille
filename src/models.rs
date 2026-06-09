@@ -1,0 +1,38 @@
+use chrono::{DateTime, Utc};
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum SourceKind {
+    Rss,
+    Brew,
+}
+
+impl SourceKind {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            SourceKind::Rss => "rss",
+            SourceKind::Brew => "brew",
+        }
+    }
+
+    pub fn from_str(s: &str) -> Self {
+        match s {
+            "brew" => SourceKind::Brew,
+            _ => SourceKind::Rss,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Item {
+    pub id: i64,
+    /// Dedup key: feed item id, or "brew:formula:NAME" / "brew:cask:NAME"
+    pub guid: String,
+    pub source_name: String,
+    pub title: String,
+    pub url: Option<String>,
+    pub summary: Option<String>,
+    pub published_at: Option<DateTime<Utc>>,
+    pub fetched_at: DateTime<Utc>,
+    pub read: bool,
+    pub kind: SourceKind,
+}
