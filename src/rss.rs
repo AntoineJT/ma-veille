@@ -87,13 +87,16 @@ pub async fn run_rss_task(feeds: Vec<FeedConfig>, db: Db, interval_secs: u64) ->
         for handle in handles {
             match handle.await {
                 Ok(Ok(items)) => {
+                    let mut inserted = 0usize;
                     for item in &items {
-                        if let Err(e) = db.insert_item_if_new(item) {
-                            eprintln!("[rss] DB error: {}", e);
+                        match db.insert_item_if_new(item) {
+                            Ok(true) => inserted += 1,
+                            Ok(false) => {}
+                            Err(e) => eprintln!("[rss] DB error: {}", e),
                         }
                     }
-                    if !items.is_empty() {
-                        eprintln!("[rss] {} new item(s) from feed", items.len());
+                    if inserted > 0 {
+                        eprintln!("[rss] {} new item(s) from feed", inserted);
                     }
                 }
                 Ok(Err(e)) => eprintln!("[rss] Fetch error: {}", e),

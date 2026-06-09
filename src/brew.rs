@@ -68,15 +68,15 @@ fn handle_update(cache_dir: &Path, db: &Db) -> Result<()> {
         .chain(make_brew_items(new_casks, "cask"))
         .collect();
 
+    let mut inserted = 0usize;
     for item in &all_items {
-        db.insert_item_if_new(item)?;
+        if db.insert_item_if_new(item)? {
+            inserted += 1;
+        }
     }
 
-    if !all_items.is_empty() {
-        eprintln!(
-            "[brew] {} new package(s) detected",
-            all_items.len()
-        );
+    if inserted > 0 {
+        eprintln!("[brew] {} new package(s) detected", inserted);
     }
 
     Ok(())

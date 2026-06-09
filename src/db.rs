@@ -48,8 +48,9 @@ impl Db {
         Ok(())
     }
 
-    pub fn insert_item_if_new(&self, item: &Item) -> Result<()> {
-        self.conn.execute(
+    /// Returns true if the item was inserted, false if it already existed.
+    pub fn insert_item_if_new(&self, item: &Item) -> Result<bool> {
+        let rows = self.conn.execute(
             "INSERT OR IGNORE INTO items
                 (guid, source_name, title, url, summary, published_at, fetched_at, read, kind)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8)",
@@ -64,7 +65,7 @@ impl Db {
                 item.kind.as_str(),
             ],
         )?;
-        Ok(())
+        Ok(rows == 1)
     }
 
     pub fn mark_read(&self, id: i64, read: bool) -> Result<()> {
