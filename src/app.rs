@@ -6,6 +6,9 @@ use ratatui::widgets::{ListState, TableState};
 
 use crate::models::Item;
 
+/// How long a sidebar source stays highlighted after receiving new items (ms).
+pub const HIGHLIGHT_DURATION_MS: u128 = 1500;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ThemeMode {
     Dark,
@@ -173,8 +176,8 @@ pub struct App {
     pub detail_scroll: u16,
     pub theme: ThemeMode,
     pub palette: Palette,
-    /// Sources that recently received new items → flash in sidebar for 1.5s
-    pub flash_sources: HashMap<String, Instant>,
+    /// Sources that recently received new items → highlighted in sidebar for 1.5s
+    pub highlight_sources: HashMap<String, Instant>,
 }
 
 impl App {
@@ -200,7 +203,7 @@ impl App {
             theme,
             palette,
             relative_dates: true,
-            flash_sources: HashMap::new(),
+            highlight_sources: HashMap::new(),
         }
     }
 
@@ -272,14 +275,16 @@ impl App {
         if len == 0 {
             return;
         }
-        let mut i = match self.sources_state.selected() {
+        let start = match self.sources_state.selected() {
             Some(i) => (i + 1).min(len - 1),
             None => 0,
         };
-        if matches!(self.sidebar_entries.get(i), Some(SidebarEntry::Header(_))) {
-            i = (i + 1).min(len - 1);
+        // Advance past any consecutive headers; if none found, stay put.
+        if let Some(i) = (start..len)
+            .find(|&j| !matches!(self.sidebar_entries[j], SidebarEntry::Header(_)))
+        {
+            self.sources_state.select(Some(i));
         }
-        self.sources_state.select(Some(i));
     }
 
     pub fn prev_source(&mut self) {
@@ -427,6 +432,43 @@ mod tests {
         app.prev_source();
         // Header at index 1 should be skipped, landing on All at index 0
         assert_eq!(app.sources_state.selected(), Some(0));
+    }
+
+    #[test]
+    fn next_source_does_not_get_stuck_on_trailing_header() {
+        // Regression: old code did (i+1).min(len-1) once — if the next entry was
+        // a Header AND happened to be the last entry, the skip would clamp back to
+        // the same Header and selection would freeze.
+        let mut app = App::new(false, ThemeMode::Dark);
+        app.sidebar_entries = vec![
+            SidebarEntry::All,
+            SidebarEntry::Source("Feed A".to_string()),
+            SidebarEntry::Header("─ Built-in".to_string()), // header at the end
+        ];
+        app.sources_state.select(Some(1)); // on Feed A
+        app.next_source();
+        // Cannot advance past the trailing header — should stay on the last
+        // non-header entry rather than landing on the header.
+        let selected = app.sources_state.selected().unwrap();
+        assert!(
+            !matches!(app.sidebar_entries[selected], SidebarEntry::Header(_)),
+            "next_source must never leave selection on a Header"
+        );
+    }
+
+    #[test]
+    fn next_source_skips_multiple_consecutive_headers() {
+        let mut app = App::new(false, ThemeMode::Dark);
+        app.sidebar_entries = vec![
+            SidebarEntry::All,
+            SidebarEntry::Header("─ Section 1".to_string()),
+            SidebarEntry::Header("─ Section 2".to_string()),
+            SidebarEntry::Source("Feed A".to_string()),
+        ];
+        app.sources_state.select(Some(0));
+        app.next_source();
+        // Both headers at 1 and 2 should be skipped, landing on Feed A at 3
+        assert_eq!(app.sources_state.selected(), Some(3));
     }
 
     // ── theme ─────────────────────────────────────────────────────────────────

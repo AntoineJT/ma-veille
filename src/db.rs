@@ -130,16 +130,6 @@ impl Db {
         Ok(items)
     }
 
-    pub fn source_names(&self) -> Result<Vec<String>> {
-        let mut stmt = self
-            .conn
-            .prepare("SELECT DISTINCT source_name FROM items ORDER BY source_name")?;
-        let names = stmt
-            .query_map([], |row| row.get(0))?
-            .collect::<rusqlite::Result<Vec<String>>>()?;
-        Ok(names)
-    }
-
     /// Returns (rss_sources, builtin_sources) — each sorted alphabetically.
     pub fn source_names_by_kind(&self) -> Result<(Vec<String>, Vec<String>)> {
         let rss = {
@@ -159,26 +149,6 @@ impl Db {
         Ok((rss, builtins))
     }
 
-    pub fn unread_count(&self, source_filter: Option<&str>) -> Result<i64> {
-        match source_filter {
-            None => {
-                let count: i64 =
-                    self.conn
-                        .query_row("SELECT COUNT(*) FROM items WHERE read = 0", [], |r| {
-                            r.get(0)
-                        })?;
-                Ok(count)
-            }
-            Some(src) => {
-                let count: i64 = self.conn.query_row(
-                    "SELECT COUNT(*) FROM items WHERE read = 0 AND source_name = ?1",
-                    params![src],
-                    |r| r.get(0),
-                )?;
-                Ok(count)
-            }
-        }
-    }
 }
 
 pub fn db_path() -> Option<PathBuf> {

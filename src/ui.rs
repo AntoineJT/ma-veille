@@ -8,7 +8,7 @@ use ratatui::{
 };
 use std::collections::HashMap;
 
-use crate::app::{App, Focus, SidebarEntry};
+use crate::app::{App, HIGHLIGHT_DURATION_MS, Focus, SidebarEntry};
 use crate::models::SourceKind;
 
 pub fn draw(f: &mut Frame, app: &mut App) {
@@ -64,14 +64,14 @@ fn draw_sources(f: &mut Frame, app: &mut App, area: Rect) {
 
     let section_style = Style::default().fg(app.palette.section_fg);
     let brew_style = Style::default().fg(app.palette.brew_fg);
-    let flash_style = Style::default()
+    let highlight_style = Style::default()
         .fg(app.palette.unread_dot)
         .add_modifier(Modifier::BOLD);
 
-    let flash_active = |name: &str| -> bool {
-        app.flash_sources
+    let is_highlighted = |name: &str| -> bool {
+        app.highlight_sources
             .get(name)
-            .is_some_and(|t| t.elapsed().as_millis() < 1500)
+            .is_some_and(|t| t.elapsed().as_millis() < HIGHLIGHT_DURATION_MS)
     };
 
     let rows: Vec<ListItem> = app
@@ -87,8 +87,8 @@ fn draw_sources(f: &mut Frame, app: &mut App, area: Rect) {
             SidebarEntry::Source(name) => {
                 let (u, t) = counts.get(name.as_str()).copied().unwrap_or((0, 0));
                 let label = format!("{} ({}/{})", truncate_chars(name, 13), u, t);
-                let style = if flash_active(name) {
-                    flash_style
+                let style = if is_highlighted(name) {
+                    highlight_style
                 } else {
                     Style::default()
                 };
@@ -97,8 +97,8 @@ fn draw_sources(f: &mut Frame, app: &mut App, area: Rect) {
             SidebarEntry::Builtin(name) => {
                 let (u, t) = counts.get(name.as_str()).copied().unwrap_or((0, 0));
                 let label = format!("⌘ {} ({}/{})", truncate_chars(name, 11), u, t);
-                let style = if flash_active(name) {
-                    flash_style
+                let style = if is_highlighted(name) {
+                    highlight_style
                 } else {
                     brew_style
                 };

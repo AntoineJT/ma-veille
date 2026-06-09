@@ -5,7 +5,7 @@ use crossterm::{
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
 use ma_veille::{
-    app::{App, Focus, Palette, SidebarEntry, ThemeMode},
+    app::{App, HIGHLIGHT_DURATION_MS, Focus, Palette, SidebarEntry, ThemeMode},
     config::Config,
     db::Db,
     events::{AppEvent, spawn_input_task},
@@ -109,7 +109,7 @@ fn build_sidebar_entries(rss: &[String], builtins: &[String]) -> Vec<SidebarEntr
 }
 
 fn reload_items(db: &Db, app: &mut App) {
-    // Count items per source before reload to detect new arrivals for flash
+    // Count items per source before reload to detect new arrivals for highlight
     let old_counts: std::collections::HashMap<String, usize> =
         app.items
             .iter()
@@ -124,7 +124,7 @@ fn reload_items(db: &Db, app: &mut App) {
         Err(e) => eprintln!("[tui] DB load error: {}", e),
     }
 
-    // Flash sources that gained new items
+    // Highlight sources that gained new items
     let now = std::time::Instant::now();
     let new_counts: std::collections::HashMap<&str, usize> =
         app.items
@@ -135,12 +135,12 @@ fn reload_items(db: &Db, app: &mut App) {
             });
     for (src, &new_n) in &new_counts {
         if new_n > old_counts.get(*src).copied().unwrap_or(0) {
-            app.flash_sources.insert(src.to_string(), now);
+            app.highlight_sources.insert(src.to_string(), now);
         }
     }
-    // Expire old flash entries
-    app.flash_sources
-        .retain(|_, t| t.elapsed().as_millis() < 5000);
+    // Expire old highlight entries
+    app.highlight_sources
+        .retain(|_, t| t.elapsed().as_millis() < HIGHLIGHT_DURATION_MS);
     match db.source_names_by_kind() {
         Ok((rss, builtins)) => {
             app.sidebar_entries = build_sidebar_entries(&rss, &builtins);
