@@ -1,0 +1,16 @@
+[app]
+poll_interval_secs = 300   # RSS poll interval (seconds)
+show_read = false           # show read items by default
+
+[brew]
+enabled = true              # watch Homebrew for new formulae/casks
+
+# [[feeds]]
+# name    = "This Week in Rust"
+# url     = "https://this-week-in-rust.org/rss.xml"
+# enabled = true
+
+# [[feeds]]
+# name    = "Hacker News"
+# url     = "https://news.ycombinator.com/rss"
+# enabled = true
