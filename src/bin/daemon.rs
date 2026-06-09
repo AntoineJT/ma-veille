@@ -37,10 +37,15 @@ async fn main() -> Result<()> {
         None
     };
 
-    // Wait for either task to finish (they run indefinitely under normal operation)
-    tokio::select! {
-        _ = async { if let Some(h) = rss_handle { let _ = h.await; } } => {},
-        _ = async { if let Some(h) = brew_handle { let _ = h.await; } } => {},
+    // Wait for tasks: None handle → block forever on that branch so the other can run.
+    match (rss_handle, brew_handle) {
+        (Some(rss), Some(brew)) => tokio::select! {
+            _ = rss => {},
+            _ = brew => {},
+        },
+        (Some(rss), None) => { let _ = rss.await; }
+        (None, Some(brew)) => { let _ = brew.await; }
+        (None, None) => {}
     }
 
     drop(db);

@@ -181,6 +181,7 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
         }
         KeyCode::Char('u') => {
             app.show_read = !app.show_read;
+            reload_items(db, app);
         }
         KeyCode::Char('/') => {
             app.filtering = true;

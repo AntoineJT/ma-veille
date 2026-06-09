@@ -20,7 +20,6 @@ pub struct App {
     pub sources_state: ListState,
     pub items_state: TableState,
     pub detail_scroll: u16,
-    pub quit: bool,
 }
 
 impl App {
@@ -40,7 +39,6 @@ impl App {
             sources_state,
             items_state,
             detail_scroll: 0,
-            quit: false,
         }
     }
 

@@ -1,4 +1,5 @@
 use chrono::Local;
+use std::collections::HashMap;
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},
@@ -52,21 +53,25 @@ fn draw_sources(f: &mut Frame, app: &mut App, area: Rect) {
         .borders(Borders::ALL)
         .border_style(focused_border(app.focus.clone(), Focus::Sources));
 
-    let total_unread = app.items.iter().filter(|i| !i.read).count();
-    let total = app.items.len();
+    // Single pass over items to compute all counts — O(N) instead of O(N×M).
+    let mut total_unread = 0usize;
+    let mut counts: HashMap<&str, (usize, usize)> = HashMap::new();
+    for item in &app.items {
+        let entry = counts.entry(item.source_name.as_str()).or_insert((0, 0));
+        entry.1 += 1;
+        if !item.read {
+            entry.0 += 1;
+            total_unread += 1;
+        }
+    }
 
     let mut rows: Vec<ListItem> = vec![
-        ListItem::new(format!("All ({}/{})", total_unread, total)),
+        ListItem::new(format!("All ({}/{})", total_unread, app.items.len())),
     ];
 
     for src in &app.sources {
-        let src_unread = app.items.iter().filter(|i| !i.read && &i.source_name == src).count();
-        let src_total = app.items.iter().filter(|i| &i.source_name == src).count();
-        let label = if src.len() > 14 {
-            format!("{}… ({}/{})", &src[..13], src_unread, src_total)
-        } else {
-            format!("{} ({}/{})", src, src_unread, src_total)
-        };
+        let (src_unread, src_total) = counts.get(src.as_str()).copied().unwrap_or((0, 0));
+        let label = format!("{} ({}/{})", truncate_chars(src, 13), src_unread, src_total);
         rows.push(ListItem::new(label));
     }
 
@@ -217,6 +222,17 @@ fn draw_status(f: &mut Frame, app: &mut App, area: Rect) {
     };
     let para = Paragraph::new(keys).style(Style::default().bg(Color::DarkGray).fg(Color::White));
     f.render_widget(para, area);
+}
+
+/// Truncate to `max_chars` Unicode scalar values, appending "…" if truncated.
+fn truncate_chars(s: &str, max_chars: usize) -> String {
+    let mut chars = s.chars();
+    let truncated: String = chars.by_ref().take(max_chars).collect();
+    if chars.next().is_some() {
+        format!("{}…", truncated)
+    } else {
+        truncated
+    }
 }
 
 fn strip_html(s: &str) -> String {
