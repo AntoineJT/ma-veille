@@ -1,5 +1,4 @@
 use chrono::Local;
-use std::collections::HashMap;
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},
@@ -7,6 +6,7 @@ use ratatui::{
     text::{Line, Span, Text},
     widgets::{Block, Borders, Cell, List, ListItem, Paragraph, Row, Table, Wrap},
 };
+use std::collections::HashMap;
 
 use crate::app::{App, Focus, SidebarEntry};
 use crate::models::SourceKind;
@@ -94,6 +94,7 @@ fn draw_sources(f: &mut Frame, app: &mut App, area: Rect) {
         .highlight_style(
             Style::default()
                 .bg(app.palette.highlight_bg)
+                .fg(app.palette.highlight_fg)
                 .add_modifier(Modifier::BOLD),
         )
         .highlight_symbol("> ");
@@ -147,7 +148,10 @@ fn draw_items(f: &mut Frame, app: &mut App, area: Rect) {
                 Row::new(vec![
                     Cell::from(Span::styled(dot, dot_style)),
                     Cell::from(Span::styled(item.title.clone(), title_style)),
-                    Cell::from(Span::styled(item.source_name.clone(), Style::default().fg(src_color))),
+                    Cell::from(Span::styled(
+                        item.source_name.clone(),
+                        Style::default().fg(src_color),
+                    )),
                     Cell::from(Span::styled(date, Style::default().fg(date_fg))),
                 ])
             })
@@ -163,7 +167,11 @@ fn draw_items(f: &mut Frame, app: &mut App, area: Rect) {
 
     let table = Table::new(rows, widths)
         .block(block)
-        .row_highlight_style(Style::default().bg(app.palette.highlight_bg))
+        .row_highlight_style(
+            Style::default()
+                .bg(app.palette.highlight_bg)
+                .fg(app.palette.highlight_fg),
+        )
         .highlight_symbol("▶ ");
 
     f.render_stateful_widget(table, area, &mut app.items_state);
@@ -198,16 +206,16 @@ fn draw_detail(f: &mut Frame, app: &mut App, area: Rect) {
     let mut lines: Vec<Line> = vec![
         Line::from(vec![
             Span::styled("Title:  ", label_style),
-            Span::styled(item.title.clone(), Style::default().add_modifier(Modifier::BOLD)),
+            Span::styled(
+                item.title.clone(),
+                Style::default().add_modifier(Modifier::BOLD),
+            ),
         ]),
         Line::from(vec![
             Span::styled("Source: ", label_style),
             Span::raw(format!("{} ({})", item.source_name, kind_label)),
         ]),
-        Line::from(vec![
-            Span::styled("Date:   ", label_style),
-            Span::raw(date),
-        ]),
+        Line::from(vec![Span::styled("Date:   ", label_style), Span::raw(date)]),
     ];
 
     if let Some(url) = &item.url {
@@ -247,7 +255,7 @@ fn draw_status(f: &mut Frame, app: &mut App, area: Rect) {
     } else {
         format!(
             " [j/k] Navigate  [Tab] Switch  [o] Open  [r] Read  [u] Unread  [/] Filter  [T] Theme ({})  [q] Quit",
-            if app.theme == crate::app::ThemeMode::Dark { "dark" } else { "light" }
+            app.theme.name()
         )
     };
     let para = Paragraph::new(keys).style(

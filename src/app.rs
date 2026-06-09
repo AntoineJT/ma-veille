@@ -7,13 +7,26 @@ use crate::models::Item;
 pub enum ThemeMode {
     Dark,
     Light,
+    Nineties,
+    Neon,
 }
 
 impl ThemeMode {
     pub fn toggle(self) -> Self {
         match self {
             ThemeMode::Dark => ThemeMode::Light,
-            ThemeMode::Light => ThemeMode::Dark,
+            ThemeMode::Light => ThemeMode::Nineties,
+            ThemeMode::Nineties => ThemeMode::Neon,
+            ThemeMode::Neon => ThemeMode::Dark,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            ThemeMode::Dark => "dark",
+            ThemeMode::Light => "light",
+            ThemeMode::Nineties => "90s",
+            ThemeMode::Neon => "neon",
         }
     }
 }
@@ -22,55 +35,96 @@ impl From<&str> for ThemeMode {
     fn from(s: &str) -> Self {
         match s {
             "light" => ThemeMode::Light,
+            "90s" | "nineties" => ThemeMode::Nineties,
+            "neon" => ThemeMode::Neon,
             _ => ThemeMode::Dark,
         }
     }
 }
 
 pub struct Palette {
-    pub unread_dot:     Color,
-    pub read_fg:        Color,
-    pub source_fg:      Color,
-    pub date_fg:        Color,
+    pub unread_dot: Color,
+    pub read_fg: Color,
+    pub source_fg: Color,
+    pub date_fg: Color,
     pub focused_border: Color,
-    pub url_fg:         Color,
-    pub highlight_bg:   Color,
-    pub status_bg:      Color,
-    pub status_fg:      Color,
-    pub section_fg:     Color,
-    pub brew_fg:        Color,
+    pub url_fg: Color,
+    pub highlight_bg: Color,
+    pub highlight_fg: Color,
+    pub status_bg: Color,
+    pub status_fg: Color,
+    pub section_fg: Color,
+    pub brew_fg: Color,
 }
 
 impl Palette {
     pub fn dark() -> Self {
         Self {
-            unread_dot:     Color::Cyan,
-            read_fg:        Color::DarkGray,
-            source_fg:      Color::Gray,
-            date_fg:        Color::DarkGray,
+            unread_dot: Color::Cyan,
+            read_fg: Color::DarkGray,
+            source_fg: Color::Gray,
+            date_fg: Color::DarkGray,
             focused_border: Color::Cyan,
-            url_fg:         Color::Blue,
-            highlight_bg:   Color::DarkGray,
-            status_bg:      Color::DarkGray,
-            status_fg:      Color::White,
-            section_fg:     Color::DarkGray,
-            brew_fg:        Color::Green,
+            url_fg: Color::Blue,
+            highlight_bg: Color::DarkGray,
+            highlight_fg: Color::Reset,
+            status_bg: Color::DarkGray,
+            status_fg: Color::White,
+            section_fg: Color::DarkGray,
+            brew_fg: Color::Green,
         }
     }
 
     pub fn light() -> Self {
         Self {
-            unread_dot:     Color::Blue,
-            read_fg:        Color::Gray,
-            source_fg:      Color::DarkGray,
-            date_fg:        Color::Gray,
+            unread_dot: Color::Blue,
+            read_fg: Color::Gray,
+            source_fg: Color::DarkGray,
+            date_fg: Color::Gray,
             focused_border: Color::Blue,
-            url_fg:         Color::Blue,
-            highlight_bg:   Color::LightBlue,
-            status_bg:      Color::Blue,
-            status_fg:      Color::White,
-            section_fg:     Color::DarkGray,
-            brew_fg:        Color::Green,
+            url_fg: Color::Blue,
+            highlight_bg: Color::LightBlue,
+            highlight_fg: Color::Reset,
+            status_bg: Color::Blue,
+            status_fg: Color::White,
+            section_fg: Color::DarkGray,
+            brew_fg: Color::Green,
+        }
+    }
+
+    pub fn nineties() -> Self {
+        Self {
+            unread_dot: Color::Magenta,
+            read_fg: Color::DarkGray,
+            source_fg: Color::Cyan,
+            date_fg: Color::Green,
+            focused_border: Color::Magenta,
+            url_fg: Color::Cyan,
+            highlight_bg: Color::Yellow,
+            highlight_fg: Color::Reset,
+            status_bg: Color::Magenta,
+            status_fg: Color::Yellow,
+            section_fg: Color::Red,
+            brew_fg: Color::Green,
+        }
+    }
+
+    pub fn neon() -> Self {
+        // True-color neon palette for light backgrounds.
+        // Hot pink, electric blue, neon purple — requires a true-color terminal.
+        Self {
+            unread_dot: Color::Rgb(255, 230, 0), // neon yellow
+            read_fg: Color::DarkGray,
+            source_fg: Color::Rgb(0, 180, 255), // electric blue
+            date_fg: Color::Rgb(160, 0, 255),   // neon purple
+            focused_border: Color::Rgb(255, 0, 128), // hot pink
+            url_fg: Color::Rgb(0, 180, 255),    // electric blue
+            highlight_bg: Color::Rgb(255, 0, 128), // hot pink
+            highlight_fg: Color::White,
+            status_bg: Color::Rgb(255, 0, 128), // hot pink
+            status_fg: Color::White,
+            section_fg: Color::Rgb(255, 0, 128), // hot pink
+            brew_fg: Color::Rgb(0, 230, 100),    // neon green
         }
     }
 }
@@ -80,6 +134,8 @@ impl From<ThemeMode> for Palette {
         match theme {
             ThemeMode::Dark => Palette::dark(),
             ThemeMode::Light => Palette::light(),
+            ThemeMode::Nineties => Palette::nineties(),
+            ThemeMode::Neon => Palette::neon(),
         }
     }
 }
@@ -88,8 +144,8 @@ impl From<ThemeMode> for Palette {
 pub enum SidebarEntry {
     All,
     Header(String),
-    Source(String),   // RSS feed source
-    Builtin(String),  // non-RSS built-in source (Homebrew, etc.)
+    Source(String),  // RSS feed source
+    Builtin(String), // non-RSS built-in source (Homebrew, etc.)
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -151,7 +207,10 @@ impl App {
                     }
                 }
                 if !self.filter_text.is_empty()
-                    && !item.title.to_lowercase().contains(&self.filter_text.to_lowercase())
+                    && !item
+                        .title
+                        .to_lowercase()
+                        .contains(&self.filter_text.to_lowercase())
                 {
                     return false;
                 }
