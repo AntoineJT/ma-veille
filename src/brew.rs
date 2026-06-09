@@ -98,6 +98,11 @@ pub fn run_brew_watcher(db: Db) -> Result<()> {
     watcher.watch(&formula_path, RecursiveMode::NonRecursive)?;
     watcher.watch(&cask_path, RecursiveMode::NonRecursive)?;
 
+    // Process the current diff immediately so existing new packages are visible on startup.
+    if let Err(e) = handle_update(&cache_dir, &db) {
+        eprintln!("[brew] Error on initial diff: {}", e);
+    }
+
     eprintln!("[brew] Watching {} for updates", cache_dir.display());
 
     for event_result in rx {
