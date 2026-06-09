@@ -19,10 +19,16 @@ pub struct AppConfig {
     pub poll_interval_secs: u64,
     #[serde(default)]
     pub show_read: bool,
+    #[serde(default = "default_theme")]
+    pub theme: String,
 }
 
 fn default_poll_interval() -> u64 {
     300
+}
+
+fn default_theme() -> String {
+    "dark".to_string()
 }
 
 impl Default for AppConfig {
@@ -30,6 +36,7 @@ impl Default for AppConfig {
         Self {
             poll_interval_secs: default_poll_interval(),
             show_read: false,
+            theme: default_theme(),
         }
     }
 }

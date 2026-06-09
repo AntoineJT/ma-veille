@@ -3,12 +3,12 @@ use std::collections::HashMap;
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::{Line, Span, Text},
     widgets::{Block, Borders, Cell, List, ListItem, Paragraph, Row, Table, Wrap},
 };
 
-use crate::app::{App, Focus};
+use crate::app::{App, Focus, SidebarEntry};
 use crate::models::SourceKind;
 
 pub fn draw(f: &mut Frame, app: &mut App) {
@@ -20,9 +20,6 @@ pub fn draw(f: &mut Frame, app: &mut App) {
         .constraints([Constraint::Min(0), Constraint::Length(1)])
         .split(area);
 
-    let main_area = vertical[0];
-    let status_area = vertical[1];
-
     // Horizontal split: sources sidebar | items list | detail pane
     let horizontal = Layout::default()
         .direction(Direction::Horizontal)
@@ -31,17 +28,17 @@ pub fn draw(f: &mut Frame, app: &mut App) {
             Constraint::Percentage(42),
             Constraint::Percentage(40),
         ])
-        .split(main_area);
+        .split(vertical[0]);
 
     draw_sources(f, app, horizontal[0]);
     draw_items(f, app, horizontal[1]);
     draw_detail(f, app, horizontal[2]);
-    draw_status(f, app, status_area);
+    draw_status(f, app, vertical[1]);
 }
 
-fn focused_border(focus: Focus, pane_focus: Focus) -> Style {
-    if focus == pane_focus {
-        Style::default().fg(Color::Cyan)
+fn border_style(app: &App, pane: Focus) -> Style {
+    if app.focus == pane {
+        Style::default().fg(app.palette.focused_border)
     } else {
         Style::default()
     }
@@ -51,33 +48,54 @@ fn draw_sources(f: &mut Frame, app: &mut App, area: Rect) {
     let block = Block::default()
         .title(" Sources ")
         .borders(Borders::ALL)
-        .border_style(focused_border(app.focus.clone(), Focus::Sources));
+        .border_style(border_style(app, Focus::Sources));
 
-    // Single pass over items to compute all counts — O(N) instead of O(N×M).
+    // Single O(N) pass for all counts
     let mut total_unread = 0usize;
     let mut counts: HashMap<&str, (usize, usize)> = HashMap::new();
     for item in &app.items {
-        let entry = counts.entry(item.source_name.as_str()).or_insert((0, 0));
-        entry.1 += 1;
+        let e = counts.entry(item.source_name.as_str()).or_insert((0, 0));
+        e.1 += 1;
         if !item.read {
-            entry.0 += 1;
+            e.0 += 1;
             total_unread += 1;
         }
     }
 
-    let mut rows: Vec<ListItem> = vec![
-        ListItem::new(format!("All ({}/{})", total_unread, app.items.len())),
-    ];
+    let section_style = Style::default().fg(app.palette.section_fg);
+    let brew_style = Style::default().fg(app.palette.brew_fg);
 
-    for src in &app.sources {
-        let (src_unread, src_total) = counts.get(src.as_str()).copied().unwrap_or((0, 0));
-        let label = format!("{} ({}/{})", truncate_chars(src, 13), src_unread, src_total);
-        rows.push(ListItem::new(label));
-    }
+    let rows: Vec<ListItem> = app
+        .sidebar_entries
+        .iter()
+        .map(|entry| match entry {
+            SidebarEntry::All => {
+                ListItem::new(format!("All ({}/{})", total_unread, app.items.len()))
+            }
+            SidebarEntry::Header(title) => {
+                ListItem::new(Span::styled(title.clone(), section_style))
+            }
+            SidebarEntry::Source(name) => {
+                let (u, t) = counts.get(name.as_str()).copied().unwrap_or((0, 0));
+                ListItem::new(format!("{} ({}/{})", truncate_chars(name, 13), u, t))
+            }
+            SidebarEntry::Builtin(name) => {
+                let (u, t) = counts.get(name.as_str()).copied().unwrap_or((0, 0));
+                ListItem::new(Span::styled(
+                    format!("⌘ {} ({}/{})", truncate_chars(name, 11), u, t),
+                    brew_style,
+                ))
+            }
+        })
+        .collect();
 
     let list = List::new(rows)
         .block(block)
-        .highlight_style(Style::default().bg(Color::DarkGray).add_modifier(Modifier::BOLD))
+        .highlight_style(
+            Style::default()
+                .bg(app.palette.highlight_bg)
+                .add_modifier(Modifier::BOLD),
+        )
         .highlight_symbol("> ");
 
     f.render_stateful_widget(list, area, &mut app.sources_state);
@@ -91,7 +109,13 @@ fn draw_items(f: &mut Frame, app: &mut App, area: Rect) {
             " Items ".to_string()
         })
         .borders(Borders::ALL)
-        .border_style(focused_border(app.focus.clone(), Focus::Items));
+        .border_style(border_style(app, Focus::Items));
+
+    let unread_dot_color = app.palette.unread_dot;
+    let read_fg = app.palette.read_fg;
+    let source_fg = app.palette.source_fg;
+    let date_fg = app.palette.date_fg;
+    let brew_fg = app.palette.brew_fg;
 
     // Collect rows without holding a borrow on app (needed for items_state later)
     let rows: Vec<Row> = {
@@ -101,14 +125,19 @@ fn draw_items(f: &mut Frame, app: &mut App, area: Rect) {
             .map(|item| {
                 let dot = if !item.read { "●" } else { " " };
                 let dot_style = if !item.read {
-                    Style::default().fg(Color::Cyan)
+                    Style::default().fg(unread_dot_color)
                 } else {
                     Style::default()
                 };
                 let title_style = if !item.read {
                     Style::default().add_modifier(Modifier::BOLD)
                 } else {
-                    Style::default().fg(Color::DarkGray)
+                    Style::default().fg(read_fg)
+                };
+                let src_color = if item.kind == SourceKind::Brew {
+                    brew_fg
+                } else {
+                    source_fg
                 };
                 let date = item
                     .fetched_at
@@ -118,11 +147,8 @@ fn draw_items(f: &mut Frame, app: &mut App, area: Rect) {
                 Row::new(vec![
                     Cell::from(Span::styled(dot, dot_style)),
                     Cell::from(Span::styled(item.title.clone(), title_style)),
-                    Cell::from(Span::styled(
-                        item.source_name.clone(),
-                        Style::default().fg(Color::Gray),
-                    )),
-                    Cell::from(Span::styled(date, Style::default().fg(Color::DarkGray))),
+                    Cell::from(Span::styled(item.source_name.clone(), Style::default().fg(src_color))),
+                    Cell::from(Span::styled(date, Style::default().fg(date_fg))),
                 ])
             })
             .collect()
@@ -137,7 +163,7 @@ fn draw_items(f: &mut Frame, app: &mut App, area: Rect) {
 
     let table = Table::new(rows, widths)
         .block(block)
-        .row_highlight_style(Style::default().bg(Color::DarkGray))
+        .row_highlight_style(Style::default().bg(app.palette.highlight_bg))
         .highlight_symbol("▶ ");
 
     f.render_stateful_widget(table, area, &mut app.items_state);
@@ -147,13 +173,10 @@ fn draw_detail(f: &mut Frame, app: &mut App, area: Rect) {
     let block = Block::default()
         .title(" Detail ")
         .borders(Borders::ALL)
-        .border_style(focused_border(app.focus.clone(), Focus::Detail));
+        .border_style(border_style(app, Focus::Detail));
 
     let Some(item) = app.selected_item() else {
-        f.render_widget(
-            Paragraph::new("No item selected").block(block),
-            area,
-        );
+        f.render_widget(Paragraph::new("No item selected").block(block), area);
         return;
     };
 
@@ -168,32 +191,36 @@ fn draw_detail(f: &mut Frame, app: &mut App, area: Rect) {
         .format("%Y-%m-%d %H:%M")
         .to_string();
 
+    let label_style = Style::default().fg(app.palette.source_fg);
+    let url_style = Style::default().fg(app.palette.url_fg);
+    let divider_style = Style::default().fg(app.palette.section_fg);
+
     let mut lines: Vec<Line> = vec![
         Line::from(vec![
-            Span::styled("Title:  ", Style::default().fg(Color::Gray)),
+            Span::styled("Title:  ", label_style),
             Span::styled(item.title.clone(), Style::default().add_modifier(Modifier::BOLD)),
         ]),
         Line::from(vec![
-            Span::styled("Source: ", Style::default().fg(Color::Gray)),
+            Span::styled("Source: ", label_style),
             Span::raw(format!("{} ({})", item.source_name, kind_label)),
         ]),
         Line::from(vec![
-            Span::styled("Date:   ", Style::default().fg(Color::Gray)),
+            Span::styled("Date:   ", label_style),
             Span::raw(date),
         ]),
     ];
 
     if let Some(url) = &item.url {
         lines.push(Line::from(vec![
-            Span::styled("URL:    ", Style::default().fg(Color::Gray)),
-            Span::styled(url.clone(), Style::default().fg(Color::Blue)),
+            Span::styled("URL:    ", label_style),
+            Span::styled(url.clone(), url_style),
         ]));
     }
 
     lines.push(Line::from(""));
     lines.push(Line::from(Span::styled(
         "─".repeat(area.width.saturating_sub(2) as usize),
-        Style::default().fg(Color::DarkGray),
+        divider_style,
     )));
     lines.push(Line::from(""));
 
@@ -205,22 +232,29 @@ fn draw_detail(f: &mut Frame, app: &mut App, area: Rect) {
         }
     }
 
-    let text = Text::from(lines);
-    let para = Paragraph::new(text)
-        .block(block)
-        .wrap(Wrap { trim: false })
-        .scroll((app.detail_scroll, 0));
-
-    f.render_widget(para, area);
+    f.render_widget(
+        Paragraph::new(Text::from(lines))
+            .block(block)
+            .wrap(Wrap { trim: false })
+            .scroll((app.detail_scroll, 0)),
+        area,
+    );
 }
 
 fn draw_status(f: &mut Frame, app: &mut App, area: Rect) {
     let keys = if app.filtering {
-        " [Enter] Confirm  [Esc] Cancel filter "
+        " [Enter] Confirm  [Esc] Cancel filter ".to_string()
     } else {
-        " [j/k] Navigate  [Tab] Switch  [o] Open  [r] Read  [u] Unread  [/] Filter  [q] Quit"
+        format!(
+            " [j/k] Navigate  [Tab] Switch  [o] Open  [r] Read  [u] Unread  [/] Filter  [T] Theme ({})  [q] Quit",
+            if app.theme == crate::app::ThemeMode::Dark { "dark" } else { "light" }
+        )
     };
-    let para = Paragraph::new(keys).style(Style::default().bg(Color::DarkGray).fg(Color::White));
+    let para = Paragraph::new(keys).style(
+        Style::default()
+            .bg(app.palette.status_bg)
+            .fg(app.palette.status_fg),
+    );
     f.render_widget(para, area);
 }
 

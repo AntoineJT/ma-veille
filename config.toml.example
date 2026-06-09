@@ -1,6 +1,7 @@
 [app]
 poll_interval_secs = 300   # RSS poll interval (seconds)
 show_read = false           # show read items by default
+theme = "dark"              # "dark" or "light" (toggle with T in the TUI)
 
 [brew]
 enabled = true              # watch Homebrew for new formulae/casks

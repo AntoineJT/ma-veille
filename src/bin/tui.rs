@@ -5,7 +5,7 @@ use crossterm::{
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
 use ma_veille::{
-    app::{App, Focus},
+    app::{App, Focus, Palette, SidebarEntry, ThemeMode},
     config::Config,
     db::Db,
     events::{AppEvent, spawn_input_task},
@@ -55,7 +55,8 @@ async fn main() -> Result<()> {
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
 
-    let mut app = App::new(config.app.show_read);
+    let theme = ThemeMode::from(config.app.theme.as_str());
+    let mut app = App::new(config.app.show_read, theme);
 
     // Initial load
     reload_items(&db, &mut app);
@@ -94,17 +95,34 @@ async fn run_loop(
     Ok(())
 }
 
+fn build_sidebar_entries(rss: &[String], builtins: &[String]) -> Vec<SidebarEntry> {
+    let mut entries = vec![SidebarEntry::All];
+    if !rss.is_empty() {
+        entries.push(SidebarEntry::Header("─ Feeds".to_string()));
+        entries.extend(rss.iter().map(|s| SidebarEntry::Source(s.clone())));
+    }
+    if !builtins.is_empty() {
+        entries.push(SidebarEntry::Header("─ Built-in".to_string()));
+        entries.extend(builtins.iter().map(|s| SidebarEntry::Builtin(s.clone())));
+    }
+    entries
+}
+
 fn reload_items(db: &Db, app: &mut App) {
     // Always load all items — source filtering is applied in-memory by filtered_items()
     match db.load_items(app.show_read, None) {
         Ok(items) => app.items = items,
         Err(e) => eprintln!("[tui] DB load error: {}", e),
     }
-    match db.source_names() {
-        Ok(names) => app.sources = names,
+    match db.source_names_by_kind() {
+        Ok((rss, builtins)) => {
+            app.sidebar_entries = build_sidebar_entries(&rss, &builtins);
+            app.rss_sources = rss;
+            app.builtins = builtins;
+        }
         Err(e) => eprintln!("[tui] DB source names error: {}", e),
     }
-    // Keep selection in bounds
+    // Keep selection in bounds after reload
     let len = app.filtered_items().len();
     if len == 0 {
         app.items_state.select(None);
@@ -183,6 +201,10 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
             app.show_read = !app.show_read;
             reload_items(db, app);
         }
+        KeyCode::Char('T') => {
+            app.theme = app.theme.toggle();
+            app.palette = Palette::from(app.theme);
+        }
         KeyCode::Char('/') => {
             app.filtering = true;
             app.filter_text.clear();
@@ -197,10 +219,12 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
         KeyCode::Enter => match app.focus {
             Focus::Sources => {
                 let idx = app.sources_state.selected().unwrap_or(0);
-                app.source_filter = if idx == 0 {
-                    None
-                } else {
-                    app.sources.get(idx - 1).cloned()
+                app.source_filter = match app.sidebar_entries.get(idx) {
+                    Some(SidebarEntry::All) => None,
+                    Some(SidebarEntry::Source(name) | SidebarEntry::Builtin(name)) => {
+                        Some(name.clone())
+                    }
+                    Some(SidebarEntry::Header(_)) | None => return false,
                 };
                 app.focus = Focus::Items;
                 app.jump_top();

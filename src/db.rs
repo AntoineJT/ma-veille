@@ -139,6 +139,25 @@ impl Db {
         Ok(names)
     }
 
+    /// Returns (rss_sources, builtin_sources) — each sorted alphabetically.
+    pub fn source_names_by_kind(&self) -> Result<(Vec<String>, Vec<String>)> {
+        let rss = {
+            let mut stmt = self.conn.prepare(
+                "SELECT DISTINCT source_name FROM items WHERE kind = 'rss' ORDER BY source_name",
+            )?;
+            stmt.query_map([], |row| row.get(0))?
+                .collect::<rusqlite::Result<Vec<String>>>()?
+        };
+        let builtins = {
+            let mut stmt = self.conn.prepare(
+                "SELECT DISTINCT source_name FROM items WHERE kind != 'rss' ORDER BY source_name",
+            )?;
+            stmt.query_map([], |row| row.get(0))?
+                .collect::<rusqlite::Result<Vec<String>>>()?
+        };
+        Ok((rss, builtins))
+    }
+
     pub fn unread_count(&self, source_filter: Option<&str>) -> Result<i64> {
         match source_filter {
             None => {
