@@ -8,7 +8,7 @@ name = "ma-veille-daemon"
 path = "src/bin/daemon.rs"
 
 [[bin]]
-name = "ma-veille-tui"
+name = "ma-veille"
 path = "src/bin/tui.rs"
 
 [dependencies]
