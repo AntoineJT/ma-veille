@@ -11,7 +11,7 @@ pub enum ThemeMode {
     Dark,
     Light,
     Nineties,
-    Neon,
+    Neon, // rose saumon #FF6090 + ambre #FFC200
 }
 
 impl ThemeMode {
@@ -113,21 +113,20 @@ impl Palette {
     }
 
     pub fn neon() -> Self {
-        // True-color neon palette for light backgrounds.
-        // Hot pink, electric blue, neon purple — requires a true-color terminal.
+        // Rose saumon #FF6090 + ambre #FFC200 — vibrant, agréable sur fond clair
         Self {
-            unread_dot: Color::Rgb(255, 230, 0), // neon yellow
+            unread_dot: Color::Rgb(255, 194, 0), // ambre
             read_fg: Color::DarkGray,
             source_fg: Color::Rgb(0, 180, 255), // electric blue
             date_fg: Color::Rgb(160, 0, 255),   // neon purple
-            focused_border: Color::Rgb(255, 0, 128), // hot pink
+            focused_border: Color::Rgb(255, 96, 144), // rose saumon
             url_fg: Color::Rgb(0, 180, 255),    // electric blue
-            highlight_bg: Color::Rgb(255, 0, 128), // hot pink
+            highlight_bg: Color::Rgb(255, 96, 144), // rose saumon
             highlight_fg: Color::White,
-            status_bg: Color::Rgb(255, 0, 128), // hot pink
+            status_bg: Color::Rgb(255, 96, 144), // rose saumon
             status_fg: Color::White,
-            section_fg: Color::Rgb(255, 0, 128), // hot pink
-            brew_fg: Color::Rgb(0, 230, 100),    // neon green
+            section_fg: Color::Rgb(255, 96, 144), // rose saumon
+            brew_fg: Color::Rgb(0, 220, 100),     // neon green
         }
     }
 }
@@ -298,8 +297,8 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
     use crate::models::{Item, SourceKind};
+    use chrono::Utc;
 
     fn item(id: i64, source: &str, title: &str, read: bool) -> Item {
         Item {

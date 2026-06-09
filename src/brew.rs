@@ -173,7 +173,13 @@ mod tests {
         assert_eq!(items[0].guid, "brew:formula:uv");
         assert_eq!(items[0].title, "New formula: uv");
         assert_eq!(items[0].source_name, "Homebrew");
-        assert!(items[0].url.as_deref().unwrap().contains("formulae.brew.sh/formula/uv"));
+        assert!(
+            items[0]
+                .url
+                .as_deref()
+                .unwrap()
+                .contains("formulae.brew.sh/formula/uv")
+        );
         assert_eq!(items[0].kind, crate::models::SourceKind::Brew);
     }
 
@@ -182,6 +188,12 @@ mod tests {
         let items = make_brew_items(vec!["warp".to_string()], "cask");
         assert_eq!(items[0].guid, "brew:cask:warp");
         assert_eq!(items[0].title, "New cask: warp");
-        assert!(items[0].url.as_deref().unwrap().contains("formulae.brew.sh/cask/warp"));
+        assert!(
+            items[0]
+                .url
+                .as_deref()
+                .unwrap()
+                .contains("formulae.brew.sh/cask/warp")
+        );
     }
 }

@@ -198,8 +198,8 @@ impl Db {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
     use crate::models::{Item, SourceKind};
+    use chrono::Utc;
 
     fn item(guid: &str, source: &str, kind: SourceKind) -> Item {
         Item {
@@ -219,7 +219,10 @@ mod tests {
     #[test]
     fn insert_and_load() {
         let db = Db::open_in_memory().unwrap();
-        assert!(db.insert_item_if_new(&item("g1", "Feed A", SourceKind::Rss)).unwrap());
+        assert!(
+            db.insert_item_if_new(&item("g1", "Feed A", SourceKind::Rss))
+                .unwrap()
+        );
         let items = db.load_items(true, None).unwrap();
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].guid, "g1");
@@ -231,7 +234,7 @@ mod tests {
     fn insert_deduplicates_by_guid() {
         let db = Db::open_in_memory().unwrap();
         let it = item("g1", "Feed A", SourceKind::Rss);
-        assert!(db.insert_item_if_new(&it).unwrap());  // new
+        assert!(db.insert_item_if_new(&it).unwrap()); // new
         assert!(!db.insert_item_if_new(&it).unwrap()); // duplicate
         assert_eq!(db.load_items(true, None).unwrap().len(), 1);
     }
@@ -239,7 +242,8 @@ mod tests {
     #[test]
     fn mark_read_toggles_visibility() {
         let db = Db::open_in_memory().unwrap();
-        db.insert_item_if_new(&item("g1", "Feed A", SourceKind::Rss)).unwrap();
+        db.insert_item_if_new(&item("g1", "Feed A", SourceKind::Rss))
+            .unwrap();
 
         let unread = db.load_items(false, None).unwrap();
         assert_eq!(unread.len(), 1);
@@ -252,8 +256,10 @@ mod tests {
     #[test]
     fn load_items_source_filter() {
         let db = Db::open_in_memory().unwrap();
-        db.insert_item_if_new(&item("g1", "Feed A", SourceKind::Rss)).unwrap();
-        db.insert_item_if_new(&item("g2", "Feed B", SourceKind::Rss)).unwrap();
+        db.insert_item_if_new(&item("g1", "Feed A", SourceKind::Rss))
+            .unwrap();
+        db.insert_item_if_new(&item("g2", "Feed B", SourceKind::Rss))
+            .unwrap();
 
         let items = db.load_items(true, Some("Feed A")).unwrap();
         assert_eq!(items.len(), 1);
@@ -263,9 +269,12 @@ mod tests {
     #[test]
     fn source_names_by_kind_separates_rss_and_brew() {
         let db = Db::open_in_memory().unwrap();
-        db.insert_item_if_new(&item("r1", "This Week in Rust", SourceKind::Rss)).unwrap();
-        db.insert_item_if_new(&item("b1", "Homebrew", SourceKind::Brew)).unwrap();
-        db.insert_item_if_new(&item("b2", "Homebrew", SourceKind::Brew)).unwrap(); // same source
+        db.insert_item_if_new(&item("r1", "This Week in Rust", SourceKind::Rss))
+            .unwrap();
+        db.insert_item_if_new(&item("b1", "Homebrew", SourceKind::Brew))
+            .unwrap();
+        db.insert_item_if_new(&item("b2", "Homebrew", SourceKind::Brew))
+            .unwrap(); // same source
 
         let (rss, builtins) = db.source_names_by_kind().unwrap();
         assert_eq!(rss, vec!["This Week in Rust"]);
@@ -275,7 +284,8 @@ mod tests {
     #[test]
     fn kind_roundtrip_through_db() {
         let db = Db::open_in_memory().unwrap();
-        db.insert_item_if_new(&item("b1", "Homebrew", SourceKind::Brew)).unwrap();
+        db.insert_item_if_new(&item("b1", "Homebrew", SourceKind::Brew))
+            .unwrap();
         let items = db.load_items(true, None).unwrap();
         assert_eq!(items[0].kind, SourceKind::Brew);
     }

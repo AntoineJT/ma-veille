@@ -87,13 +87,21 @@ fn draw_sources(f: &mut Frame, app: &mut App, area: Rect) {
             SidebarEntry::Source(name) => {
                 let (u, t) = counts.get(name.as_str()).copied().unwrap_or((0, 0));
                 let label = format!("{} ({}/{})", truncate_chars(name, 13), u, t);
-                let style = if flash_active(name) { flash_style } else { Style::default() };
+                let style = if flash_active(name) {
+                    flash_style
+                } else {
+                    Style::default()
+                };
                 ListItem::new(Span::styled(label, style))
             }
             SidebarEntry::Builtin(name) => {
                 let (u, t) = counts.get(name.as_str()).copied().unwrap_or((0, 0));
                 let label = format!("⌘ {} ({}/{})", truncate_chars(name, 11), u, t);
-                let style = if flash_active(name) { flash_style } else { brew_style };
+                let style = if flash_active(name) {
+                    flash_style
+                } else {
+                    brew_style
+                };
                 ListItem::new(Span::styled(label, style))
             }
         })
@@ -280,12 +288,12 @@ pub fn format_date(dt: chrono::DateTime<Utc>, relative: bool) -> String {
     }
     let secs = Utc::now().signed_duration_since(dt).num_seconds().max(0);
     match secs {
-        s if s < 60        => "just now".to_string(),
-        s if s < 3_600     => format!("{}m ago", s / 60),
-        s if s < 86_400    => format!("{}h ago", s / 3_600),
-        s if s < 172_800   => "yesterday".to_string(),
-        s if s < 604_800   => format!("{}d ago", s / 86_400),
-        _                  => dt.with_timezone(&Local).format("%Y-%m-%d").to_string(),
+        s if s < 60 => "just now".to_string(),
+        s if s < 3_600 => format!("{}m ago", s / 60),
+        s if s < 86_400 => format!("{}h ago", s / 3_600),
+        s if s < 172_800 => "yesterday".to_string(),
+        s if s < 604_800 => format!("{}d ago", s / 86_400),
+        _ => dt.with_timezone(&Local).format("%Y-%m-%d").to_string(),
     }
 }
 
