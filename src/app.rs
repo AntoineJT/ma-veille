@@ -294,3 +294,167 @@ impl App {
         self.sources_state.select(Some(i));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::Utc;
+    use crate::models::{Item, SourceKind};
+
+    fn item(id: i64, source: &str, title: &str, read: bool) -> Item {
+        Item {
+            id,
+            guid: format!("guid-{}", id),
+            source_name: source.to_string(),
+            title: title.to_string(),
+            url: None,
+            summary: None,
+            published_at: None,
+            fetched_at: Utc::now(),
+            read,
+            kind: SourceKind::Rss,
+        }
+    }
+
+    fn app_with_items(items: Vec<Item>) -> App {
+        let mut app = App::new(true, ThemeMode::Dark);
+        app.items = items;
+        app
+    }
+
+    // ── filtered_items ────────────────────────────────────────────────────────
+
+    #[test]
+    fn filtered_items_no_filter_returns_all() {
+        let app = app_with_items(vec![item(1, "A", "one", false), item(2, "B", "two", true)]);
+        assert_eq!(app.filtered_items().len(), 2);
+    }
+
+    #[test]
+    fn filtered_items_source_filter() {
+        let mut app = app_with_items(vec![item(1, "A", "one", false), item(2, "B", "two", false)]);
+        app.source_filter = Some("A".to_string());
+        let filtered = app.filtered_items();
+        assert_eq!(filtered.len(), 1);
+        assert_eq!(filtered[0].source_name, "A");
+    }
+
+    #[test]
+    fn filtered_items_text_filter_case_insensitive() {
+        let mut app = app_with_items(vec![
+            item(1, "A", "Rust 2024 Edition", false),
+            item(2, "A", "Go generics deep dive", false),
+        ]);
+        app.filter_text = "rust".to_string();
+        assert_eq!(app.filtered_items().len(), 1);
+        assert_eq!(app.filtered_items()[0].id, 1);
+    }
+
+    #[test]
+    fn filtered_items_combined_filters() {
+        let mut app = app_with_items(vec![
+            item(1, "A", "Rust news", false),
+            item(2, "B", "Rust release", false),
+            item(3, "A", "Go news", false),
+        ]);
+        app.source_filter = Some("A".to_string());
+        app.filter_text = "rust".to_string();
+        assert_eq!(app.filtered_items().len(), 1);
+        assert_eq!(app.filtered_items()[0].id, 1);
+    }
+
+    // ── navigation ────────────────────────────────────────────────────────────
+
+    #[test]
+    fn next_item_advances_selection() {
+        let mut app = app_with_items(vec![item(1, "A", "one", false), item(2, "A", "two", false)]);
+        app.items_state.select(Some(0));
+        app.next_item();
+        assert_eq!(app.items_state.selected(), Some(1));
+    }
+
+    #[test]
+    fn next_item_clamps_at_end() {
+        let mut app = app_with_items(vec![item(1, "A", "one", false)]);
+        app.items_state.select(Some(0));
+        app.next_item();
+        assert_eq!(app.items_state.selected(), Some(0));
+    }
+
+    #[test]
+    fn prev_item_moves_back() {
+        let mut app = app_with_items(vec![item(1, "A", "one", false), item(2, "A", "two", false)]);
+        app.items_state.select(Some(1));
+        app.prev_item();
+        assert_eq!(app.items_state.selected(), Some(0));
+    }
+
+    #[test]
+    fn jump_top_and_bottom() {
+        let mut app = app_with_items(vec![
+            item(1, "A", "one", false),
+            item(2, "A", "two", false),
+            item(3, "A", "three", false),
+        ]);
+        app.jump_bottom();
+        assert_eq!(app.items_state.selected(), Some(2));
+        app.jump_top();
+        assert_eq!(app.items_state.selected(), Some(0));
+    }
+
+    #[test]
+    fn next_source_skips_headers() {
+        let mut app = App::new(false, ThemeMode::Dark);
+        app.sidebar_entries = vec![
+            SidebarEntry::All,
+            SidebarEntry::Header("─ Feeds".to_string()),
+            SidebarEntry::Source("Feed A".to_string()),
+        ];
+        app.sources_state.select(Some(0));
+        app.next_source();
+        // Header at index 1 should be skipped, landing on Feed A at index 2
+        assert_eq!(app.sources_state.selected(), Some(2));
+    }
+
+    #[test]
+    fn prev_source_skips_headers() {
+        let mut app = App::new(false, ThemeMode::Dark);
+        app.sidebar_entries = vec![
+            SidebarEntry::All,
+            SidebarEntry::Header("─ Feeds".to_string()),
+            SidebarEntry::Source("Feed A".to_string()),
+        ];
+        app.sources_state.select(Some(2));
+        app.prev_source();
+        // Header at index 1 should be skipped, landing on All at index 0
+        assert_eq!(app.sources_state.selected(), Some(0));
+    }
+
+    // ── theme ─────────────────────────────────────────────────────────────────
+
+    #[test]
+    fn theme_toggle_cycles_all_modes() {
+        assert_eq!(ThemeMode::Dark.toggle(), ThemeMode::Light);
+        assert_eq!(ThemeMode::Light.toggle(), ThemeMode::Nineties);
+        assert_eq!(ThemeMode::Nineties.toggle(), ThemeMode::Neon);
+        assert_eq!(ThemeMode::Neon.toggle(), ThemeMode::Dark);
+    }
+
+    #[test]
+    fn theme_from_str() {
+        assert_eq!(ThemeMode::from("dark"), ThemeMode::Dark);
+        assert_eq!(ThemeMode::from("light"), ThemeMode::Light);
+        assert_eq!(ThemeMode::from("90s"), ThemeMode::Nineties);
+        assert_eq!(ThemeMode::from("nineties"), ThemeMode::Nineties);
+        assert_eq!(ThemeMode::from("neon"), ThemeMode::Neon);
+        assert_eq!(ThemeMode::from("unknown"), ThemeMode::Dark);
+    }
+
+    #[test]
+    fn theme_names() {
+        assert_eq!(ThemeMode::Dark.name(), "dark");
+        assert_eq!(ThemeMode::Light.name(), "light");
+        assert_eq!(ThemeMode::Nineties.name(), "90s");
+        assert_eq!(ThemeMode::Neon.name(), "neon");
+    }
+}

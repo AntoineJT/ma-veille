@@ -313,3 +313,103 @@ fn strip_html(s: &str) -> String {
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::Duration;
+
+    // ── format_date ───────────────────────────────────────────────────────────
+
+    #[test]
+    fn format_date_absolute_is_yyyy_mm_dd() {
+        let s = format_date(Utc::now(), false);
+        assert_eq!(s.len(), 10);
+        assert!(s.chars().nth(4) == Some('-'));
+        assert!(s.chars().nth(7) == Some('-'));
+    }
+
+    #[test]
+    fn format_date_just_now() {
+        let dt = Utc::now() - Duration::seconds(30);
+        assert_eq!(format_date(dt, true), "just now");
+    }
+
+    #[test]
+    fn format_date_minutes_ago() {
+        let dt = Utc::now() - Duration::minutes(45);
+        assert_eq!(format_date(dt, true), "45m ago");
+    }
+
+    #[test]
+    fn format_date_hours_ago() {
+        let dt = Utc::now() - Duration::hours(3);
+        assert_eq!(format_date(dt, true), "3h ago");
+    }
+
+    #[test]
+    fn format_date_yesterday() {
+        let dt = Utc::now() - Duration::hours(25);
+        assert_eq!(format_date(dt, true), "yesterday");
+    }
+
+    #[test]
+    fn format_date_days_ago() {
+        let dt = Utc::now() - Duration::days(5);
+        assert_eq!(format_date(dt, true), "5d ago");
+    }
+
+    #[test]
+    fn format_date_old_falls_back_to_absolute() {
+        let dt = Utc::now() - Duration::days(10);
+        let s = format_date(dt, true);
+        // Should fall back to YYYY-MM-DD for dates older than a week
+        assert_eq!(s.len(), 10);
+    }
+
+    // ── truncate_chars ────────────────────────────────────────────────────────
+
+    #[test]
+    fn truncate_chars_short_string_unchanged() {
+        assert_eq!(truncate_chars("hello", 10), "hello");
+    }
+
+    #[test]
+    fn truncate_chars_exact_length_unchanged() {
+        assert_eq!(truncate_chars("hello", 5), "hello");
+    }
+
+    #[test]
+    fn truncate_chars_appends_ellipsis() {
+        assert_eq!(truncate_chars("hello world", 5), "hello…");
+    }
+
+    #[test]
+    fn truncate_chars_handles_multibyte_unicode() {
+        // "日本語テスト" = 6 chars, each 3 bytes — old byte-slice would panic
+        assert_eq!(truncate_chars("日本語テスト", 3), "日本語…");
+        assert_eq!(truncate_chars("日本語", 3), "日本語"); // exact, no ellipsis
+    }
+
+    // ── strip_html ────────────────────────────────────────────────────────────
+
+    #[test]
+    fn strip_html_removes_tags() {
+        assert_eq!(strip_html("<p>Hello <b>world</b></p>"), "Hello world");
+    }
+
+    #[test]
+    fn strip_html_plain_text_unchanged() {
+        assert_eq!(strip_html("plain text"), "plain text");
+    }
+
+    #[test]
+    fn strip_html_empty_string() {
+        assert_eq!(strip_html(""), "");
+    }
+
+    #[test]
+    fn strip_html_nested_tags() {
+        assert_eq!(strip_html("<div><span>text</span></div>"), "text");
+    }
+}

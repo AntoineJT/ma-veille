@@ -92,3 +92,69 @@ pub fn config_path() -> Option<PathBuf> {
 pub fn project_dirs() -> Option<ProjectDirs> {
     ProjectDirs::from("", "", "ma-veille")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_when_empty_toml() {
+        let config: Config = toml::from_str("").unwrap();
+        assert_eq!(config.app.poll_interval_secs, 300);
+        assert!(!config.app.show_read);
+        assert_eq!(config.app.theme, "dark");
+        assert!(config.brew.enabled);
+        assert!(config.feeds.is_empty());
+    }
+
+    #[test]
+    fn parses_app_section() {
+        let config: Config = toml::from_str(
+            r#"
+[app]
+poll_interval_secs = 60
+show_read = true
+theme = "light"
+"#,
+        )
+        .unwrap();
+        assert_eq!(config.app.poll_interval_secs, 60);
+        assert!(config.app.show_read);
+        assert_eq!(config.app.theme, "light");
+    }
+
+    #[test]
+    fn parses_feeds_and_filters_disabled() {
+        let config: Config = toml::from_str(
+            r#"
+[[feeds]]
+name = "Active Feed"
+url = "https://example.com/rss"
+enabled = true
+
+[[feeds]]
+name = "Inactive Feed"
+url = "https://example.com/rss2"
+enabled = false
+"#,
+        )
+        .unwrap();
+        assert_eq!(config.feeds.len(), 2);
+        let enabled = config.enabled_feeds();
+        assert_eq!(enabled.len(), 1);
+        assert_eq!(enabled[0].name, "Active Feed");
+    }
+
+    #[test]
+    fn feed_enabled_defaults_to_true() {
+        let config: Config = toml::from_str(
+            r#"
+[[feeds]]
+name = "Feed"
+url = "https://example.com/rss"
+"#,
+        )
+        .unwrap();
+        assert!(config.feeds[0].enabled);
+    }
+}

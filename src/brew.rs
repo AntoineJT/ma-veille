@@ -119,3 +119,69 @@ pub fn run_brew_watcher(db: Db) -> Result<()> {
 
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    fn write_names(names: &[&str]) -> tempfile::NamedTempFile {
+        let mut f = tempfile::NamedTempFile::new().unwrap();
+        for name in names {
+            writeln!(f, "{}", name).unwrap();
+        }
+        f
+    }
+
+    #[test]
+    fn diff_detects_new_names() {
+        let before = write_names(&["cargo", "git"]);
+        let current = write_names(&["cargo", "git", "uv"]);
+        let mut new = diff_names(current.path(), before.path());
+        new.sort();
+        assert_eq!(new, vec!["uv"]);
+    }
+
+    #[test]
+    fn diff_empty_when_no_change() {
+        let before = write_names(&["cargo", "git"]);
+        let current = write_names(&["cargo", "git"]);
+        assert!(diff_names(current.path(), before.path()).is_empty());
+    }
+
+    #[test]
+    fn diff_treats_missing_before_as_empty() {
+        // before.txt may not exist on first run — all current names are "new"
+        let current = write_names(&["cargo"]);
+        let missing = std::path::PathBuf::from("/nonexistent/__before__.txt");
+        let new = diff_names(current.path(), &missing);
+        assert_eq!(new, vec!["cargo"]);
+    }
+
+    #[test]
+    fn diff_ignores_removed_names() {
+        // Removed names should not appear — we only care about additions
+        let before = write_names(&["cargo", "git", "old-tool"]);
+        let current = write_names(&["cargo", "git"]);
+        assert!(diff_names(current.path(), before.path()).is_empty());
+    }
+
+    #[test]
+    fn make_brew_items_formula() {
+        let items = make_brew_items(vec!["uv".to_string(), "mise".to_string()], "formula");
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].guid, "brew:formula:uv");
+        assert_eq!(items[0].title, "New formula: uv");
+        assert_eq!(items[0].source_name, "Homebrew");
+        assert!(items[0].url.as_deref().unwrap().contains("formulae.brew.sh/formula/uv"));
+        assert_eq!(items[0].kind, crate::models::SourceKind::Brew);
+    }
+
+    #[test]
+    fn make_brew_items_cask() {
+        let items = make_brew_items(vec!["warp".to_string()], "cask");
+        assert_eq!(items[0].guid, "brew:cask:warp");
+        assert_eq!(items[0].title, "New cask: warp");
+        assert!(items[0].url.as_deref().unwrap().contains("formulae.brew.sh/cask/warp"));
+    }
+}

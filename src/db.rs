@@ -184,3 +184,99 @@ impl Db {
 pub fn db_path() -> Option<PathBuf> {
     ProjectDirs::from("", "", "ma-veille").map(|dirs| dirs.data_local_dir().join("ma-veille.db"))
 }
+
+#[cfg(test)]
+impl Db {
+    pub fn open_in_memory() -> anyhow::Result<Self> {
+        let conn = Connection::open_in_memory()?;
+        let db = Self { conn };
+        db.init_schema()?;
+        Ok(db)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::Utc;
+    use crate::models::{Item, SourceKind};
+
+    fn item(guid: &str, source: &str, kind: SourceKind) -> Item {
+        Item {
+            id: 0,
+            guid: guid.to_string(),
+            source_name: source.to_string(),
+            title: format!("Title {}", guid),
+            url: Some("https://example.com".to_string()),
+            summary: None,
+            published_at: None,
+            fetched_at: Utc::now(),
+            read: false,
+            kind,
+        }
+    }
+
+    #[test]
+    fn insert_and_load() {
+        let db = Db::open_in_memory().unwrap();
+        assert!(db.insert_item_if_new(&item("g1", "Feed A", SourceKind::Rss)).unwrap());
+        let items = db.load_items(true, None).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].guid, "g1");
+        assert_eq!(items[0].source_name, "Feed A");
+        assert!(!items[0].read);
+    }
+
+    #[test]
+    fn insert_deduplicates_by_guid() {
+        let db = Db::open_in_memory().unwrap();
+        let it = item("g1", "Feed A", SourceKind::Rss);
+        assert!(db.insert_item_if_new(&it).unwrap());  // new
+        assert!(!db.insert_item_if_new(&it).unwrap()); // duplicate
+        assert_eq!(db.load_items(true, None).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn mark_read_toggles_visibility() {
+        let db = Db::open_in_memory().unwrap();
+        db.insert_item_if_new(&item("g1", "Feed A", SourceKind::Rss)).unwrap();
+
+        let unread = db.load_items(false, None).unwrap();
+        assert_eq!(unread.len(), 1);
+
+        db.mark_read(unread[0].id, true).unwrap();
+        assert!(db.load_items(false, None).unwrap().is_empty());
+        assert!(db.load_items(true, None).unwrap()[0].read);
+    }
+
+    #[test]
+    fn load_items_source_filter() {
+        let db = Db::open_in_memory().unwrap();
+        db.insert_item_if_new(&item("g1", "Feed A", SourceKind::Rss)).unwrap();
+        db.insert_item_if_new(&item("g2", "Feed B", SourceKind::Rss)).unwrap();
+
+        let items = db.load_items(true, Some("Feed A")).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].source_name, "Feed A");
+    }
+
+    #[test]
+    fn source_names_by_kind_separates_rss_and_brew() {
+        let db = Db::open_in_memory().unwrap();
+        db.insert_item_if_new(&item("r1", "This Week in Rust", SourceKind::Rss)).unwrap();
+        db.insert_item_if_new(&item("b1", "Homebrew", SourceKind::Brew)).unwrap();
+        db.insert_item_if_new(&item("b2", "Homebrew", SourceKind::Brew)).unwrap(); // same source
+
+        let (rss, builtins) = db.source_names_by_kind().unwrap();
+        assert_eq!(rss, vec!["This Week in Rust"]);
+        assert_eq!(builtins, vec!["Homebrew"]);
+    }
+
+    #[test]
+    fn kind_roundtrip_through_db() {
+        let db = Db::open_in_memory().unwrap();
+        db.insert_item_if_new(&item("b1", "Homebrew", SourceKind::Brew)).unwrap();
+        let items = db.load_items(true, None).unwrap();
+        assert_eq!(items[0].kind, SourceKind::Brew);
+    }
+}
