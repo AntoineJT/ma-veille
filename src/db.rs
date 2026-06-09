@@ -4,7 +4,7 @@ use directories::ProjectDirs;
 use rusqlite::{Connection, params};
 use std::path::PathBuf;
 
-use crate::models::{Item, SourceKind};
+use crate::models::Item;
 
 pub struct Db {
     conn: Connection,
@@ -14,8 +14,9 @@ impl Db {
     pub fn open() -> Result<Self> {
         let path = db_path().context("Could not determine data directory")?;
         if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)
-                .with_context(|| format!("Failed to create data directory: {}", parent.display()))?;
+            std::fs::create_dir_all(parent).with_context(|| {
+                format!("Failed to create data directory: {}", parent.display())
+            })?;
         }
         let conn = Connection::open(&path)
             .with_context(|| format!("Failed to open database: {}", path.display()))?;
@@ -114,7 +115,7 @@ impl Db {
                     .single()
                     .unwrap_or_else(Utc::now),
                 read: read != 0,
-                kind: SourceKind::from_str(&kind_str),
+                kind: kind_str.parse().unwrap(),
             })
         };
 
@@ -161,9 +162,11 @@ impl Db {
     pub fn unread_count(&self, source_filter: Option<&str>) -> Result<i64> {
         match source_filter {
             None => {
-                let count: i64 = self
-                    .conn
-                    .query_row("SELECT COUNT(*) FROM items WHERE read = 0", [], |r| r.get(0))?;
+                let count: i64 =
+                    self.conn
+                        .query_row("SELECT COUNT(*) FROM items WHERE read = 0", [], |r| {
+                            r.get(0)
+                        })?;
                 Ok(count)
             }
             Some(src) => {
@@ -179,6 +182,5 @@ impl Db {
 }
 
 pub fn db_path() -> Option<PathBuf> {
-    ProjectDirs::from("", "", "ma-veille")
-        .map(|dirs| dirs.data_local_dir().join("ma-veille.db"))
+    ProjectDirs::from("", "", "ma-veille").map(|dirs| dirs.data_local_dir().join("ma-veille.db"))
 }

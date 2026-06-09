@@ -41,10 +41,7 @@ fn make_brew_items(names: Vec<String>, subkind: &str) -> Vec<Item> {
             guid: format!("brew:{}:{}", subkind, name),
             source_name: "Homebrew".to_string(),
             title: format!("New {}: {}", subkind, name),
-            url: Some(format!(
-                "https://formulae.brew.sh/{}/{}",
-                subkind, name
-            )),
+            url: Some(format!("https://formulae.brew.sh/{}/{}", subkind, name)),
             summary: None,
             published_at: Some(now),
             fetched_at: now,

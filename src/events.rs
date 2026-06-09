@@ -9,12 +9,13 @@ pub enum AppEvent {
 }
 
 pub fn spawn_input_task(tx: mpsc::Sender<AppEvent>) {
-    std::thread::spawn(move || loop {
-        if event::poll(Duration::from_millis(50)).unwrap_or(false) {
-            if let Ok(ev) = event::read() {
-                if tx.blocking_send(AppEvent::Terminal(ev)).is_err() {
-                    break;
-                }
+    std::thread::spawn(move || {
+        loop {
+            if event::poll(Duration::from_millis(50)).unwrap_or(false)
+                && let Ok(ev) = event::read()
+                && tx.blocking_send(AppEvent::Terminal(ev)).is_err()
+            {
+                break;
             }
         }
     });

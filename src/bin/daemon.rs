@@ -8,7 +8,11 @@ async fn main() -> Result<()> {
 
     eprintln!("[daemon] Starting ma-veille daemon");
 
-    let feeds = config.enabled_feeds().into_iter().cloned().collect::<Vec<_>>();
+    let feeds = config
+        .enabled_feeds()
+        .into_iter()
+        .cloned()
+        .collect::<Vec<_>>();
     let poll_interval = config.app.poll_interval_secs;
     let brew_enabled = config.brew.enabled;
 
@@ -43,8 +47,12 @@ async fn main() -> Result<()> {
             _ = rss => {},
             _ = brew => {},
         },
-        (Some(rss), None) => { let _ = rss.await; }
-        (None, Some(brew)) => { let _ = brew.await; }
+        (Some(rss), None) => {
+            let _ = rss.await;
+        }
+        (None, Some(brew)) => {
+            let _ = brew.await;
+        }
         (None, None) => {}
     }
 

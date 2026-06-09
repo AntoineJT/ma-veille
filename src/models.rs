@@ -13,12 +13,16 @@ impl SourceKind {
             SourceKind::Brew => "brew",
         }
     }
+}
 
-    pub fn from_str(s: &str) -> Self {
-        match s {
+impl std::str::FromStr for SourceKind {
+    type Err = std::convert::Infallible;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Ok(match s {
             "brew" => SourceKind::Brew,
             _ => SourceKind::Rss,
-        }
+        })
     }
 }
 

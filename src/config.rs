@@ -86,8 +86,7 @@ impl Config {
 }
 
 pub fn config_path() -> Option<PathBuf> {
-    ProjectDirs::from("", "", "ma-veille")
-        .map(|dirs| dirs.config_dir().join("config.toml"))
+    ProjectDirs::from("", "", "ma-veille").map(|dirs| dirs.config_dir().join("config.toml"))
 }
 
 pub fn project_dirs() -> Option<ProjectDirs> {

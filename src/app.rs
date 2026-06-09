@@ -201,10 +201,10 @@ impl App {
         self.items
             .iter()
             .filter(|item| {
-                if let Some(src) = &self.source_filter {
-                    if &item.source_name != src {
-                        return false;
-                    }
+                if let Some(src) = &self.source_filter
+                    && &item.source_name != src
+                {
+                    return false;
                 }
                 if !self.filter_text.is_empty()
                     && !item

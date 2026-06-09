@@ -22,12 +22,7 @@ fn feed_item_to_item(entry: &feed_rs::model::Entry, feed_name: &str) -> Item {
         .summary
         .as_ref()
         .map(|s| s.content.clone())
-        .or_else(|| {
-            entry
-                .content
-                .as_ref()
-                .and_then(|c| c.body.clone())
-        });
+        .or_else(|| entry.content.as_ref().and_then(|c| c.body.clone()));
 
     let published_at = entry
         .published
@@ -68,9 +63,7 @@ pub async fn poll_once(feed: &FeedConfig, client: &Client) -> Result<Vec<Item>> 
 }
 
 pub async fn run_rss_task(feeds: Vec<FeedConfig>, db: Db, interval_secs: u64) -> Result<()> {
-    let client = Client::builder()
-        .user_agent("ma-veille/0.1")
-        .build()?;
+    let client = Client::builder().user_agent("ma-veille/0.1").build()?;
 
     let interval = Duration::from_secs(interval_secs);
 

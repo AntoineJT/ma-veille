@@ -126,7 +126,7 @@ fn reload_items(db: &Db, app: &mut App) {
     let len = app.filtered_items().len();
     if len == 0 {
         app.items_state.select(None);
-    } else if app.items_state.selected().map_or(true, |i| i >= len) {
+    } else if app.items_state.selected().is_none_or(|i| i >= len) {
         app.items_state.select(Some(len.saturating_sub(1)));
     }
 }
@@ -210,10 +210,10 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
             app.filter_text.clear();
         }
         KeyCode::Char('o') => {
-            if let Some(item) = app.selected_item() {
-                if let Some(url) = item.url.clone() {
-                    let _ = Command::new("open").arg(&url).spawn();
-                }
+            if let Some(item) = app.selected_item()
+                && let Some(url) = item.url.clone()
+            {
+                let _ = Command::new("open").arg(&url).spawn();
             }
         }
         KeyCode::Enter => match app.focus {
@@ -231,10 +231,10 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
                 reload_items(db, app);
             }
             Focus::Items => {
-                if let Some(item) = app.selected_item() {
-                    if let Some(url) = item.url.clone() {
-                        let _ = Command::new("open").arg(&url).spawn();
-                    }
+                if let Some(item) = app.selected_item()
+                    && let Some(url) = item.url.clone()
+                {
+                    let _ = Command::new("open").arg(&url).spawn();
                 }
             }
             Focus::Detail => {}
