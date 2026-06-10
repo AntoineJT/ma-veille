@@ -111,14 +111,13 @@ The modal has two fields:
 
 On confirmation:
 1. The feed is appended as a new `[[feeds]]` entry to `config.toml` — **persisted immediately**.
-2. A background task fetches the feed once and inserts any items into the DB.
-3. A confirmation message ("✓ added — fetching…") is shown in the modal while the fetch is in progress.
-4. **If the fetch succeeds** — the modal closes automatically and items appear in the list.
-5. **If the fetch fails** — the modal stays open and shows "Could not fetch feed". The feed is already saved in config.toml and will be retried by the daemon on its next poll.
+2. A confirmation message ("✓ added") is shown in the modal.
+3. The daemon's config file watcher detects the change and polls the new feed immediately (without waiting for the next scheduled interval).
+4. The modal closes automatically on the next DbPoll (within 5 seconds).
 
-The daemon will poll the new feed from its next scheduled interval onward.
+Items appear as soon as the daemon has fetched them and the TUI's next DbPoll has run.
 
-Regular 5-second DbPolls never close the modal, regardless of its state.
+A regular DbPoll that arrives while the user is still typing (before confirmation) does **not** close the modal — only a DbPoll after the confirmation status is set does.
 
 ### Highlight on new items
 

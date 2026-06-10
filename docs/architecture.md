@@ -10,21 +10,23 @@ Two binaries sharing a common library (`src/lib.rs`):
 Communication between the two is exclusively through the shared SQLite database. No IPC, no sockets.
 
 ```
-brew update  →  FSEvents on formula_names.txt  →  brew.rs  →  SQLite
-RSS feeds    →  periodic reqwest fetch          →  rss.rs   →  SQLite
-                                                                  ↓
-                                                           ma-veille
-                                                        (DbPoll every 5s)
+brew update        →  FSEvents on formula_names.txt  →  brew.rs  →  SQLite
+RSS feeds          →  periodic reqwest fetch          →  rss.rs   →  SQLite
+config.toml write  →  FSEvents on config.toml         →  daemon   →  rss.rs (immediate poll)
+                                                                         ↓
+                                                                  ma-veille
+                                                               (DbPoll every 5s)
 ```
 
 ## Daemon
 
-`src/bin/daemon.rs` spawns two concurrent tasks:
+`src/bin/daemon.rs` spawns three concurrent tasks:
 
-- **RSS poller** (`src/rss.rs`): polls all enabled feeds at `poll_interval_secs`, inserts new items via `INSERT OR IGNORE` on `guid`.
+- **RSS poller** (`src/rss.rs`): holds a shared `Arc<Mutex<Vec<FeedConfig>>>` and a `tokio::sync::Notify`. Polls all feeds at `poll_interval_secs`. On each iteration, compares the current feed list against `known_urls` to detect newly added feeds and polls them immediately before the regular cycle.
 - **Brew watcher** (`src/brew.rs`): uses `notify` (FSEvents on macOS) to watch `formula_names.txt` and `cask_names.txt` in `~/Library/Caches/Homebrew/api/`. On change, diffs against `.before.txt` to find new packages, enriches them with metadata from `formula.jws.json` / `cask.jws.json`, then inserts and refreshes the DB.
+- **Config watcher** (`src/bin/daemon.rs`): watches `config.toml` for modifications (FSEvents). On change, reloads the config, updates the shared `Arc<Mutex<feeds>>`, and calls `Notify::notify_one()` to wake the RSS poller immediately — bypassing the sleep interval.
 
-Both tasks write directly to SQLite with no shared state between them.
+The RSS poller and config watcher share state via `Arc<Mutex<Vec<FeedConfig>>>` + `Arc<Notify>`. The other tasks write directly to SQLite with no shared state.
 
 ## TUI
 

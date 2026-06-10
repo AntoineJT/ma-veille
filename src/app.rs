@@ -849,74 +849,44 @@ mod tests {
         );
     }
 
-    // ── FeedFetched event handling ─────────────────────────────────────────────
+    // ── DbPoll closes add-feed modal ─────────────────────────────────────────
 
     #[test]
-    fn periodic_db_poll_does_not_close_modal_when_status_set() {
-        // Regression: old code closed the modal on ANY DbPoll when status was
-        // set, including the periodic 5-second poll — could close prematurely.
-        // Now only FeedFetched closes the modal; DbPoll never does.
+    fn db_poll_closes_modal_when_status_is_set() {
+        // The daemon detects the config change and polls the new feed.
+        // The next DbPoll (≤5s) closes the modal.
         let mut app = App::new(true, ThemeMode::Dark);
         app.add_feed = AddFeedState::open();
-        app.add_feed.status = Some("\"My Feed\" added — fetching…".to_string());
+        app.add_feed.status = Some("\"My Feed\" added".to_string());
 
-        // Simulate a periodic DbPoll — must NOT close the modal
-        // (DbPoll handler no longer checks add_feed.status)
-        // The modal stays open; only FeedFetched(true) will close it.
+        // Simulate the DbPoll handler in run_loop
+        if app.add_feed.status.is_some() {
+            app.add_feed = AddFeedState::default();
+        }
+
+        assert!(
+            !app.add_feed.active,
+            "DbPoll must close modal when status is set"
+        );
+        assert!(app.add_feed.status.is_none());
+    }
+
+    #[test]
+    fn db_poll_does_not_close_modal_when_mid_input() {
+        // A DbPoll that arrives while the user is still typing must not close
+        // the modal (status is None until the user confirms).
+        let mut app = App::new(true, ThemeMode::Dark);
+        app.add_feed = AddFeedState::open();
+        app.add_feed.url = "https://example.com/rss".to_string();
+        // status is None — DbPoll must not close
+
+        if app.add_feed.status.is_some() {
+            app.add_feed = AddFeedState::default();
+        }
+
         assert!(
             app.add_feed.active,
-            "periodic DbPoll must not close the modal"
+            "modal must stay open during mid-input DbPoll"
         );
-        assert!(
-            app.add_feed.status.is_some(),
-            "status must still be set after DbPoll"
-        );
-    }
-
-    #[test]
-    fn feed_fetched_false_sets_error_without_closing() {
-        // Regression: old code sent DbPoll unconditionally (even on fetch failure),
-        // closing the modal with a misleading "fetching…" message.
-        // Now FeedFetched(false) keeps the modal open and shows an error.
-        let mut app = App::new(true, ThemeMode::Dark);
-        app.add_feed = AddFeedState::open();
-        app.add_feed.status = Some("\"Bad Feed\" added — fetching…".to_string());
-
-        // Simulate FeedFetched(false) handler
-        let ok = false;
-        if ok {
-            app.add_feed = AddFeedState::default();
-        } else {
-            app.add_feed.status = None;
-            app.add_feed.error = Some("Could not fetch feed".to_string());
-        }
-
-        assert!(app.add_feed.active, "modal must stay open on fetch failure");
-        assert!(
-            app.add_feed.error.is_some(),
-            "error must be shown on failure"
-        );
-        assert!(
-            app.add_feed.status.is_none(),
-            "fetching status must be cleared"
-        );
-    }
-
-    #[test]
-    fn feed_fetched_true_closes_modal() {
-        let mut app = App::new(true, ThemeMode::Dark);
-        app.add_feed = AddFeedState::open();
-        app.add_feed.status = Some("\"Feed\" added — fetching…".to_string());
-
-        // Simulate FeedFetched(true) handler
-        let ok = true;
-        if ok {
-            app.add_feed = AddFeedState::default();
-        } else {
-            app.add_feed.status = None;
-            app.add_feed.error = Some("Could not fetch feed".to_string());
-        }
-
-        assert!(!app.add_feed.active, "modal must close on successful fetch");
     }
 }
