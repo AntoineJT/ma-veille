@@ -2,6 +2,7 @@ use anyhow::{Context, Result};
 use chrono::{TimeZone, Utc};
 use directories::ProjectDirs;
 use rusqlite::{Connection, params};
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 use crate::models::Item;
@@ -149,6 +150,30 @@ impl Db {
         Ok((rss, builtins))
     }
 
+    /// Refresh the summary of all brew items already in the DB.
+    /// Runs in a single transaction — versions and descriptions change on every
+    /// `brew update`, not just for newly added packages.
+    pub fn refresh_brew_metadata(
+        &self,
+        formula_meta: &HashMap<String, String>,
+        cask_meta: &HashMap<String, String>,
+    ) -> Result<()> {
+        let tx = self.conn.unchecked_transaction()?;
+        for (name, summary) in formula_meta {
+            tx.execute(
+                "UPDATE items SET summary = ?1 WHERE guid = ?2",
+                params![summary, format!("brew:formula:{}", name)],
+            )?;
+        }
+        for (name, summary) in cask_meta {
+            tx.execute(
+                "UPDATE items SET summary = ?1 WHERE guid = ?2",
+                params![summary, format!("brew:cask:{}", name)],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
 }
 
 pub fn db_path() -> Option<PathBuf> {
