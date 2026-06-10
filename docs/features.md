@@ -99,6 +99,27 @@ Press `h` on a source to hide it. Hidden sources are excluded from the items lis
 
 Hidden state is **session-only** — not persisted across restarts.
 
+### Adding a feed
+
+Press `+` anywhere in the TUI to open the Add Feed modal.
+
+The modal has two fields:
+- **URL** — the RSS/Atom feed URL (required)
+- **Name** — display name shown in the sidebar; auto-suggested from the URL domain when you press `Tab` from the URL field
+
+`Tab` switches between fields. `Enter` on the URL field moves to the Name field; `Enter` on the Name field confirms. `Esc` cancels at any time.
+
+On confirmation:
+1. The feed is appended as a new `[[feeds]]` entry to `config.toml` — **persisted immediately**.
+2. A background task fetches the feed once and inserts any items into the DB.
+3. A confirmation message ("✓ added — fetching…") is shown in the modal while the fetch is in progress.
+4. **If the fetch succeeds** — the modal closes automatically and items appear in the list.
+5. **If the fetch fails** — the modal stays open and shows "Could not fetch feed". The feed is already saved in config.toml and will be retried by the daemon on its next poll.
+
+The daemon will poll the new feed from its next scheduled interval onward.
+
+Regular 5-second DbPolls never close the modal, regardless of its state.
+
 ### Highlight on new items
 
 When the daemon writes new items to the database, the TUI detects which sources gained items at the next DbPoll (every 5 seconds) and highlights them in the sidebar for 1.5 seconds.
@@ -134,6 +155,7 @@ Press `d` to toggle between relative dates ("2h ago", "yesterday") and absolute 
 | Navigation `j`/`k` in Sources panel | Skips over section headers |
 | `u` toggle | Reloads items from DB immediately; session-only |
 | `d` toggle | Changes date display immediately; session-only |
+| Add feed (`+` → confirm) | Persisted to config.toml; immediate one-shot fetch; daemon polls from next interval |
 
 ---
 

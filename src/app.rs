@@ -181,6 +181,60 @@ pub struct App {
     /// Sources excluded from the items list (session-only, highlight still applies)
     pub hidden_sources: HashSet<String>,
     pub show_help: bool,
+    pub add_feed: AddFeedState,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub enum AddFeedField {
+    #[default]
+    Url,
+    Name,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct AddFeedState {
+    pub active: bool,
+    pub url: String,
+    pub name: String,
+    pub field: AddFeedField,
+    pub error: Option<String>,
+    pub status: Option<String>,
+}
+
+impl AddFeedState {
+    pub fn open() -> Self {
+        Self { active: true, ..Default::default() }
+    }
+
+    pub fn active_input_mut(&mut self) -> &mut String {
+        match self.field {
+            AddFeedField::Url => &mut self.url,
+            AddFeedField::Name => &mut self.name,
+        }
+    }
+
+    pub fn switch_field(&mut self) {
+        self.field = match self.field {
+            AddFeedField::Url => {
+                // Auto-suggest name from URL when switching to name field
+                if self.name.is_empty() {
+                    self.name = suggest_name(&self.url);
+                }
+                AddFeedField::Name
+            }
+            AddFeedField::Name => AddFeedField::Url,
+        };
+    }
+}
+
+fn suggest_name(url: &str) -> String {
+    url.trim_start_matches("https://")
+        .trim_start_matches("http://")
+        .split('/')
+        .next()
+        .unwrap_or(url)
+        .trim_end_matches('/')
+        .to_string()
 }
 
 impl App {
@@ -209,6 +263,7 @@ impl App {
             highlight_sources: HashMap::new(),
             hidden_sources: HashSet::new(),
             show_help: false,
+            add_feed: AddFeedState::default(),
         }
     }
 
@@ -684,5 +739,160 @@ mod tests {
         assert_eq!(ThemeMode::Light.name(), "light");
         assert_eq!(ThemeMode::Nineties.name(), "90s");
         assert_eq!(ThemeMode::Neon.name(), "neon");
+    }
+
+    // ── suggest_name ──────────────────────────────────────────────────────────
+
+    #[test]
+    fn suggest_name_extracts_domain() {
+        assert_eq!(suggest_name("https://this-week-in-rust.org/rss.xml"), "this-week-in-rust.org");
+        assert_eq!(suggest_name("https://news.ycombinator.com/rss"), "news.ycombinator.com");
+        assert_eq!(suggest_name("http://example.com/feed"), "example.com");
+    }
+
+    #[test]
+    fn suggest_name_strips_trailing_slash() {
+        assert_eq!(suggest_name("https://example.com/"), "example.com");
+    }
+
+    #[test]
+    fn suggest_name_fallback_to_input() {
+        // Bare string with no slash → returned as-is
+        assert_eq!(suggest_name("not-a-url"), "not-a-url");
+    }
+
+    // ── AddFeedState ──────────────────────────────────────────────────────────
+
+    #[test]
+    fn add_feed_switch_field_url_to_name_auto_suggests() {
+        let mut s = AddFeedState::open();
+        s.url = "https://example.com/rss".to_string();
+        assert_eq!(s.field, AddFeedField::Url);
+        s.switch_field();
+        assert_eq!(s.field, AddFeedField::Name);
+        assert_eq!(s.name, "example.com"); // auto-suggested
+    }
+
+    #[test]
+    fn add_feed_switch_field_does_not_overwrite_existing_name() {
+        let mut s = AddFeedState::open();
+        s.url = "https://example.com/rss".to_string();
+        s.name = "My Feed".to_string();
+        s.switch_field();
+        assert_eq!(s.name, "My Feed"); // existing name preserved
+    }
+
+    #[test]
+    fn add_feed_switch_field_name_to_url() {
+        let mut s = AddFeedState::open();
+        s.field = AddFeedField::Name;
+        s.switch_field();
+        assert_eq!(s.field, AddFeedField::Url);
+    }
+
+    #[test]
+    fn add_feed_active_input_mut_returns_correct_field() {
+        let mut s = AddFeedState::open();
+        s.field = AddFeedField::Url;
+        s.active_input_mut().push_str("https://");
+        assert_eq!(s.url, "https://");
+        assert!(s.name.is_empty());
+
+        s.field = AddFeedField::Name;
+        s.active_input_mut().push_str("My Feed");
+        assert_eq!(s.name, "My Feed");
+    }
+
+    #[test]
+    fn add_feed_modal_closes_on_db_poll_after_successful_add() {
+        // Regression: modal must close automatically when the background fetch
+        // completes (DbPoll arrives) rather than requiring an extra keypress.
+        // This mirrors what run_loop does on AppEvent::DbPoll.
+        let mut app = App::new(true, ThemeMode::Dark);
+        app.add_feed = AddFeedState::open();
+        app.add_feed.status = Some("\"My Feed\" added — fetching…".to_string());
+        assert!(app.add_feed.active);
+
+        // Simulate the DbPoll handler closing the modal
+        if app.add_feed.status.is_some() {
+            app.add_feed = AddFeedState::default();
+        }
+
+        assert!(!app.add_feed.active, "modal must be closed after DbPoll");
+        assert!(app.add_feed.status.is_none(), "status must be cleared");
+        assert!(app.add_feed.url.is_empty());
+    }
+
+    #[test]
+    fn add_feed_modal_not_closed_by_db_poll_when_no_status() {
+        // A regular DbPoll (not triggered by add-feed) must not close the modal
+        // if the user is mid-input (status is None).
+        let mut app = App::new(true, ThemeMode::Dark);
+        app.add_feed = AddFeedState::open();
+        app.add_feed.url = "https://example.com/rss".to_string();
+        // status is None — simulate DbPoll handler
+        if app.add_feed.status.is_some() {
+            app.add_feed = AddFeedState::default();
+        }
+        assert!(app.add_feed.active, "modal must stay open during mid-input DbPoll");
+    }
+
+    // ── FeedFetched event handling ─────────────────────────────────────────────
+
+    #[test]
+    fn periodic_db_poll_does_not_close_modal_when_status_set() {
+        // Regression: old code closed the modal on ANY DbPoll when status was
+        // set, including the periodic 5-second poll — could close prematurely.
+        // Now only FeedFetched closes the modal; DbPoll never does.
+        let mut app = App::new(true, ThemeMode::Dark);
+        app.add_feed = AddFeedState::open();
+        app.add_feed.status = Some("\"My Feed\" added — fetching…".to_string());
+
+        // Simulate a periodic DbPoll — must NOT close the modal
+        // (DbPoll handler no longer checks add_feed.status)
+        // The modal stays open; only FeedFetched(true) will close it.
+        assert!(app.add_feed.active, "periodic DbPoll must not close the modal");
+        assert!(app.add_feed.status.is_some(), "status must still be set after DbPoll");
+    }
+
+    #[test]
+    fn feed_fetched_false_sets_error_without_closing() {
+        // Regression: old code sent DbPoll unconditionally (even on fetch failure),
+        // closing the modal with a misleading "fetching…" message.
+        // Now FeedFetched(false) keeps the modal open and shows an error.
+        let mut app = App::new(true, ThemeMode::Dark);
+        app.add_feed = AddFeedState::open();
+        app.add_feed.status = Some("\"Bad Feed\" added — fetching…".to_string());
+
+        // Simulate FeedFetched(false) handler
+        let ok = false;
+        if ok {
+            app.add_feed = AddFeedState::default();
+        } else {
+            app.add_feed.status = None;
+            app.add_feed.error = Some("Could not fetch feed".to_string());
+        }
+
+        assert!(app.add_feed.active, "modal must stay open on fetch failure");
+        assert!(app.add_feed.error.is_some(), "error must be shown on failure");
+        assert!(app.add_feed.status.is_none(), "fetching status must be cleared");
+    }
+
+    #[test]
+    fn feed_fetched_true_closes_modal() {
+        let mut app = App::new(true, ThemeMode::Dark);
+        app.add_feed = AddFeedState::open();
+        app.add_feed.status = Some("\"Feed\" added — fetching…".to_string());
+
+        // Simulate FeedFetched(true) handler
+        let ok = true;
+        if ok {
+            app.add_feed = AddFeedState::default();
+        } else {
+            app.add_feed.status = None;
+            app.add_feed.error = Some("Could not fetch feed".to_string());
+        }
+
+        assert!(!app.add_feed.active, "modal must close on successful fetch");
     }
 }

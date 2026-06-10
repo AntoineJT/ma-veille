@@ -6,6 +6,9 @@ pub enum AppEvent {
     Terminal(Event),
     DbPoll,
     Tick,
+    /// Sent by the add-feed background task when the one-shot fetch completes.
+    /// `true` = items fetched successfully, `false` = fetch failed.
+    FeedFetched(bool),
 }
 
 pub fn spawn_input_task(tx: mpsc::Sender<AppEvent>) {

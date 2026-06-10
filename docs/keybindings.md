@@ -25,8 +25,17 @@
 |-----|--------|
 | `Enter` | Filter the item list to the selected source |
 | `h` | Hide / show the selected source (session-only) |
+| `+` | Open the Add Feed modal |
 
 Selecting a hidden source via `Enter` automatically unhides it.
+
+## Add Feed modal
+
+| Key | Action |
+|-----|--------|
+| `Tab` | Switch between URL and Name fields (auto-suggests name from URL) |
+| `Enter` | Advance to Name field / confirm |
+| `Esc` | Cancel |
 
 ## Display
 

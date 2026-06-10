@@ -5,10 +5,11 @@ use crossterm::{
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
 use ma_veille::{
-    app::{App, Focus, HIGHLIGHT_DURATION_MS, Palette, SidebarEntry, ThemeMode},
-    config::Config,
+    app::{AddFeedField, AddFeedState, App, Focus, HIGHLIGHT_DURATION_MS, Palette, SidebarEntry, ThemeMode},
+    config::{self, Config, FeedConfig},
     db::Db,
     events::{AppEvent, spawn_input_task},
+    rss,
     ui,
 };
 use ratatui::{Terminal, backend::CrosstermBackend};
@@ -61,7 +62,7 @@ async fn main() -> Result<()> {
     // Initial load
     reload_items(&db, &mut app);
 
-    let result = run_loop(&mut terminal, &mut app, &mut rx, &db).await;
+    let result = run_loop(&mut terminal, &mut app, &mut rx, &db, &tx).await;
 
     // Restore terminal
     disable_raw_mode()?;
@@ -76,6 +77,7 @@ async fn run_loop(
     app: &mut App,
     rx: &mut mpsc::Receiver<AppEvent>,
     db: &Db,
+    tx: &mpsc::Sender<AppEvent>,
 ) -> Result<()> {
     loop {
         terminal.draw(|f| ui::draw(f, app))?;
@@ -84,9 +86,18 @@ async fn run_loop(
 
         match event {
             AppEvent::DbPoll => reload_items(db, app),
+            AppEvent::FeedFetched(ok) => {
+                reload_items(db, app);
+                if ok {
+                    app.add_feed = AddFeedState::default();
+                } else {
+                    app.add_feed.status = None;
+                    app.add_feed.error = Some("Could not fetch feed".to_string());
+                }
+            }
             AppEvent::Tick => {}
             AppEvent::Terminal(ev) => {
-                if handle_input(ev, app, db) {
+                if handle_input(ev, app, db, tx) {
                     break;
                 }
             }
@@ -146,7 +157,7 @@ fn reload_items(db: &Db, app: &mut App) {
     }
 }
 
-fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
+fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db, tx: &tokio::sync::mpsc::Sender<AppEvent>) -> bool {
     use crossterm::event::Event;
 
     let Event::Key(key) = ev else { return false };
@@ -157,6 +168,12 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
             KeyCode::Char('?') | KeyCode::Esc => app.show_help = false,
             _ => {}
         }
+        return false;
+    }
+
+    // Add-feed modal
+    if app.add_feed.active {
+        handle_add_feed_input(key.code, app, tx);
         return false;
     }
 
@@ -294,8 +311,82 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
             }
             Focus::Detail => {}
         },
+        KeyCode::Char('+') => {
+            app.add_feed = AddFeedState::open();
+        }
         _ => {}
     }
 
     false
+}
+
+fn handle_add_feed_input(code: KeyCode, app: &mut App, tx: &tokio::sync::mpsc::Sender<AppEvent>) {
+    match code {
+        KeyCode::Esc => {
+            app.add_feed = AddFeedState::default();
+        }
+        KeyCode::Tab => {
+            app.add_feed.switch_field();
+        }
+        KeyCode::Backspace => {
+            app.add_feed.active_input_mut().pop();
+            app.add_feed.error = None;
+        }
+        KeyCode::Char(c) => {
+            app.add_feed.active_input_mut().push(c);
+            app.add_feed.error = None;
+        }
+        KeyCode::Enter => {
+            // Move to name field if still on URL
+            if app.add_feed.field == AddFeedField::Url {
+                if app.add_feed.url.is_empty() {
+                    app.add_feed.error = Some("URL is required".to_string());
+                    return;
+                }
+                app.add_feed.switch_field();
+                return;
+            }
+            // Confirm
+            let url = app.add_feed.url.trim().to_string();
+            let name = app.add_feed.name.trim().to_string();
+            if url.is_empty() {
+                app.add_feed.error = Some("URL is required".to_string());
+                app.add_feed.field = AddFeedField::Url;
+                return;
+            }
+            let name = if name.is_empty() { url.clone() } else { name };
+
+            match config::append_feed(&name, &url) {
+                Err(e) => {
+                    app.add_feed.error = Some(format!("Could not save: {}", e));
+                }
+                Ok(()) => {
+                    // Fetch the new feed immediately in a background task
+                    let feed = FeedConfig { name: name.clone(), url: url.clone(), enabled: true };
+                    let tx2 = tx.clone();
+                    tokio::spawn(async move {
+                        let ok = async {
+                            let client = reqwest::Client::builder()
+                                .user_agent("ma-veille/0.1")
+                                .build()
+                                .ok()?;
+                            let items = rss::poll_once(&feed, &client).await.ok()?;
+                            let db = Db::open().ok()?;
+                            for item in &items {
+                                let _ = db.insert_item_if_new(item);
+                            }
+                            Some(())
+                        }
+                        .await
+                        .is_some();
+                        let _ = tx2.send(AppEvent::FeedFetched(ok)).await;
+                    });
+                    // Show confirmation — user dismisses with Enter or Esc
+                    app.add_feed.status = Some(format!("\"{}\" added — fetching…", name));
+                    return; // don't fall through to auto-close check
+                }
+            }
+        }
+        _ => {}
+    }
 }

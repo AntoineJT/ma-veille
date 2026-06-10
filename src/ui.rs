@@ -8,7 +8,7 @@ use ratatui::{
 };
 use std::collections::HashMap;
 
-use crate::app::{App, Focus, HIGHLIGHT_DURATION_MS, SidebarEntry};
+use crate::app::{AddFeedField, App, Focus, HIGHLIGHT_DURATION_MS, SidebarEntry};
 use crate::models::SourceKind;
 
 pub fn draw(f: &mut Frame, app: &mut App) {
@@ -37,6 +37,9 @@ pub fn draw(f: &mut Frame, app: &mut App) {
 
     if app.show_help {
         draw_help(f, app, area);
+    }
+    if app.add_feed.active {
+        draw_add_feed(f, app, area);
     }
 }
 
@@ -298,7 +301,7 @@ fn draw_status(f: &mut Frame, app: &mut App, area: Rect) {
         " [Enter] Confirm  [Esc] Cancel filter ".to_string()
     } else {
         format!(
-            " [j/k] Navigate  [Tab] Switch  [o] Open  [r] Read  [u] Unread  [h] Hide  [/] Filter  [T] Theme ({})  [d] Dates ({})  [?] Help  [q] Quit",
+            " [j/k] Navigate  [Tab] Switch  [o] Open  [r] Read  [u] Unread  [h] Hide  [+] Add feed  [/] Filter  [T] Theme ({})  [d] Dates ({})  [?] Help  [q] Quit",
             app.theme.name(),
             if app.relative_dates { "rel" } else { "abs" }
         )
@@ -368,6 +371,69 @@ fn draw_help(f: &mut Frame, app: &App, area: Rect) {
 
     let block = Block::default()
         .title(" Help ")
+        .borders(Borders::ALL)
+        .border_style(Style::default().fg(app.palette.focused_border));
+
+    f.render_widget(Clear, popup_area);
+    f.render_widget(Paragraph::new(Text::from(lines)).block(block), popup_area);
+}
+
+fn draw_add_feed(f: &mut Frame, app: &App, area: Rect) {
+    let s = &app.add_feed;
+    let url_active = s.field == AddFeedField::Url;
+    let active_style = Style::default().fg(app.palette.focused_border).add_modifier(Modifier::BOLD);
+    let inactive_style = Style::default().fg(app.palette.read_fg);
+
+    // Modal inner width = 52 - 2 borders = 50. Label = 7 chars. Cursor = 1 char.
+    // Max text visible = 50 - 7 - 1 = 42 chars. Truncate from the left so the
+    // end (where the user is typing) is always visible.
+    let input_display = |value: &str, active: bool| -> String {
+        const MAX: usize = 42;
+        let display = if value.chars().count() > MAX {
+            value.chars().rev().take(MAX).collect::<String>()
+                .chars().rev().collect::<String>()
+        } else {
+            value.to_string()
+        };
+        if active { format!("{}█", display) } else { display }
+    };
+
+    let mut lines = vec![
+        Line::from(""),
+        Line::from(vec![
+            Span::styled("  URL  ", if url_active { active_style } else { inactive_style }),
+            Span::raw(input_display(&s.url, url_active)),
+        ]),
+        Line::from(""),
+        Line::from(vec![
+            Span::styled("  Name ", if !url_active { active_style } else { inactive_style }),
+            Span::raw(input_display(&s.name, !url_active)),
+        ]),
+        Line::from(""),
+    ];
+
+    if let Some(err) = &s.error {
+        lines.push(Line::from(Span::styled(
+            format!("  ⚠ {}", err),
+            Style::default().fg(app.palette.unread_dot),
+        )));
+    } else if let Some(status) = &s.status {
+        lines.push(Line::from(Span::styled(
+            format!("  ✓ {}", status),
+            Style::default().fg(app.palette.brew_fg),
+        )));
+    } else {
+        lines.push(Line::from(Span::styled(
+            "  [Tab] switch field  [Enter] confirm  [Esc] cancel",
+            Style::default().fg(app.palette.section_fg),
+        )));
+    }
+
+    let height = lines.len() as u16 + 2;
+    let popup_area = centered_rect(52, height, area);
+
+    let block = Block::default()
+        .title(" Add Feed ")
         .borders(Borders::ALL)
         .border_style(Style::default().fg(app.palette.focused_border));
 
