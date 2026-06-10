@@ -89,7 +89,6 @@ pub fn config_path() -> Option<PathBuf> {
     ProjectDirs::from("", "", "ma-veille").map(|dirs| dirs.config_dir().join("config.toml"))
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;

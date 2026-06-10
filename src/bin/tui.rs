@@ -5,7 +5,7 @@ use crossterm::{
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
 use ma_veille::{
-    app::{App, HIGHLIGHT_DURATION_MS, Focus, Palette, SidebarEntry, ThemeMode},
+    app::{App, Focus, HIGHLIGHT_DURATION_MS, Palette, SidebarEntry, ThemeMode},
     config::Config,
     db::Db,
     events::{AppEvent, spawn_input_task},
@@ -236,9 +236,7 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
             if app.focus == Focus::Sources {
                 let idx = app.sources_state.selected().unwrap_or(0);
                 let name = match app.sidebar_entries.get(idx) {
-                    Some(SidebarEntry::Source(n) | SidebarEntry::Builtin(n)) => {
-                        Some(n.clone())
-                    }
+                    Some(SidebarEntry::Source(n) | SidebarEntry::Builtin(n)) => Some(n.clone()),
                     _ => None,
                 };
                 if let Some(name) = name {
@@ -277,10 +275,10 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
                     Some(SidebarEntry::Header(_)) | None => return false,
                 };
                 // Auto-unhide if source was hidden — selecting it implies intent to see it
-                if let Some(ref name) = selected_source {
-                    if app.hidden_sources.contains(name.as_str()) {
-                        app.toggle_hidden(name);
-                    }
+                if let Some(ref name) = selected_source
+                    && app.hidden_sources.contains(name.as_str())
+                {
+                    app.toggle_hidden(name);
                 }
                 app.source_filter = selected_source;
                 app.focus = Focus::Items;

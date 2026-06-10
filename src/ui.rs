@@ -8,7 +8,7 @@ use ratatui::{
 };
 use std::collections::HashMap;
 
-use crate::app::{App, HIGHLIGHT_DURATION_MS, Focus, SidebarEntry};
+use crate::app::{App, Focus, HIGHLIGHT_DURATION_MS, SidebarEntry};
 use crate::models::SourceKind;
 
 pub fn draw(f: &mut Frame, app: &mut App) {
@@ -81,9 +81,7 @@ fn draw_sources(f: &mut Frame, app: &mut App, area: Rect) {
             .get(name)
             .is_some_and(|t| t.elapsed().as_millis() < HIGHLIGHT_DURATION_MS)
     };
-    let is_active = |name: &str| -> bool {
-        app.source_filter.as_deref() == Some(name)
-    };
+    let is_active = |name: &str| -> bool { app.source_filter.as_deref() == Some(name) };
 
     // Priority: new-items highlight > active filter > hidden > default
     let source_style = |name: &str, default: Style| -> Style {
@@ -326,24 +324,39 @@ fn centered_rect(width: u16, height: u16, area: Rect) -> Rect {
 
 fn draw_help(f: &mut Frame, app: &App, area: Rect) {
     let lines: Vec<Line> = vec![
-        Line::from(Span::styled("  Navigation", Style::default().add_modifier(Modifier::BOLD))),
+        Line::from(Span::styled(
+            "  Navigation",
+            Style::default().add_modifier(Modifier::BOLD),
+        )),
         Line::from("  j / k / ↑↓    Move selection"),
         Line::from("  Tab           Switch panel"),
         Line::from("  g / G         Top / Bottom"),
         Line::from(""),
-        Line::from(Span::styled("  Items", Style::default().add_modifier(Modifier::BOLD))),
+        Line::from(Span::styled(
+            "  Items",
+            Style::default().add_modifier(Modifier::BOLD),
+        )),
         Line::from("  o / Enter     Open URL in browser"),
         Line::from("  r             Toggle read/unread"),
         Line::from("  u             Show all / unread only"),
         Line::from(""),
-        Line::from(Span::styled("  Sources", Style::default().add_modifier(Modifier::BOLD))),
+        Line::from(Span::styled(
+            "  Sources",
+            Style::default().add_modifier(Modifier::BOLD),
+        )),
         Line::from("  Enter         Filter by source"),
         Line::from("  h             Hide / show source"),
         Line::from(""),
-        Line::from(Span::styled("  Display", Style::default().add_modifier(Modifier::BOLD))),
+        Line::from(Span::styled(
+            "  Display",
+            Style::default().add_modifier(Modifier::BOLD),
+        )),
         Line::from("  d             Toggle relative/absolute dates"),
         Line::from("  /             Text filter  [Esc] to clear"),
-        Line::from(format!("  T             Cycle theme (current: {})", app.theme.name())),
+        Line::from(format!(
+            "  T             Cycle theme (current: {})",
+            app.theme.name()
+        )),
         Line::from(""),
         Line::from("  ?             Toggle this help"),
         Line::from("  q / Ctrl+C    Quit"),
@@ -359,10 +372,7 @@ fn draw_help(f: &mut Frame, app: &App, area: Rect) {
         .border_style(Style::default().fg(app.palette.focused_border));
 
     f.render_widget(Clear, popup_area);
-    f.render_widget(
-        Paragraph::new(Text::from(lines)).block(block),
-        popup_area,
-    );
+    f.render_widget(Paragraph::new(Text::from(lines)).block(block), popup_area);
 }
 
 /// Format a UTC datetime as relative ("2h ago") or absolute ("2026-06-10").
@@ -416,7 +426,12 @@ mod tests {
 
     #[test]
     fn centered_rect_is_centered_in_area() {
-        let area = Rect { x: 0, y: 0, width: 100, height: 40 };
+        let area = Rect {
+            x: 0,
+            y: 0,
+            width: 100,
+            height: 40,
+        };
         let r = centered_rect(40, 20, area);
         assert_eq!(r.width, 40);
         assert_eq!(r.height, 20);
@@ -429,25 +444,40 @@ mod tests {
     #[test]
     fn centered_rect_with_offset_area() {
         // Area starting at non-zero origin (e.g. nested layout)
-        let area = Rect { x: 10, y: 5, width: 80, height: 30 };
+        let area = Rect {
+            x: 10,
+            y: 5,
+            width: 80,
+            height: 30,
+        };
         let r = centered_rect(40, 10, area);
         assert_eq!(r.width, 40);
         assert_eq!(r.height, 10);
         assert_eq!(r.x, 10 + (80 - 40) / 2); // 30
-        assert_eq!(r.y, 5 + (30 - 10) / 2);  // 15
+        assert_eq!(r.y, 5 + (30 - 10) / 2); // 15
     }
 
     #[test]
     fn centered_rect_clamps_width_to_area() {
-        let area = Rect { x: 0, y: 0, width: 30, height: 20 };
+        let area = Rect {
+            x: 0,
+            y: 0,
+            width: 30,
+            height: 20,
+        };
         let r = centered_rect(50, 10, area); // popup wider than area
         assert_eq!(r.width, 30); // clamped
-        assert_eq!(r.x, 0);      // no negative offset
+        assert_eq!(r.x, 0); // no negative offset
     }
 
     #[test]
     fn centered_rect_clamps_height_to_area() {
-        let area = Rect { x: 0, y: 0, width: 80, height: 10 };
+        let area = Rect {
+            x: 0,
+            y: 0,
+            width: 80,
+            height: 10,
+        };
         let r = centered_rect(40, 30, area); // popup taller than area
         assert_eq!(r.height, 10); // clamped
         assert_eq!(r.y, 0);

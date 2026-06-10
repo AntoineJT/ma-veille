@@ -246,12 +246,10 @@ impl App {
         }
         let now = Instant::now();
         let new_counts: HashMap<&str, usize> =
-            self.items
-                .iter()
-                .fold(HashMap::new(), |mut m, i| {
-                    *m.entry(i.source_name.as_str()).or_insert(0) += 1;
-                    m
-                });
+            self.items.iter().fold(HashMap::new(), |mut m, i| {
+                *m.entry(i.source_name.as_str()).or_insert(0) += 1;
+                m
+            });
         for (src, &new_n) in &new_counts {
             if new_n > old_counts.get(*src).copied().unwrap_or(0) {
                 self.highlight_sources.insert(src.to_string(), now);
@@ -319,8 +317,8 @@ impl App {
             None => 0,
         };
         // Advance past any consecutive headers; if none found, stay put.
-        if let Some(i) = (start..len)
-            .find(|&j| !matches!(self.sidebar_entries[j], SidebarEntry::Header(_)))
+        if let Some(i) =
+            (start..len).find(|&j| !matches!(self.sidebar_entries[j], SidebarEntry::Header(_)))
         {
             self.sources_state.select(Some(i));
         }
@@ -439,15 +437,15 @@ mod tests {
         app.apply_highlights(&old_counts);
 
         assert!(app.highlight_sources.contains_key("A"), "A gained an item");
-        assert!(!app.highlight_sources.contains_key("B"), "B did not gain items");
+        assert!(
+            !app.highlight_sources.contains_key("B"),
+            "B did not gain items"
+        );
     }
 
     #[test]
     fn apply_highlights_ignores_sources_with_unchanged_count() {
-        let mut app = app_with_items(vec![
-            item(1, "A", "one", false),
-            item(2, "A", "two", false),
-        ]);
+        let mut app = app_with_items(vec![item(1, "A", "one", false), item(2, "A", "two", false)]);
         let mut old_counts = HashMap::new();
         old_counts.insert("A".to_string(), 2usize); // same count
         app.apply_highlights(&old_counts);
@@ -485,10 +483,7 @@ mod tests {
 
     #[test]
     fn filtered_items_all_hidden_returns_empty() {
-        let mut app = app_with_items(vec![
-            item(1, "A", "one", false),
-            item(2, "A", "two", false),
-        ]);
+        let mut app = app_with_items(vec![item(1, "A", "one", false), item(2, "A", "two", false)]);
         app.toggle_hidden("A");
         assert!(app.filtered_items().is_empty());
     }

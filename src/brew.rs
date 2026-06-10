@@ -333,7 +333,10 @@ mod tests {
     #[test]
     fn make_brew_items_uses_metadata() {
         let mut meta = HashMap::new();
-        meta.insert("uv".to_string(), "A fast Python package manager\n\nVersion: 0.5.0".to_string());
+        meta.insert(
+            "uv".to_string(),
+            "A fast Python package manager\n\nVersion: 0.5.0".to_string(),
+        );
         let items = make_brew_items(vec!["uv".to_string(), "mise".to_string()], "formula", &meta);
         assert!(items[0].summary.is_some());
         assert!(items[0].summary.as_deref().unwrap().contains("fast Python"));
@@ -415,7 +418,10 @@ mod tests {
         assert!(s.contains("Search tool like grep"), "description");
         assert!(s.contains("14.1.1"), "version");
         assert!(s.contains("MIT OR Unlicense"), "license");
-        assert!(s.contains("https://github.com/BurntSushi/ripgrep"), "homepage");
+        assert!(
+            s.contains("https://github.com/BurntSushi/ripgrep"),
+            "homepage"
+        );
         assert!(s.contains("pcre2"), "dependency");
     }
 
