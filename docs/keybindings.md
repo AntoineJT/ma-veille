@@ -1,0 +1,50 @@
+# Keybindings
+
+## Navigation
+
+| Key | Action |
+|-----|--------|
+| `j` / `↓` | Move selection down |
+| `k` / `↑` | Move selection up |
+| `Tab` | Cycle focus: Sources → Items → Detail |
+| `g` | Jump to top of list |
+| `G` | Jump to bottom of list |
+
+## Items
+
+| Key | Action |
+|-----|--------|
+| `o` | Open selected item URL in the default browser |
+| `Enter` | Open URL (Items panel) / apply source filter (Sources panel) |
+| `r` | Toggle read / unread on selected item |
+| `u` | Toggle between showing all items and unread-only |
+
+## Sources panel
+
+| Key | Action |
+|-----|--------|
+| `Enter` | Filter the item list to the selected source |
+| `h` | Hide / show the selected source (session-only) |
+
+Selecting a hidden source via `Enter` automatically unhides it.
+
+## Display
+
+| Key | Action |
+|-----|--------|
+| `d` | Toggle between relative dates ("2h ago") and absolute dates |
+| `T` | Cycle through themes: dark → light → 90s → neon → dark |
+| `/` | Open text filter input |
+| `Esc` | Clear text filter / close help overlay |
+
+## General
+
+| Key | Action |
+|-----|--------|
+| `?` | Open / close the help overlay |
+| `q` | Quit |
+| `Ctrl+C` | Quit |
+
+## Detail panel scrolling
+
+When focus is on the Detail panel, `j` / `k` scroll the content up and down.

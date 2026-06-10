@@ -1,0 +1,24 @@
+---
+name: update-docs
+description: Update docs/ to reflect a newly added or modified feature. Reads the recent changes, identifies which doc files are affected, and applies targeted updates.
+---
+
+Update the project documentation to reflect the feature or change described in $ARGUMENTS, or inferred from the recent code changes if no argument is given.
+
+## Process
+
+1. **Identify what changed** — read the relevant source files or the recent diff. Understand the new or modified behaviour precisely, including edge cases and interactions with existing features.
+
+2. **Determine which docs are affected** — check each file in `docs/`:
+   - `docs/features.md` — update for any user-visible feature change: new behaviour, modified interaction, new visual state, session-only vs persistent distinction
+   - `docs/keybindings.md` — update if a key binding was added, removed or changed
+   - `docs/configuration.md` — update if a new config key was added or an existing one changed
+   - `docs/themes.md` — update if a theme was added, removed or modified
+   - `docs/architecture.md` — update only for structural changes (new module, changed data flow, new concurrency pattern)
+   - `docs/installation.md` — update only if the install or setup process changed
+
+3. **Apply targeted edits** — edit only the sections that need to change. Do not rewrite unrelated content. Keep the existing tone and structure.
+
+4. **Check the feature interactions table** in `docs/features.md` — if the new feature interacts with existing ones (e.g. affects filtering, hiding, highlighting, or session state), add a row to the interactions table.
+
+5. **Report** — list each file changed and what was added or updated, in one sentence per file.
