@@ -237,6 +237,28 @@ impl App {
             .collect()
     }
 
+    /// Apply highlight detection after a DB reload.
+    /// `old_counts` is the per-source item count before the reload.
+    /// No-op when `old_counts` is empty (first load — existing items are not new).
+    pub fn apply_highlights(&mut self, old_counts: &HashMap<String, usize>) {
+        if old_counts.is_empty() {
+            return;
+        }
+        let now = Instant::now();
+        let new_counts: HashMap<&str, usize> =
+            self.items
+                .iter()
+                .fold(HashMap::new(), |mut m, i| {
+                    *m.entry(i.source_name.as_str()).or_insert(0) += 1;
+                    m
+                });
+        for (src, &new_n) in &new_counts {
+            if new_n > old_counts.get(*src).copied().unwrap_or(0) {
+                self.highlight_sources.insert(src.to_string(), now);
+            }
+        }
+    }
+
     /// Toggle the hidden state of a source by name.
     pub fn toggle_hidden(&mut self, source: &str) {
         if self.hidden_sources.contains(source) {
@@ -382,6 +404,54 @@ mod tests {
         app.filter_text = "rust".to_string();
         assert_eq!(app.filtered_items().len(), 1);
         assert_eq!(app.filtered_items()[0].id, 1);
+    }
+
+    // ── apply_highlights ──────────────────────────────────────────────────────
+
+    #[test]
+    fn apply_highlights_no_op_on_first_load() {
+        // Regression: on first load app.items is empty so old_counts is empty.
+        // apply_highlights must not mark anything as new (existing DB items
+        // were already there before the TUI launched).
+        let mut app = app_with_items(vec![
+            item(1, "A", "existing", false),
+            item(2, "B", "existing", false),
+        ]);
+        let empty_old_counts = HashMap::new();
+        app.apply_highlights(&empty_old_counts);
+        assert!(
+            app.highlight_sources.is_empty(),
+            "first load must not highlight any source"
+        );
+    }
+
+    #[test]
+    fn apply_highlights_detects_genuinely_new_items() {
+        // After the first load, a subsequent reload with more items should
+        // highlight only the sources that gained items.
+        let mut app = app_with_items(vec![item(1, "A", "old", false)]);
+        let mut old_counts = HashMap::new();
+        old_counts.insert("A".to_string(), 1usize);
+        old_counts.insert("B".to_string(), 2usize);
+
+        // Simulate DB returning one new item for A, none for B
+        app.items.push(item(2, "A", "new", false));
+        app.apply_highlights(&old_counts);
+
+        assert!(app.highlight_sources.contains_key("A"), "A gained an item");
+        assert!(!app.highlight_sources.contains_key("B"), "B did not gain items");
+    }
+
+    #[test]
+    fn apply_highlights_ignores_sources_with_unchanged_count() {
+        let mut app = app_with_items(vec![
+            item(1, "A", "one", false),
+            item(2, "A", "two", false),
+        ]);
+        let mut old_counts = HashMap::new();
+        old_counts.insert("A".to_string(), 2usize); // same count
+        app.apply_highlights(&old_counts);
+        assert!(app.highlight_sources.is_empty());
     }
 
     // ── hidden sources ───────────────────────────────────────────────────────

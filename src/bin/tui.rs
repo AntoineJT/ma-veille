@@ -109,7 +109,7 @@ fn build_sidebar_entries(rss: &[String], builtins: &[String]) -> Vec<SidebarEntr
 }
 
 fn reload_items(db: &Db, app: &mut App) {
-    // Count items per source before reload to detect new arrivals for highlight
+    // Snapshot counts before reload; empty map = first load → apply_highlights is a no-op.
     let old_counts: std::collections::HashMap<String, usize> =
         app.items
             .iter()
@@ -124,20 +124,8 @@ fn reload_items(db: &Db, app: &mut App) {
         Err(e) => eprintln!("[tui] DB load error: {}", e),
     }
 
-    // Highlight sources that gained new items
-    let now = std::time::Instant::now();
-    let new_counts: std::collections::HashMap<&str, usize> =
-        app.items
-            .iter()
-            .fold(std::collections::HashMap::new(), |mut m, i| {
-                *m.entry(i.source_name.as_str()).or_insert(0) += 1;
-                m
-            });
-    for (src, &new_n) in &new_counts {
-        if new_n > old_counts.get(*src).copied().unwrap_or(0) {
-            app.highlight_sources.insert(src.to_string(), now);
-        }
-    }
+    // Highlight sources that gained new items (skipped on first load via apply_highlights)
+    app.apply_highlights(&old_counts);
     // Expire old highlight entries
     app.highlight_sources
         .retain(|_, t| t.elapsed().as_millis() < HIGHLIGHT_DURATION_MS);
