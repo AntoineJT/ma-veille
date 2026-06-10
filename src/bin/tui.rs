@@ -5,12 +5,14 @@ use crossterm::{
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
 use ma_veille::{
-    app::{AddFeedField, AddFeedState, App, Focus, HIGHLIGHT_DURATION_MS, Palette, SidebarEntry, ThemeMode},
+    app::{
+        AddFeedField, AddFeedState, App, Focus, HIGHLIGHT_DURATION_MS, Palette, SidebarEntry,
+        ThemeMode,
+    },
     config::{self, Config, FeedConfig},
     db::Db,
     events::{AppEvent, spawn_input_task},
-    rss,
-    ui,
+    rss, ui,
 };
 use ratatui::{Terminal, backend::CrosstermBackend};
 use std::io;
@@ -157,7 +159,12 @@ fn reload_items(db: &Db, app: &mut App) {
     }
 }
 
-fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db, tx: &tokio::sync::mpsc::Sender<AppEvent>) -> bool {
+fn handle_input(
+    ev: crossterm::event::Event,
+    app: &mut App,
+    db: &Db,
+    tx: &tokio::sync::mpsc::Sender<AppEvent>,
+) -> bool {
     use crossterm::event::Event;
 
     let Event::Key(key) = ev else { return false };
@@ -362,7 +369,11 @@ fn handle_add_feed_input(code: KeyCode, app: &mut App, tx: &tokio::sync::mpsc::S
                 }
                 Ok(()) => {
                     // Fetch the new feed immediately in a background task
-                    let feed = FeedConfig { name: name.clone(), url: url.clone(), enabled: true };
+                    let feed = FeedConfig {
+                        name: name.clone(),
+                        url: url.clone(),
+                        enabled: true,
+                    };
                     let tx2 = tx.clone();
                     tokio::spawn(async move {
                         let ok = async {
@@ -383,7 +394,6 @@ fn handle_add_feed_input(code: KeyCode, app: &mut App, tx: &tokio::sync::mpsc::S
                     });
                     // Show confirmation — user dismisses with Enter or Esc
                     app.add_feed.status = Some(format!("\"{}\" added — fetching…", name));
-                    return; // don't fall through to auto-close check
                 }
             }
         }

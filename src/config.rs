@@ -186,8 +186,7 @@ url = "https://example.com/rss"
         // Temporarily override config path by writing and parsing manually
         let entry = format!(
             "\n[[feeds]]\nname    = \"{}\"\nurl     = \"{}\"\nenabled = true\n",
-            "This Week in Rust",
-            "https://this-week-in-rust.org/rss.xml"
+            "This Week in Rust", "https://this-week-in-rust.org/rss.xml"
         );
         use std::io::Write;
         std::fs::OpenOptions::new()

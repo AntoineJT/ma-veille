@@ -203,7 +203,10 @@ pub struct AddFeedState {
 
 impl AddFeedState {
     pub fn open() -> Self {
-        Self { active: true, ..Default::default() }
+        Self {
+            active: true,
+            ..Default::default()
+        }
     }
 
     pub fn active_input_mut(&mut self) -> &mut String {
@@ -745,8 +748,14 @@ mod tests {
 
     #[test]
     fn suggest_name_extracts_domain() {
-        assert_eq!(suggest_name("https://this-week-in-rust.org/rss.xml"), "this-week-in-rust.org");
-        assert_eq!(suggest_name("https://news.ycombinator.com/rss"), "news.ycombinator.com");
+        assert_eq!(
+            suggest_name("https://this-week-in-rust.org/rss.xml"),
+            "this-week-in-rust.org"
+        );
+        assert_eq!(
+            suggest_name("https://news.ycombinator.com/rss"),
+            "news.ycombinator.com"
+        );
         assert_eq!(suggest_name("http://example.com/feed"), "example.com");
     }
 
@@ -834,7 +843,10 @@ mod tests {
         if app.add_feed.status.is_some() {
             app.add_feed = AddFeedState::default();
         }
-        assert!(app.add_feed.active, "modal must stay open during mid-input DbPoll");
+        assert!(
+            app.add_feed.active,
+            "modal must stay open during mid-input DbPoll"
+        );
     }
 
     // ── FeedFetched event handling ─────────────────────────────────────────────
@@ -851,8 +863,14 @@ mod tests {
         // Simulate a periodic DbPoll — must NOT close the modal
         // (DbPoll handler no longer checks add_feed.status)
         // The modal stays open; only FeedFetched(true) will close it.
-        assert!(app.add_feed.active, "periodic DbPoll must not close the modal");
-        assert!(app.add_feed.status.is_some(), "status must still be set after DbPoll");
+        assert!(
+            app.add_feed.active,
+            "periodic DbPoll must not close the modal"
+        );
+        assert!(
+            app.add_feed.status.is_some(),
+            "status must still be set after DbPoll"
+        );
     }
 
     #[test]
@@ -874,8 +892,14 @@ mod tests {
         }
 
         assert!(app.add_feed.active, "modal must stay open on fetch failure");
-        assert!(app.add_feed.error.is_some(), "error must be shown on failure");
-        assert!(app.add_feed.status.is_none(), "fetching status must be cleared");
+        assert!(
+            app.add_feed.error.is_some(),
+            "error must be shown on failure"
+        );
+        assert!(
+            app.add_feed.status.is_none(),
+            "fetching status must be cleared"
+        );
     }
 
     #[test]

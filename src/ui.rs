@@ -381,7 +381,9 @@ fn draw_help(f: &mut Frame, app: &App, area: Rect) {
 fn draw_add_feed(f: &mut Frame, app: &App, area: Rect) {
     let s = &app.add_feed;
     let url_active = s.field == AddFeedField::Url;
-    let active_style = Style::default().fg(app.palette.focused_border).add_modifier(Modifier::BOLD);
+    let active_style = Style::default()
+        .fg(app.palette.focused_border)
+        .add_modifier(Modifier::BOLD);
     let inactive_style = Style::default().fg(app.palette.read_fg);
 
     // Modal inner width = 52 - 2 borders = 50. Label = 7 chars. Cursor = 1 char.
@@ -390,23 +392,47 @@ fn draw_add_feed(f: &mut Frame, app: &App, area: Rect) {
     let input_display = |value: &str, active: bool| -> String {
         const MAX: usize = 42;
         let display = if value.chars().count() > MAX {
-            value.chars().rev().take(MAX).collect::<String>()
-                .chars().rev().collect::<String>()
+            value
+                .chars()
+                .rev()
+                .take(MAX)
+                .collect::<String>()
+                .chars()
+                .rev()
+                .collect::<String>()
         } else {
             value.to_string()
         };
-        if active { format!("{}█", display) } else { display }
+        if active {
+            format!("{}█", display)
+        } else {
+            display
+        }
     };
 
     let mut lines = vec![
         Line::from(""),
         Line::from(vec![
-            Span::styled("  URL  ", if url_active { active_style } else { inactive_style }),
+            Span::styled(
+                "  URL  ",
+                if url_active {
+                    active_style
+                } else {
+                    inactive_style
+                },
+            ),
             Span::raw(input_display(&s.url, url_active)),
         ]),
         Line::from(""),
         Line::from(vec![
-            Span::styled("  Name ", if !url_active { active_style } else { inactive_style }),
+            Span::styled(
+                "  Name ",
+                if !url_active {
+                    active_style
+                } else {
+                    inactive_style
+                },
+            ),
             Span::raw(input_display(&s.name, !url_active)),
         ]),
         Line::from(""),
