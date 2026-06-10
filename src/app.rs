@@ -180,6 +180,7 @@ pub struct App {
     pub highlight_sources: HashMap<String, Instant>,
     /// Sources excluded from the items list (session-only, highlight still applies)
     pub hidden_sources: HashSet<String>,
+    pub show_help: bool,
 }
 
 impl App {
@@ -207,6 +208,7 @@ impl App {
             relative_dates: true,
             highlight_sources: HashMap::new(),
             hidden_sources: HashSet::new(),
+            show_help: false,
         }
     }
 

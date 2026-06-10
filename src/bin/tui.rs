@@ -163,6 +163,15 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
 
     let Event::Key(key) = ev else { return false };
 
+    // Help overlay: only ? and Esc are active
+    if app.show_help {
+        match key.code {
+            KeyCode::Char('?') | KeyCode::Esc => app.show_help = false,
+            _ => {}
+        }
+        return false;
+    }
+
     // Filter mode input
     if app.filtering {
         match key.code {
@@ -254,6 +263,9 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
                     }
                 }
             }
+        }
+        KeyCode::Char('?') => {
+            app.show_help = true;
         }
         KeyCode::Char('/') => {
             app.filtering = true;

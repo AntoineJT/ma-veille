@@ -4,7 +4,7 @@ use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
     style::{Modifier, Style},
     text::{Line, Span, Text},
-    widgets::{Block, Borders, Cell, List, ListItem, Paragraph, Row, Table, Wrap},
+    widgets::{Block, Borders, Cell, Clear, List, ListItem, Paragraph, Row, Table, Wrap},
 };
 use std::collections::HashMap;
 
@@ -34,6 +34,10 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     draw_items(f, app, horizontal[1]);
     draw_detail(f, app, horizontal[2]);
     draw_status(f, app, vertical[1]);
+
+    if app.show_help {
+        draw_help(f, app, area);
+    }
 }
 
 fn border_style(app: &App, pane: Focus) -> Style {
@@ -280,9 +284,9 @@ fn draw_status(f: &mut Frame, app: &mut App, area: Rect) {
         " [Enter] Confirm  [Esc] Cancel filter ".to_string()
     } else {
         format!(
-            " [j/k] Navigate  [Tab] Switch  [o] Open  [r] Read  [u] Unread  [h] Hide source  [d] Dates ({})  [/] Filter  [T] Theme ({})  [q] Quit",
-            if app.relative_dates { "rel" } else { "abs" },
-            app.theme.name()
+            " [j/k] Navigate  [Tab] Switch  [o] Open  [r] Read  [u] Unread  [h] Hide  [/] Filter  [T] Theme ({})  [d] Dates ({})  [?] Help  [q] Quit",
+            app.theme.name(),
+            if app.relative_dates { "rel" } else { "abs" }
         )
     };
     let para = Paragraph::new(keys).style(
@@ -291,6 +295,58 @@ fn draw_status(f: &mut Frame, app: &mut App, area: Rect) {
             .fg(app.palette.status_fg),
     );
     f.render_widget(para, area);
+}
+
+fn centered_rect(width: u16, height: u16, area: Rect) -> Rect {
+    let x = area.x + area.width.saturating_sub(width) / 2;
+    let y = area.y + area.height.saturating_sub(height) / 2;
+    Rect {
+        x,
+        y,
+        width: width.min(area.width),
+        height: height.min(area.height),
+    }
+}
+
+fn draw_help(f: &mut Frame, app: &App, area: Rect) {
+    let lines: Vec<Line> = vec![
+        Line::from(Span::styled("  Navigation", Style::default().add_modifier(Modifier::BOLD))),
+        Line::from("  j / k / ↑↓    Move selection"),
+        Line::from("  Tab           Switch panel"),
+        Line::from("  g / G         Top / Bottom"),
+        Line::from(""),
+        Line::from(Span::styled("  Items", Style::default().add_modifier(Modifier::BOLD))),
+        Line::from("  o / Enter     Open URL in browser"),
+        Line::from("  r             Toggle read/unread"),
+        Line::from("  u             Show all / unread only"),
+        Line::from(""),
+        Line::from(Span::styled("  Sources", Style::default().add_modifier(Modifier::BOLD))),
+        Line::from("  Enter         Filter by source"),
+        Line::from("  h             Hide / show source"),
+        Line::from(""),
+        Line::from(Span::styled("  Display", Style::default().add_modifier(Modifier::BOLD))),
+        Line::from("  d             Toggle relative/absolute dates"),
+        Line::from("  /             Text filter  [Esc] to clear"),
+        Line::from(format!("  T             Cycle theme (current: {})", app.theme.name())),
+        Line::from(""),
+        Line::from("  ?             Toggle this help"),
+        Line::from("  q / Ctrl+C    Quit"),
+    ];
+
+    let height = lines.len() as u16 + 2;
+    let width = 48u16;
+    let popup_area = centered_rect(width, height, area);
+
+    let block = Block::default()
+        .title(" Help ")
+        .borders(Borders::ALL)
+        .border_style(Style::default().fg(app.palette.focused_border));
+
+    f.render_widget(Clear, popup_area);
+    f.render_widget(
+        Paragraph::new(Text::from(lines)).block(block),
+        popup_area,
+    );
 }
 
 /// Format a UTC datetime as relative ("2h ago") or absolute ("2026-06-10").
@@ -338,6 +394,48 @@ fn strip_html(s: &str) -> String {
 mod tests {
     use super::*;
     use chrono::Duration;
+    use ratatui::layout::Rect;
+
+    // ── centered_rect ─────────────────────────────────────────────────────────
+
+    #[test]
+    fn centered_rect_is_centered_in_area() {
+        let area = Rect { x: 0, y: 0, width: 100, height: 40 };
+        let r = centered_rect(40, 20, area);
+        assert_eq!(r.width, 40);
+        assert_eq!(r.height, 20);
+        // Should be horizontally centered: x = (100-40)/2 = 30
+        assert_eq!(r.x, 30);
+        // Should be vertically centered: y = (40-20)/2 = 10
+        assert_eq!(r.y, 10);
+    }
+
+    #[test]
+    fn centered_rect_with_offset_area() {
+        // Area starting at non-zero origin (e.g. nested layout)
+        let area = Rect { x: 10, y: 5, width: 80, height: 30 };
+        let r = centered_rect(40, 10, area);
+        assert_eq!(r.width, 40);
+        assert_eq!(r.height, 10);
+        assert_eq!(r.x, 10 + (80 - 40) / 2); // 30
+        assert_eq!(r.y, 5 + (30 - 10) / 2);  // 15
+    }
+
+    #[test]
+    fn centered_rect_clamps_width_to_area() {
+        let area = Rect { x: 0, y: 0, width: 30, height: 20 };
+        let r = centered_rect(50, 10, area); // popup wider than area
+        assert_eq!(r.width, 30); // clamped
+        assert_eq!(r.x, 0);      // no negative offset
+    }
+
+    #[test]
+    fn centered_rect_clamps_height_to_area() {
+        let area = Rect { x: 0, y: 0, width: 80, height: 10 };
+        let r = centered_rect(40, 30, area); // popup taller than area
+        assert_eq!(r.height, 10); // clamped
+        assert_eq!(r.y, 0);
+    }
 
     // ── format_date ───────────────────────────────────────────────────────────
 
