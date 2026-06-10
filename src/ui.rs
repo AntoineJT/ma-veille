@@ -349,6 +349,14 @@ fn draw_help(f: &mut Frame, app: &App, area: Rect) {
         )),
         Line::from("  Enter         Filter by source"),
         Line::from("  h             Hide / show source"),
+        Line::from("  +             Add a new feed"),
+        Line::from(""),
+        Line::from(Span::styled(
+            "  Add Feed modal",
+            Style::default().add_modifier(Modifier::BOLD),
+        )),
+        Line::from("  Tab           Switch URL / Name field"),
+        Line::from("  Enter         Confirm  •  Esc  Cancel"),
         Line::from(""),
         Line::from(Span::styled(
             "  Display",
@@ -386,11 +394,11 @@ fn draw_add_feed(f: &mut Frame, app: &App, area: Rect) {
         .add_modifier(Modifier::BOLD);
     let inactive_style = Style::default().fg(app.palette.read_fg);
 
-    // Modal inner width = 52 - 2 borders = 50. Label = 7 chars. Cursor = 1 char.
-    // Max text visible = 50 - 7 - 1 = 42 chars. Truncate from the left so the
+    // Modal inner width = 56 - 2 borders = 54. Label = 7 chars. Cursor = 1 char.
+    // Max text visible = 54 - 7 - 1 = 46 chars. Truncate from the left so the
     // end (where the user is typing) is always visible.
     let input_display = |value: &str, active: bool| -> String {
-        const MAX: usize = 42;
+        const MAX: usize = 46;
         let display = if value.chars().count() > MAX {
             value
                 .chars()
@@ -456,7 +464,7 @@ fn draw_add_feed(f: &mut Frame, app: &App, area: Rect) {
     }
 
     let height = lines.len() as u16 + 2;
-    let popup_area = centered_rect(52, height, area);
+    let popup_area = centered_rect(56, height, area);
 
     let block = Block::default()
         .title(" Add Feed ")

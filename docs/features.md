@@ -154,7 +154,7 @@ Press `d` to toggle between relative dates ("2h ago", "yesterday") and absolute 
 | Navigation `j`/`k` in Sources panel | Skips over section headers |
 | `u` toggle | Reloads items from DB immediately; session-only |
 | `d` toggle | Changes date display immediately; session-only |
-| Add feed (`+` → confirm) | Persisted to config.toml; immediate one-shot fetch; daemon polls from next interval |
+| Add feed (`+` → confirm) | Persisted to config.toml; daemon config watcher detects change and polls immediately; modal closes on next DbPoll |
 
 ---
 

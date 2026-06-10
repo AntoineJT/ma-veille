@@ -26,7 +26,7 @@ config.toml write  →  FSEvents on config.toml         →  daemon   →  rss.r
 - **Brew watcher** (`src/brew.rs`): uses `notify` (FSEvents on macOS) to watch `formula_names.txt` and `cask_names.txt` in `~/Library/Caches/Homebrew/api/`. On change, diffs against `.before.txt` to find new packages, enriches them with metadata from `formula.jws.json` / `cask.jws.json`, then inserts and refreshes the DB.
 - **Config watcher** (`src/bin/daemon.rs`): watches `config.toml` for modifications (FSEvents). On change, reloads the config, updates the shared `Arc<Mutex<feeds>>`, and calls `Notify::notify_one()` to wake the RSS poller immediately — bypassing the sleep interval.
 
-The RSS poller and config watcher share state via `Arc<Mutex<Vec<FeedConfig>>>` + `Arc<Notify>`. The other tasks write directly to SQLite with no shared state.
+The RSS poller and config watcher share state via `Arc<Mutex<Vec<FeedConfig>>>` + `Arc<Notify>`. The Brew watcher writes directly to SQLite with no shared state with the others.
 
 ## TUI
 

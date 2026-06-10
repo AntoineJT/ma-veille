@@ -34,3 +34,4 @@ When adding or modifying a user-visible feature, invoke the `/update-docs` skill
 - `src/config.rs` uses `ProjectDirs::from("", "", "ma-veille")` for app-owned paths. `src/brew.rs` uses `BaseDirs::new().cache_dir()` for the Homebrew cache (read-only).
 - The Homebrew JWS payload (`formula.jws.json`) is raw JSON, not base64url — parse with `serde_json::from_str` directly.
 - Highlight detection skips the first `reload_items` call (empty `old_counts` = startup, existing DB items are not "new").
+- The daemon shares the feed list between the config watcher and the RSS task via `Arc<Mutex<Vec<FeedConfig>>>` + `Arc<Notify>`. `&Db` must never be held across `.await` — pass owned `Db` or call DB methods synchronously after async boundaries.
