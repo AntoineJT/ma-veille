@@ -69,6 +69,9 @@ fn draw_sources(f: &mut Frame, app: &mut App, area: Rect) {
     let section_style = Style::default().fg(app.palette.section_fg);
     let brew_style = Style::default().fg(app.palette.brew_fg);
     let hidden_style = Style::default().fg(app.palette.read_fg);
+    let active_style = Style::default()
+        .fg(app.palette.focused_border)
+        .add_modifier(Modifier::BOLD);
     let highlight_style = Style::default()
         .fg(app.palette.unread_dot)
         .add_modifier(Modifier::BOLD);
@@ -78,11 +81,16 @@ fn draw_sources(f: &mut Frame, app: &mut App, area: Rect) {
             .get(name)
             .is_some_and(|t| t.elapsed().as_millis() < HIGHLIGHT_DURATION_MS)
     };
+    let is_active = |name: &str| -> bool {
+        app.source_filter.as_deref() == Some(name)
+    };
 
-    // Prefix for hidden sources; highlight overrides the dimmed style.
+    // Priority: new-items highlight > active filter > hidden > default
     let source_style = |name: &str, default: Style| -> Style {
         if is_highlighted(name) {
             highlight_style
+        } else if is_active(name) {
+            active_style
         } else if app.hidden_sources.contains(name) {
             hidden_style
         } else {
@@ -91,7 +99,9 @@ fn draw_sources(f: &mut Frame, app: &mut App, area: Rect) {
     };
 
     let source_prefix = |name: &str, base: &str| -> String {
-        if app.hidden_sources.contains(name) {
+        if is_active(name) {
+            format!("► {}", base)
+        } else if app.hidden_sources.contains(name) {
             format!("· {}", base)
         } else {
             base.to_string()
@@ -103,7 +113,13 @@ fn draw_sources(f: &mut Frame, app: &mut App, area: Rect) {
         .iter()
         .map(|entry| match entry {
             SidebarEntry::All => {
-                ListItem::new(format!("All ({}/{})", total_unread, app.items.len()))
+                let label = format!("All ({}/{})", total_unread, app.items.len());
+                let style = if app.source_filter.is_none() {
+                    active_style
+                } else {
+                    Style::default()
+                };
+                ListItem::new(Span::styled(label, style))
             }
             SidebarEntry::Header(title) => {
                 ListItem::new(Span::styled(title.clone(), section_style))

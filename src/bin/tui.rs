@@ -281,13 +281,20 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
         KeyCode::Enter => match app.focus {
             Focus::Sources => {
                 let idx = app.sources_state.selected().unwrap_or(0);
-                app.source_filter = match app.sidebar_entries.get(idx) {
+                let selected_source = match app.sidebar_entries.get(idx) {
                     Some(SidebarEntry::All) => None,
                     Some(SidebarEntry::Source(name) | SidebarEntry::Builtin(name)) => {
                         Some(name.clone())
                     }
                     Some(SidebarEntry::Header(_)) | None => return false,
                 };
+                // Auto-unhide if source was hidden — selecting it implies intent to see it
+                if let Some(ref name) = selected_source {
+                    if app.hidden_sources.contains(name.as_str()) {
+                        app.toggle_hidden(name);
+                    }
+                }
+                app.source_filter = selected_source;
                 app.focus = Focus::Items;
                 app.jump_top();
                 reload_items(db, app);

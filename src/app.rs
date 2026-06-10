@@ -444,6 +444,51 @@ mod tests {
         assert!(app.highlight_sources.contains_key("Feed A"));
     }
 
+    #[test]
+    fn selecting_hidden_source_after_unhide_shows_its_items() {
+        // Regression: selecting a hidden source auto-unhides it so items appear.
+        // This tests the model state after the tui.rs flow: toggle_hidden then
+        // set source_filter.
+        let mut app = app_with_items(vec![
+            item(1, "A", "article", false),
+            item(2, "B", "other", false),
+        ]);
+        app.toggle_hidden("A"); // hide A
+        assert!(app.filtered_items().iter().all(|i| i.source_name != "A"));
+
+        // Simulate tui.rs "select hidden source" flow: unhide then filter
+        app.toggle_hidden("A");
+        app.source_filter = Some("A".to_string());
+        let filtered = app.filtered_items();
+        assert_eq!(filtered.len(), 1);
+        assert_eq!(filtered[0].id, 1);
+    }
+
+    #[test]
+    fn source_filter_and_hidden_together_returns_empty() {
+        // Documents the raw model behaviour: if source_filter and hidden_sources
+        // both name "A", filtered_items is empty. The tui layer prevents this
+        // from happening by auto-unhiding on select, but the model is correct.
+        let mut app = app_with_items(vec![item(1, "A", "article", false)]);
+        app.source_filter = Some("A".to_string());
+        app.toggle_hidden("A");
+        assert!(app.filtered_items().is_empty());
+    }
+
+    #[test]
+    fn source_filter_none_shows_all_visible_sources() {
+        // With no filter, all non-hidden sources are visible.
+        let mut app = app_with_items(vec![
+            item(1, "A", "a1", false),
+            item(2, "B", "b1", false),
+            item(3, "B", "b2", false),
+        ]);
+        app.toggle_hidden("A");
+        let filtered = app.filtered_items();
+        assert_eq!(filtered.len(), 2);
+        assert!(filtered.iter().all(|i| i.source_name == "B"));
+    }
+
     // ── navigation ────────────────────────────────────────────────────────────
 
     #[test]
