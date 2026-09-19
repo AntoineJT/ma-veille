@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 use anyhow::Result;
 use ma_veille::{brew, config::Config, db::Db, rss};
 use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
