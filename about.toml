@@ -1,0 +1,26 @@
+# Only macOS is supported for now (config/DB paths under ~/Library/Application
+# Support, Homebrew cache reader). Other platforms — Linux first — may be added
+# later; when they are, add their triples here so their platform-specific
+# dependencies (e.g. inotify on Linux) appear in the generated license page.
+targets = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+]
+
+# Licenses accepted for third-party dependencies.
+# Order matters: for crates offering a choice (e.g. "MIT OR Apache-2.0"),
+# cargo-about picks the first match in this list.
+# Keep in sync with the `allow` list in deny.toml.
+accepted = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-3-Clause",
+    "Zlib",
+    "Unicode-3.0",
+    "CC0-1.0",
+    "MPL-2.0",
+]
+
+# Crate-specific configuration.
+[ma-veille]
+accepted = ["GPL-3.0-or-later"]
