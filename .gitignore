@@ -1,2 +1,5 @@
+# generated binaries & debug symbols
 /target
+
+# ma-veille's own configuration file
 config.toml
