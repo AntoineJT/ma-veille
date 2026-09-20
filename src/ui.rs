@@ -373,6 +373,19 @@ fn draw_help(f: &mut Frame, app: &App, area: Rect) {
         Line::from(""),
         Line::from("  ?             Toggle this help"),
         Line::from("  q / Ctrl+C    Quit"),
+        Line::from(""),
+        // Notice recommended by the FSF for interactive GPL programs ("How to
+        // Apply These Terms to Your New Programs"). Lines are kept within the
+        // 46-column inner width of this popup (width 48 minus both borders).
+        Line::from(Span::styled(
+            "  License",
+            Style::default().add_modifier(Modifier::BOLD),
+        )),
+        Line::from("  ma-veille  Copyright (C) 2026"),
+        Line::from("  Antoine James Tournepiche"),
+        Line::from("  GPL-3.0-or-later.  ABSOLUTELY NO WARRANTY."),
+        Line::from("  Free software — redistribution welcome"),
+        Line::from("  under certain conditions."),
     ];
 
     let height = lines.len() as u16 + 2;
