@@ -129,7 +129,7 @@ The first DB load at startup is excluded from highlight detection — items alre
 
 ### Text filter
 
-Press `/` to open a text filter input (shown in the Items panel title). Only items whose title contains the typed string (case-insensitive) are shown. The filter combines with the active source filter. `Esc` clears the filter and closes the input.
+Press `/` to open a text filter input (shown in the Items panel title). Only items whose title contains the typed string (case-insensitive) are shown. The filter combines with the active source filter. `Enter` closes the input and keeps the filter applied — it stays shown in the Items title (`Items / <text>`) so a shortened list is never unexplained. `Esc` clears the filter, whether the input is open or the filter was already confirmed.
 
 ### Themes
 
@@ -157,6 +157,7 @@ Press `d` to toggle between relative dates ("2h ago", "yesterday") and absolute 
 | `u` toggle | Reloads items from DB immediately; session-only |
 | `d` toggle | Changes date display immediately; session-only |
 | Add feed (`+` → confirm) | Persisted to config.toml; daemon config watcher detects change and polls immediately; modal closes on next DbPoll |
+| Text filter confirmed (`Enter`) | Stays applied and shown in the Items title until `Esc` |
 
 ---
 

@@ -157,7 +157,7 @@ fn draw_sources(f: &mut Frame, app: &mut App, area: Rect) {
 
 fn draw_items(f: &mut Frame, app: &mut App, area: Rect) {
     let block = Block::default()
-        .title(if app.filtering {
+        .title(if app.filtering || !app.filter_text.is_empty() {
             format!(" Items  / {} ", app.filter_text)
         } else {
             " Items ".to_string()

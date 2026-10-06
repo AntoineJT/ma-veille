@@ -275,6 +275,9 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
             app.filtering = true;
             app.filter_text.clear();
         }
+        KeyCode::Esc => {
+            app.filter_text.clear();
+        }
         KeyCode::Char('o') => {
             if let Some(item) = app.selected_item()
                 && let Some(url) = item.url.clone()
@@ -369,5 +372,95 @@ fn handle_add_feed_input(code: KeyCode, app: &mut App) {
             }
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crossterm::event::{Event, KeyEvent};
+    use ma_veille::models::{Item, SourceKind};
+    use ratatui::backend::TestBackend;
+
+    fn press(app: &mut App, db: &Db, code: KeyCode) -> bool {
+        handle_input(Event::Key(KeyEvent::new(code, KeyModifiers::NONE)), app, db)
+    }
+
+    fn type_text(app: &mut App, db: &Db, text: &str) {
+        for c in text.chars() {
+            press(app, db, KeyCode::Char(c));
+        }
+    }
+
+    /// An in-memory DB holding one RSS item per title, all from source "A".
+    fn db_with_titles(titles: &[&str]) -> Db {
+        let db = Db::open_in_memory().unwrap();
+        for (i, title) in titles.iter().enumerate() {
+            db.insert_item_if_new(&Item {
+                id: 0,
+                guid: format!("guid-{}", i),
+                source_name: "A".to_string(),
+                title: title.to_string(),
+                url: None,
+                summary: None,
+                published_at: None,
+                fetched_at: chrono::Utc::now(),
+                read: false,
+                kind: SourceKind::Rss,
+            })
+            .unwrap();
+        }
+        db
+    }
+
+    fn loaded_app(db: &Db) -> App {
+        let mut app = App::new(true, ThemeMode::Dark);
+        reload_items(db, &mut app);
+        app
+    }
+
+    /// Render one frame, as the main loop does before handling each event.
+    fn render(app: &mut App) -> String {
+        let mut terminal = Terminal::new(TestBackend::new(120, 30)).unwrap();
+        terminal.draw(|f| ui::draw(f, app)).unwrap();
+        terminal
+            .backend()
+            .buffer()
+            .content()
+            .iter()
+            .map(|cell| cell.symbol())
+            .collect()
+    }
+
+    // Regression: confirming the text filter with Enter kept it applied while
+    // the Items title stopped showing it, so the list looked silently truncated.
+    #[test]
+    fn applied_text_filter_stays_visible_in_items_title() {
+        let db = db_with_titles(&["Rust news", "Go news"]);
+        let mut app = loaded_app(&db);
+        press(&mut app, &db, KeyCode::Char('/'));
+        type_text(&mut app, &db, "rust");
+        press(&mut app, &db, KeyCode::Enter);
+
+        assert_eq!(app.filtered_items().len(), 1, "filter still applied");
+        assert!(
+            render(&mut app).contains("/ rust"),
+            "the applied filter must be shown in the Items title"
+        );
+    }
+
+    // Regression: Esc only cleared the filter while its input was open; once
+    // confirmed with Enter, Esc did nothing despite the documented binding.
+    #[test]
+    fn esc_clears_an_applied_text_filter() {
+        let db = db_with_titles(&["Rust news", "Go news"]);
+        let mut app = loaded_app(&db);
+        press(&mut app, &db, KeyCode::Char('/'));
+        type_text(&mut app, &db, "rust");
+        press(&mut app, &db, KeyCode::Enter);
+        press(&mut app, &db, KeyCode::Esc);
+
+        assert_eq!(app.filter_text, "", "Esc must clear the applied filter");
+        assert_eq!(app.filtered_items().len(), 2);
     }
 }
