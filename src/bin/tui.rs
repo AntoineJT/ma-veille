@@ -692,4 +692,62 @@ mod tests {
         press(&mut app, &db, KeyCode::Char('+'));
         render_at(&mut app, w, h);
     }, tiny_40x10: (40, 10), minimal_1x1: (1, 1));
+
+    /// The status bar is the screen's last row.
+    fn status_row(app: &mut App, width: u16, height: u16) -> String {
+        let screen: Vec<char> = render_at(app, width, height).chars().collect();
+        let start = (height as usize - 1) * width as usize;
+        screen[start..].iter().collect()
+    }
+
+    // Regression: the status bar is 152 columns wide and was cut at the
+    // terminal's edge, so below that width its last hints, [?] Help and
+    // [q] Quit, were the first to go.
+    for_sizes!(status_bar_always_shows_help_and_quit, |w, h| {
+        let db = db_with_titles(&["one"]);
+        let mut app = loaded_app(&db);
+        let status = status_row(&mut app, w, h);
+        assert!(status.contains("[?] Help"), "{w}x{h}: {status:?}");
+        assert!(status.contains("[q] Quit"), "{w}x{h}: {status:?}");
+    }, min_80x24: (80, 24), mid_120x40: (120, 40), large_175x51: (175, 51));
+
+    const STATUS_HINTS: [&str; 12] = [
+        "[j/k] Navigate",
+        "[Tab] Switch",
+        "[o] Open",
+        "[r] Read",
+        "[u] Unread",
+        "[h] Hide",
+        "[+] Add feed",
+        "[/] Filter",
+        "[T] Theme (dark)",
+        "[d] Dates (rel)",
+        "[?] Help",
+        "[q] Quit",
+    ];
+
+    // Hints are dropped whole, never cut in the middle: every segment of the
+    // bar is one complete hint.
+    for_sizes!(status_bar_never_cuts_a_hint, |w, h| {
+        let db = db_with_titles(&["one"]);
+        let mut app = loaded_app(&db);
+        let status = status_row(&mut app, w, h);
+        for segment in status.split("  ").map(str::trim).filter(|s| !s.is_empty()) {
+            assert!(
+                STATUS_HINTS.contains(&segment),
+                "{w}x{h}: cut hint {segment:?} in {status:?}"
+            );
+        }
+    }, min_80x24: (80, 24), mid_120x40: (120, 40), large_175x51: (175, 51));
+
+    // A wide terminal still shows every hint.
+    #[test]
+    fn status_bar_shows_every_hint_when_wide_enough() {
+        let db = db_with_titles(&["one"]);
+        let mut app = loaded_app(&db);
+        let status = status_row(&mut app, 175, 51);
+        for hint in STATUS_HINTS {
+            assert!(status.contains(hint), "missing {hint}: {status:?}");
+        }
+    }
 }

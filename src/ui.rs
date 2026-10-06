@@ -302,11 +302,28 @@ fn draw_status(f: &mut Frame, app: &mut App, area: Rect) {
     let keys = if app.filtering {
         " [Enter] Confirm  [Esc] Cancel filter ".to_string()
     } else {
-        format!(
-            " [j/k] Navigate  [Tab] Switch  [o] Open  [r] Read  [u] Unread  [h] Hide  [+] Add feed  [/] Filter  [T] Theme ({})  [d] Dates ({})  [?] Help  [q] Quit",
-            app.theme.name(),
+        let theme = format!("[T] Theme ({})", app.theme.name());
+        let dates = format!(
+            "[d] Dates ({})",
             if app.relative_dates { "rel" } else { "abs" }
-        )
+        );
+        // Display order, each hint with its priority: 0 is always shown, then
+        // the lowest numbers win when the bar does not fit the terminal width.
+        let hints: [(u8, &str); 12] = [
+            (1, "[j/k] Navigate"),
+            (4, "[Tab] Switch"),
+            (2, "[o] Open"),
+            (6, "[r] Read"),
+            (7, "[u] Unread"),
+            (8, "[h] Hide"),
+            (5, "[+] Add feed"),
+            (3, "[/] Filter"),
+            (9, &theme),
+            (10, &dates),
+            (0, "[?] Help"),
+            (0, "[q] Quit"),
+        ];
+        fit_hints(&hints, area.width as usize)
     };
     let para = Paragraph::new(keys).style(
         Style::default()
@@ -314,6 +331,33 @@ fn draw_status(f: &mut Frame, app: &mut App, area: Rect) {
             .fg(app.palette.status_fg),
     );
     f.render_widget(para, area);
+}
+
+/// Join as many whole hints as fit in `width`, keeping their display order.
+/// Hints are taken by priority (lowest first); priority 0 is always kept.
+fn fit_hints(hints: &[(u8, &str)], width: usize) -> String {
+    const SEP: &str = "  ";
+    let mut by_priority: Vec<usize> = (0..hints.len()).collect();
+    by_priority.sort_by_key(|&i| hints[i].0);
+
+    let mut kept = vec![false; hints.len()];
+    let mut used = 1; // leading space
+    for i in by_priority {
+        let (priority, hint) = hints[i];
+        let cost = hint.chars().count() + if used > 1 { SEP.len() } else { 0 };
+        if priority == 0 || used + cost <= width {
+            kept[i] = true;
+            used += cost;
+        }
+    }
+
+    let shown: Vec<&str> = hints
+        .iter()
+        .zip(&kept)
+        .filter(|(_, k)| **k)
+        .map(|((_, h), _)| *h)
+        .collect();
+    format!(" {}", shown.join(SEP))
 }
 
 fn centered_rect(width: u16, height: u16, area: Rect) -> Rect {

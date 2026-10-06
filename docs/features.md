@@ -42,6 +42,8 @@ Three-panel layout:
 
 Focus cycles between panels with `Tab`. The active panel has a colored border.
 
+A status bar on the bottom row lists the main keys. When the terminal is too narrow for all of them, whole hints are dropped, least important first (`[d] Dates`, `[T] Theme`, `[h] Hide`, `[u] Unread`, `[r] Read`, `[+] Add feed`, …); `[?] Help` and `[q] Quit` are always shown, and the help overlay lists every key.
+
 ### Sources panel
 
 Lists all sources grouped into two sections:
