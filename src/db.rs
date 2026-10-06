@@ -182,8 +182,9 @@ pub fn db_path() -> Option<PathBuf> {
     ProjectDirs::from("", "", "ma-veille").map(|dirs| dirs.data_local_dir().join("ma-veille.db"))
 }
 
-#[cfg(test)]
 impl Db {
+    /// A fresh, empty database that lives only as long as the returned `Db`.
+    /// Used by tests, including the TUI binary's, which cannot see `cfg(test)` items of the lib.
     pub fn open_in_memory() -> anyhow::Result<Self> {
         let conn = Connection::open_in_memory()?;
         let db = Self { conn };
