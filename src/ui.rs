@@ -289,13 +289,20 @@ fn draw_detail(f: &mut Frame, app: &mut App, area: Rect) {
         }
     }
 
-    f.render_widget(
-        Paragraph::new(Text::from(lines))
-            .block(block)
-            .wrap(Wrap { trim: false })
-            .scroll((app.detail_scroll, 0)),
-        area,
-    );
+    let paragraph = Paragraph::new(Text::from(lines))
+        .block(block)
+        .wrap(Wrap { trim: false });
+
+    // Clamp the scroll to the wrapped content, which only the render knows: past
+    // the last line the panel would go blank. line_count includes the top and
+    // bottom borders but wraps at the width it is given, so pass the inner width.
+    let total = paragraph.line_count(area.width.saturating_sub(2));
+    let max_scroll = u16::try_from(total)
+        .unwrap_or(u16::MAX)
+        .saturating_sub(area.height);
+    app.detail_scroll = app.detail_scroll.min(max_scroll);
+
+    f.render_widget(paragraph.scroll((app.detail_scroll, 0)), area);
 }
 
 fn draw_status(f: &mut Frame, app: &mut App, area: Rect) {

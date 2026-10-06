@@ -750,4 +750,113 @@ mod tests {
             assert!(status.contains(hint), "missing {hint}: {status:?}");
         }
     }
+
+    // ── Detail panel scrolling ───────────────────────────────────────────────
+
+    /// An in-memory DB holding one item whose summary is `lines` numbered lines.
+    fn db_with_long_summary(lines: usize) -> Db {
+        let db = Db::open_in_memory().unwrap();
+        let summary: Vec<String> = (1..=lines).map(|i| format!("summary line {i}")).collect();
+        db.insert_item_if_new(&Item {
+            id: 0,
+            guid: "long".to_string(),
+            source_name: "A".to_string(),
+            title: "Long item".to_string(),
+            url: None,
+            summary: Some(summary.join("\n")),
+            published_at: None,
+            fetched_at: chrono::Utc::now(),
+            read: false,
+            kind: SourceKind::Rss,
+        })
+        .unwrap();
+        db
+    }
+
+    fn detail_focused(db: &Db) -> App {
+        let mut app = loaded_app(db);
+        press(&mut app, db, KeyCode::Tab); // Items → Detail
+        assert_eq!(app.focus, Focus::Detail);
+        app
+    }
+
+    // Regression: j in the Detail panel raised detail_scroll with no upper
+    // bound, so scrolling past the content left the panel blank.
+    #[test]
+    fn detail_scroll_stops_at_the_last_line() {
+        let db = db_with_long_summary(40);
+        let mut app = detail_focused(&db);
+        for _ in 0..100 {
+            press(&mut app, &db, KeyCode::Char('j'));
+        }
+        assert!(
+            render_at(&mut app, 80, 24).contains("summary line 40"),
+            "the last line stays on screen however far j is pressed"
+        );
+    }
+
+    // Regression: after overscrolling, k first had to unwind every extra j
+    // before the view moved.
+    #[test]
+    fn detail_k_moves_at_once_after_overscrolling() {
+        let db = db_with_long_summary(40);
+        let mut app = detail_focused(&db);
+        for _ in 0..100 {
+            press(&mut app, &db, KeyCode::Char('j'));
+        }
+        render_at(&mut app, 80, 24);
+        press(&mut app, &db, KeyCode::Char('k'));
+        let screen = render_at(&mut app, 80, 24);
+        assert!(
+            screen.contains("summary line 39"),
+            "one k from the bottom still shows content"
+        );
+        assert!(
+            !screen.contains("summary line 40"),
+            "one k from the bottom hides the last line"
+        );
+    }
+
+    // Regression: a summary shorter than the panel could still be scrolled
+    // out of view entirely.
+    #[test]
+    fn detail_short_content_does_not_scroll() {
+        let db = db_with_long_summary(3);
+        let mut app = detail_focused(&db);
+        for _ in 0..20 {
+            press(&mut app, &db, KeyCode::Char('j'));
+        }
+        let screen = render_at(&mut app, 80, 24);
+        assert!(screen.contains("Source: A (RSS)"), "header still shown");
+        assert!(screen.contains("summary line 3"), "content still shown");
+    }
+
+    // Regression: the bound must count wrapped lines — a single long paragraph
+    // wraps into many screen lines, and its end must stay reachable.
+    #[test]
+    fn detail_scroll_counts_wrapped_lines() {
+        let db = Db::open_in_memory().unwrap();
+        let words: Vec<String> = (1..=300).map(|i| format!("w{i}")).collect();
+        db.insert_item_if_new(&Item {
+            id: 0,
+            guid: "wrapped".to_string(),
+            source_name: "A".to_string(),
+            title: "Wrapped item".to_string(),
+            url: None,
+            summary: Some(words.join(" ")),
+            published_at: None,
+            fetched_at: chrono::Utc::now(),
+            read: false,
+            kind: SourceKind::Rss,
+        })
+        .unwrap();
+        let mut app = detail_focused(&db);
+        for _ in 0..200 {
+            press(&mut app, &db, KeyCode::Char('j'));
+        }
+        assert!(
+            render_at(&mut app, 80, 24).contains("w300"),
+            "the end of a wrapped paragraph stays on screen"
+        );
+    }
 }
