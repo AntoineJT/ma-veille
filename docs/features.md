@@ -52,7 +52,7 @@ Lists all sources grouped into two sections:
 
 Section headers are display-only; navigation (`j`/`k`) skips over them automatically.
 
-Each entry shows `name (unread/total)`. Names longer than 13 characters are truncated with `…`.
+Each entry shows `name (unread/total)`. Names longer than 13 characters (11 for built-in sources, which carry the `⌘` prefix) are truncated with `…`.
 
 **Visual states** (priority order, highest first):
 1. **Highlight** — source recently received new items: bold, unread-dot color
@@ -89,7 +89,7 @@ For RSS items, the summary is the item's `<description>` field stripped of HTML.
 
 Press `Enter` on a source in the Sources panel to filter the item list to that source. The active source is marked with `►`. Press `Enter` on `All` to clear the filter.
 
-Filtering is applied in-memory — all items are always loaded from the DB and filtered client-side. This ensures sidebar counts remain accurate for all sources at all times, even when a filter is active.
+Sidebar counts stay accurate for every source at all times, even while a filter is active.
 
 ### Hiding sources
 
@@ -105,7 +105,7 @@ Hidden state is **session-only** — not persisted across restarts.
 
 ### Adding a feed
 
-Press `+` anywhere in the TUI to open the Add Feed modal.
+Press `+` to open the Add Feed modal (outside the filter input and the help overlay).
 
 The modal has two fields:
 - **URL** — the RSS/Atom feed URL (required)
@@ -115,17 +115,15 @@ The modal has two fields:
 
 On confirmation:
 1. The feed is appended as a new `[[feeds]]` entry to `config.toml` — **persisted immediately**.
-2. A confirmation message ("✓ added") is shown in the modal. From then on the modal ignores every key except `Esc`, which closes it — a second `Enter` cannot add the feed twice.
+2. A confirmation message ("✓ added") is shown in the modal. From then on the modal ignores every key except `Esc`, which closes it.
 3. The daemon's config file watcher detects the change and polls the new feed immediately (without waiting for the next scheduled interval).
-4. The modal closes automatically on the next DbPoll (within 5 seconds).
+4. The modal closes automatically within 5 seconds.
 
-Items appear as soon as the daemon has fetched them and the TUI's next DbPoll has run.
-
-A regular DbPoll that arrives while the user is still typing (before confirmation) does **not** close the modal — only a DbPoll after the confirmation status is set does.
+Items appear as soon as the daemon has fetched them, within 5 seconds of that.
 
 ### Highlight on new items
 
-When the daemon writes new items to the database, the TUI detects which sources gained items at the next DbPoll (every 5 seconds) and highlights them in the sidebar for 1.5 seconds.
+When the daemon writes new items to the database, the TUI notices which sources gained items within 5 seconds and highlights them in the sidebar for 1.5 seconds.
 
 The first DB load at startup is excluded from highlight detection — items already in the database before the TUI launched are not treated as new.
 
@@ -141,7 +139,7 @@ Four themes available: `dark`, `light`, `90s`, `neon`. Press `T` to cycle throug
 
 Press `?` to open an overlay listing all keybindings grouped by category. Its title shows the running version (`Help — ma-veille <version>`). All other keys are inactive while the overlay is open, except `Ctrl+C`, which quits from any mode. Press `?` or `Esc` to close it.
 
-The overlay needs 35 rows. On a shorter terminal (80×24 is the smallest supported size) it scrolls: `j`/`k` or `↓`/`↑` move through it, and its bottom border shows `↓ more`, `↑↓ more` or `↑ more` to tell which way there is more. Scrolling stops at the last line, and the overlay always reopens at the top.
+On a terminal too short for it (80×24 is the smallest supported size) it scrolls: `j`/`k` or `↓`/`↑` move through it, and its bottom border shows `↓ more`, `↑↓ more` or `↑ more` to tell which way there is more.
 
 ### Relative / absolute dates
 
@@ -157,12 +155,6 @@ Press `d` to toggle between relative dates ("2h ago", "yesterday") and absolute 
 | Select hidden source (`Enter`) | Source unhidden, then filtered |
 | New items arrive for hidden source | Highlight still shows (overrides dimmed style) |
 | Source has both active filter and new-items highlight | Highlight style wins (highest priority) |
-| Navigation `j`/`k` in Sources panel | Skips over section headers |
-| `u` toggle | Reloads items from DB immediately; session-only |
-| `d` toggle | Changes date display immediately; session-only |
-| Add feed (`+` → confirm) | Persisted to config.toml; daemon config watcher detects change and polls immediately; modal ignores input except `Esc` and closes on next DbPoll |
-| Text filter confirmed (`Enter`) | Stays applied and shown in the Items title until `Esc` |
-| Item list emptied (filter, `u`, hiding), then refilled | Selection restarts on the first item |
 | `Ctrl+C` | Quits from any mode, including the help overlay, the Add Feed modal and the filter input |
 
 ---
