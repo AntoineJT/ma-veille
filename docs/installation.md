@@ -4,7 +4,7 @@
 
 - macOS (the Homebrew watcher uses FSEvents)
 - Rust toolchain (`rustup`)
-- Homebrew (for the brew integration; the RSS-only mode works without it)
+- Homebrew 7, or Homebrew 6 (still supported for now), for the brew integration; the RSS-only mode works without it
 
 ## Install
 

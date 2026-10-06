@@ -17,7 +17,9 @@ Useful feed types beyond blogs:
 - lobste.rs by tag: `https://lobste.rs/t/rust.rss`
 
 ### Homebrew (built-in)
-Detects new formulae and casks when `brew update` runs. Items include description, version, license, homepage and dependencies sourced from the local Homebrew cache (`formula.jws.json` / `cask.jws.json`) — no network request needed. The detail panel shows this metadata when you select a Homebrew item. Metadata is also refreshed for existing items on every `brew update`, so versions stay current.
+Detects new formulae and casks when `brew update` runs. Items include description, version, license, homepage and dependencies sourced from the local Homebrew cache — no network request needed. The detail panel shows this metadata when you select a Homebrew item. Metadata is also refreshed for existing items when the daemon starts and on every `brew update`, so descriptions and versions stay current.
+
+Both cache formats are supported: Homebrew 7's `internal/packages.<bottle_tag>.jws.json`, and — for now — the `formula.jws.json` / `cask.jws.json` pair written by Homebrew 6. If neither can be read, new items still appear without a description, and the daemon logs a `[brew]` warning.
 
 ---
 
