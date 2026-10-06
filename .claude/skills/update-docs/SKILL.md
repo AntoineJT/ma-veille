@@ -10,7 +10,7 @@ Update the project documentation to reflect the feature or change described in $
 1. **Identify what changed** — read the relevant source files or the recent diff. Understand the new or modified behaviour precisely, including edge cases and interactions with existing features.
 
 2. **Determine which docs are affected** — check each file in `docs/`:
-   - `docs/features.md` — update for any user-visible feature change: new behaviour, modified interaction, new visual state, session-only vs persistent distinction
+   - `docs/features.md` — update for any user-visible feature change: new behaviour, modified interaction, new visual state, session-only vs persistent distinction. Describe what the user sees and the design choices behind it — never the absence of a bug (a fix that restores the behaviour anyone would expect needs no line here), nor internal mechanisms or names such as `DbPoll` (those belong in `architecture.md`).
    - `docs/keybindings.md` — update if a key binding was added, removed or changed
    - `docs/configuration.md` — update if a new config key was added or an existing one changed
    - `docs/themes.md` — update if a theme was added, removed or modified
@@ -19,6 +19,6 @@ Update the project documentation to reflect the feature or change described in $
 
 3. **Apply targeted edits** — edit only the sections that need to change. Do not rewrite unrelated content. Keep the existing tone and structure.
 
-4. **Check the feature interactions table** in `docs/features.md` — if the new feature interacts with existing ones (e.g. affects filtering, hiding, highlighting, or session state), add a row to the interactions table.
+4. **Check the feature interactions table** in `docs/features.md` — add a row only when one feature changes how another behaves (e.g. hiding the filtered source resets the filter). Do not add a row that restates the feature's own section, or that states expected behaviour.
 
 5. **Report** — list each file changed and what was added or updated, in one sentence per file.
