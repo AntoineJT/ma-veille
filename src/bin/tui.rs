@@ -120,6 +120,16 @@ fn build_sidebar_entries(rss: &[String], builtins: &[String]) -> Vec<SidebarEntr
     entries
 }
 
+/// Identifies a sidebar entry across rebuilds of the list.
+fn sidebar_key(entry: &SidebarEntry) -> (u8, String) {
+    match entry {
+        SidebarEntry::All => (0, String::new()),
+        SidebarEntry::Header(h) => (1, h.clone()),
+        SidebarEntry::Source(n) => (2, n.clone()),
+        SidebarEntry::Builtin(n) => (3, n.clone()),
+    }
+}
+
 fn reload_items(db: &Db, app: &mut App) {
     // Snapshot counts before reload; empty map = first load → apply_highlights is a no-op.
     let old_counts: std::collections::HashMap<String, usize> =
@@ -143,7 +153,21 @@ fn reload_items(db: &Db, app: &mut App) {
         .retain(|_, t| t.elapsed().as_millis() < HIGHLIGHT_DURATION_MS);
     match db.source_names_by_kind() {
         Ok((rss, builtins)) => {
+            // The list is rebuilt in alphabetical order, so a new source can shift
+            // the selected one: keep the cursor on the same entry, not the same row.
+            let selected = app
+                .sources_state
+                .selected()
+                .and_then(|i| app.sidebar_entries.get(i))
+                .map(sidebar_key);
             app.sidebar_entries = build_sidebar_entries(&rss, &builtins);
+            if let Some(i) = selected.and_then(|key| {
+                app.sidebar_entries
+                    .iter()
+                    .position(|e| sidebar_key(e) == key)
+            }) {
+                app.sources_state.select(Some(i));
+            }
             app.rss_sources = rss;
             app.builtins = builtins;
         }
@@ -858,5 +882,84 @@ mod tests {
             render_at(&mut app, 80, 24).contains("w300"),
             "the end of a wrapped paragraph stays on screen"
         );
+    }
+
+    // ── Sidebar cursor across reloads ────────────────────────────────────────
+
+    fn add_item(db: &Db, source: &str, kind: SourceKind) {
+        db.insert_item_if_new(&Item {
+            id: 0,
+            guid: format!(
+                "{source}-{}",
+                chrono::Utc::now().timestamp_nanos_opt().unwrap()
+            ),
+            source_name: source.to_string(),
+            title: format!("item from {source}"),
+            url: None,
+            summary: None,
+            published_at: None,
+            fetched_at: chrono::Utc::now(),
+            read: false,
+            kind,
+        })
+        .unwrap();
+    }
+
+    fn selected_entry(app: &App) -> String {
+        let idx = app
+            .sources_state
+            .selected()
+            .expect("a sidebar entry is selected");
+        match &app.sidebar_entries[idx] {
+            SidebarEntry::All => "All".to_string(),
+            SidebarEntry::Header(h) => format!("header {h}"),
+            SidebarEntry::Source(n) | SidebarEntry::Builtin(n) => n.clone(),
+        }
+    }
+
+    /// Focus the sidebar and move the cursor down to `name`.
+    fn select_source(app: &mut App, db: &Db, name: &str) {
+        press(app, db, KeyCode::Tab); // Items → Detail
+        press(app, db, KeyCode::Tab); // Detail → Sources
+        assert_eq!(app.focus, Focus::Sources);
+        for _ in 0..app.sidebar_entries.len() {
+            if selected_entry(app) == name {
+                return;
+            }
+            press(app, db, KeyCode::Char('j'));
+        }
+        assert_eq!(selected_entry(app), name);
+    }
+
+    // Regression: the sidebar cursor kept its index across reloads while the
+    // list is rebuilt in alphabetical order, so a source appearing before the
+    // selected one moved the cursor onto its neighbour.
+    #[test]
+    fn sidebar_cursor_follows_its_source_when_one_is_added_before_it() {
+        let db = Db::open_in_memory().unwrap();
+        add_item(&db, "Bravo", SourceKind::Rss);
+        add_item(&db, "Delta", SourceKind::Rss);
+        let mut app = loaded_app(&db);
+        select_source(&mut app, &db, "Delta");
+
+        add_item(&db, "Charlie", SourceKind::Rss);
+        reload_items(&db, &mut app);
+
+        assert_eq!(selected_entry(&app), "Delta");
+    }
+
+    // Regression: the first RSS feed also adds the "─ Feeds" header, shifting
+    // every built-in source down two rows under a kept index.
+    #[test]
+    fn sidebar_cursor_follows_its_source_when_the_feeds_section_appears() {
+        let db = Db::open_in_memory().unwrap();
+        add_item(&db, "Homebrew", SourceKind::Brew);
+        let mut app = loaded_app(&db);
+        select_source(&mut app, &db, "Homebrew");
+
+        add_item(&db, "Alpha", SourceKind::Rss);
+        reload_items(&db, &mut app);
+
+        assert_eq!(selected_entry(&app), "Homebrew");
     }
 }
