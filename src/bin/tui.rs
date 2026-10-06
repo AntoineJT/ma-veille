@@ -327,6 +327,14 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
 }
 
 fn handle_add_feed_input(code: KeyCode, app: &mut App) {
+    // Once confirmed, the modal only waits for the next DB poll to close:
+    // a second Enter would append the same feed again.
+    if app.add_feed.status.is_some() {
+        if code == KeyCode::Esc {
+            app.add_feed = AddFeedState::default();
+        }
+        return;
+    }
     match code {
         KeyCode::Esc => {
             app.add_feed = AddFeedState::default();
@@ -494,5 +502,40 @@ mod tests {
         let mut app = loaded_app(&db);
         press(&mut app, &db, KeyCode::Char('?'));
         assert!(ctrl_c(&mut app, &db), "from the help overlay");
+    }
+
+    // Regression: after a successful confirm the modal stays open until the
+    // next DB poll (up to 5 s) and kept accepting input — a second Enter
+    // appended the same feed to config.toml again.
+    #[test]
+    fn add_feed_modal_ignores_input_once_confirmed() {
+        let db = db_with_titles(&[]);
+        let mut app = loaded_app(&db);
+        app.add_feed = AddFeedState::open();
+        app.add_feed.url = "https://example.com/feed.xml".to_string();
+        app.add_feed.name = "Example".to_string();
+        app.add_feed.field = AddFeedField::Name;
+        app.add_feed.status = Some("\"Example\" added".to_string());
+
+        press(&mut app, &db, KeyCode::Char('x'));
+        assert_eq!(
+            app.add_feed.name, "Example",
+            "typing ignored once confirmed"
+        );
+        press(&mut app, &db, KeyCode::Backspace);
+        assert_eq!(
+            app.add_feed.name, "Example",
+            "Backspace ignored once confirmed"
+        );
+        press(&mut app, &db, KeyCode::Tab);
+        assert_eq!(
+            app.add_feed.field,
+            AddFeedField::Name,
+            "Tab ignored once confirmed"
+        );
+        assert!(
+            app.add_feed.active,
+            "the modal still closes on the next poll"
+        );
     }
 }

@@ -113,7 +113,7 @@ The modal has two fields:
 
 On confirmation:
 1. The feed is appended as a new `[[feeds]]` entry to `config.toml` — **persisted immediately**.
-2. A confirmation message ("✓ added") is shown in the modal.
+2. A confirmation message ("✓ added") is shown in the modal. From then on the modal ignores every key except `Esc`, which closes it — a second `Enter` cannot add the feed twice.
 3. The daemon's config file watcher detects the change and polls the new feed immediately (without waiting for the next scheduled interval).
 4. The modal closes automatically on the next DbPoll (within 5 seconds).
 
@@ -156,7 +156,7 @@ Press `d` to toggle between relative dates ("2h ago", "yesterday") and absolute 
 | Navigation `j`/`k` in Sources panel | Skips over section headers |
 | `u` toggle | Reloads items from DB immediately; session-only |
 | `d` toggle | Changes date display immediately; session-only |
-| Add feed (`+` → confirm) | Persisted to config.toml; daemon config watcher detects change and polls immediately; modal closes on next DbPoll |
+| Add feed (`+` → confirm) | Persisted to config.toml; daemon config watcher detects change and polls immediately; modal ignores input except `Esc` and closes on next DbPoll |
 | Text filter confirmed (`Enter`) | Stays applied and shown in the Items title until `Esc` |
 | `Ctrl+C` | Quits from any mode, including the help overlay, the Add Feed modal and the filter input |
 
