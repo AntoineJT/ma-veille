@@ -190,6 +190,9 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
 
     let Event::Key(key) = ev else { return false };
 
+    // A status message explains the previous key press only
+    app.status_message = None;
+
     // Ctrl+C quits from every mode, so it is checked before any of them takes the key
     if key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL) {
         return true;
@@ -356,9 +359,12 @@ fn open_selected_url(app: &mut App) {
         return;
     };
     if !is_web_url(&url) {
+        app.status_message = Some("Not opened: only http and https links are".to_string());
         return;
     }
-    let _ = launch(&url);
+    if let Err(e) = launch(&url) {
+        app.status_message = Some(format!("Could not open link: {e}"));
+    }
 }
 
 /// Item URLs come from third-party feeds, and the system opener hands any
@@ -384,12 +390,17 @@ fn launch(url: &str) -> io::Result<()> {
 thread_local! {
     /// URLs passed to `launch` by the current test, which never spawns a process.
     static LAUNCHED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// When set, `launch` fails with this error, as a missing opener would.
+    static LAUNCH_ERROR: std::cell::Cell<Option<io::ErrorKind>> = const { std::cell::Cell::new(None) };
 }
 
 #[cfg(test)]
 fn launch(url: &str) -> io::Result<()> {
     LAUNCHED.with(|l| l.borrow_mut().push(url.to_string()));
-    Ok(())
+    match LAUNCH_ERROR.with(|e| e.get()) {
+        Some(kind) => Err(io::Error::new(kind, "simulated launcher failure")),
+        None => Ok(()),
+    }
 }
 
 fn handle_add_feed_input(code: KeyCode, app: &mut App) {
@@ -1066,5 +1077,49 @@ mod tests {
                 "https://example.com/a?b=c&d"
             ]
         );
+    }
+
+    // Regression: a refused URL did nothing, with no explanation.
+    #[test]
+    fn refused_item_url_is_explained_in_the_status_bar() {
+        let db = db_with_urls(&["file:///etc/passwd"]);
+        let mut app = loaded_app(&db);
+        press(&mut app, &db, KeyCode::Char('o'));
+        let status = status_row(&mut app, 120, 40);
+        assert!(
+            status.contains("Not opened: only http and https links are"),
+            "{status:?}"
+        );
+        assert!(
+            !status.contains("/etc/passwd"),
+            "the URL itself is not echoed"
+        );
+    }
+
+    // Regression: the launcher's result was discarded (let _ = spawn()), so a
+    // missing opener did nothing, with no explanation.
+    #[test]
+    fn failed_launch_is_explained_in_the_status_bar() {
+        LAUNCH_ERROR.with(|e| e.set(Some(io::ErrorKind::NotFound)));
+        let db = db_with_urls(&["https://example.com/"]);
+        let mut app = loaded_app(&db);
+        press(&mut app, &db, KeyCode::Char('o'));
+        let status = status_row(&mut app, 120, 40);
+        assert!(
+            status.contains("Could not open link: simulated launcher failure"),
+            "{status:?}"
+        );
+    }
+
+    // The explanation goes away at the next key press, bringing the hints back.
+    #[test]
+    fn status_message_clears_on_next_key() {
+        let db = db_with_urls(&["file:///etc/passwd"]);
+        let mut app = loaded_app(&db);
+        press(&mut app, &db, KeyCode::Char('o'));
+        press(&mut app, &db, KeyCode::Char('j'));
+        let status = status_row(&mut app, 120, 40);
+        assert!(!status.contains("Not opened"), "{status:?}");
+        assert!(status.contains("[?] Help"), "{status:?}");
     }
 }

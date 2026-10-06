@@ -306,7 +306,9 @@ fn draw_detail(f: &mut Frame, app: &mut App, area: Rect) {
 }
 
 fn draw_status(f: &mut Frame, app: &mut App, area: Rect) {
-    let keys = if app.filtering {
+    let keys = if let Some(message) = &app.status_message {
+        format!(" {message}")
+    } else if app.filtering {
         " [Enter] Confirm  [Esc] Cancel filter ".to_string()
     } else {
         let theme = format!("[T] Theme ({})", app.theme.name());
