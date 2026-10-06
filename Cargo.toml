@@ -20,6 +20,9 @@ crossterm = { version = "0.29.0", features = ["event-stream"] }
 directories = "6.0.0"
 feed-rs = "2.3.1"
 notify = "8.2.0"
+# shellexecute-on-windows: ShellExecuteExW instead of spawning PowerShell.
+# Never enable `insecure` (cmd /c start): item URLs come from third parties.
+open = { version = "5.4.4", features = ["shellexecute-on-windows"] }
 ratatui = { version = "0.30.1", features = ["unstable-rendered-line-info"] }
 reqwest = { version = "0.13.4", default-features = false, features = ["native-tls", "http2", "charset"] }
 rusqlite = { version = "0.40.1", features = ["bundled"] }

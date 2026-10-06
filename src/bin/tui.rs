@@ -377,13 +377,12 @@ fn is_web_url(url: &str) -> bool {
     })
 }
 
-/// Hand a URL to the system opener.
+/// Hand a URL to the system opener: `open` on macOS, `xdg-open` (or a fallback)
+/// on Linux, ShellExecuteExW on Windows. Detached, so it neither blocks the TUI
+/// nor leaves a zombie process.
 #[cfg(not(test))]
 fn launch(url: &str) -> io::Result<()> {
-    std::process::Command::new("open")
-        .arg(url)
-        .spawn()
-        .map(|_| ())
+    open::that_detached(url)
 }
 
 #[cfg(test)]

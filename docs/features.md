@@ -83,7 +83,7 @@ For RSS items, the summary is the item's `<description>` field stripped of HTML.
 ### Reading & tracking
 
 - Items arrive as unread. Press `r` to toggle read/unread on the selected item. The change is written to the DB immediately and persists across restarts.
-- Press `o` (or `Enter` in the Items panel) to open the selected item's link in the default browser. Only `http` and `https` links are opened: item links come from the feeds themselves, so any other kind (a local file, a network share, a link to another application) is refused. When a link is not opened, refused or because the system could not open it, the status bar says why until the next key press.
+- Press `o` (or `Enter` in the Items panel) to open the selected item's link in the default browser (on macOS, Linux and Windows). Only `http` and `https` links are opened: item links come from the feeds themselves, so any other kind (a local file, a network share, a link to another application) is refused. When a link is not opened, refused or because the system could not open it, the status bar says why until the next key press.
 - Press `u` to toggle between showing all items and unread-only. This is **session-only** — the default on next launch is controlled by `show_read` in `config.toml`.
 
 ### Source filtering
