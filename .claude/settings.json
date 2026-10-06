@@ -10,6 +10,16 @@
             "statusMessage": "cargo fmt + clippy…"
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && command -v cargo-about >/dev/null && { [ ! -f THIRD-PARTY-NOTICES.md ] || [ Cargo.lock -nt THIRD-PARTY-NOTICES.md ] || [ Cargo.toml -nt THIRD-PARTY-NOTICES.md ] || [ about.toml -nt THIRD-PARTY-NOTICES.md ] || [ THIRD-PARTY-NOTICES.md.hbs -nt THIRD-PARTY-NOTICES.md ]; } && cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md 2>&1 || true",
+            "statusMessage": "cargo about — regenerating notices…"
+          }
+        ]
       }
     ]
   }
