@@ -3,3 +3,14 @@
 
 # ma-veille's own configuration file
 config.toml
+
+# macOS Finder metadata
+.DS_Store
+
+# Claude Code: share settings.json and the skills listed below, nothing else
+/.claude/*
+!/.claude/settings.json
+!/.claude/skills/
+/.claude/skills/*
+!/.claude/skills/bugfix/
+!/.claude/skills/update-docs/
