@@ -558,4 +558,16 @@ mod tests {
         reload_items(&db, &mut app); // next DB poll
         assert_eq!(app.items_state.selected(), Some(0));
     }
+
+    #[test]
+    fn help_overlay_shows_the_version() {
+        let db = db_with_titles(&[]);
+        let mut app = loaded_app(&db);
+        press(&mut app, &db, KeyCode::Char('?'));
+        let screen = render(&mut app);
+        assert!(
+            screen.contains(&format!("ma-veille {}", env!("CARGO_PKG_VERSION"))),
+            "the help overlay must show the running version"
+        );
+    }
 }

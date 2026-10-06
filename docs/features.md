@@ -137,7 +137,7 @@ Four themes available: `dark`, `light`, `90s`, `neon`. Press `T` to cycle throug
 
 ### Help overlay
 
-Press `?` to open an overlay listing all keybindings grouped by category. All other keys are inactive while the overlay is open, except `Ctrl+C`, which quits from any mode. Press `?` or `Esc` to close it.
+Press `?` to open an overlay listing all keybindings grouped by category. Its title shows the running version (`Help — ma-veille <version>`). All other keys are inactive while the overlay is open, except `Ctrl+C`, which quits from any mode. Press `?` or `Esc` to close it.
 
 ### Relative / absolute dates
 

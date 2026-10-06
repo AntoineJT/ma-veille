@@ -393,7 +393,7 @@ fn draw_help(f: &mut Frame, app: &App, area: Rect) {
     let popup_area = centered_rect(width, height, area);
 
     let block = Block::default()
-        .title(" Help ")
+        .title(format!(" Help — ma-veille {} ", env!("CARGO_PKG_VERSION")))
         .borders(Borders::ALL)
         .border_style(Style::default().fg(app.palette.focused_border));
 
