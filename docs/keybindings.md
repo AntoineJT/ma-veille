@@ -57,3 +57,7 @@ Selecting a hidden source via `Enter` automatically unhides it.
 ## Detail panel scrolling
 
 When focus is on the Detail panel, `j` / `k` scroll the content up and down.
+
+## Help overlay scrolling
+
+On a terminal shorter than the help overlay (35 rows), `j` / `k` or `↓` / `↑` scroll it.

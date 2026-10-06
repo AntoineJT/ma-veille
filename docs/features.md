@@ -139,6 +139,8 @@ Four themes available: `dark`, `light`, `90s`, `neon`. Press `T` to cycle throug
 
 Press `?` to open an overlay listing all keybindings grouped by category. Its title shows the running version (`Help — ma-veille <version>`). All other keys are inactive while the overlay is open, except `Ctrl+C`, which quits from any mode. Press `?` or `Esc` to close it.
 
+The overlay needs 35 rows. On a shorter terminal (80×24 is the smallest supported size) it scrolls: `j`/`k` or `↓`/`↑` move through it, and its bottom border shows `↓ more`, `↑↓ more` or `↑ more` to tell which way there is more. Scrolling stops at the last line, and the overlay always reopens at the top.
+
 ### Relative / absolute dates
 
 Press `d` to toggle between relative dates ("2h ago", "yesterday") and absolute dates (`2026-06-10`). Dates older than 7 days always show as absolute even in relative mode. Session-only.

@@ -183,6 +183,8 @@ pub struct App {
     /// Sources excluded from the items list (session-only, highlight still applies)
     pub hidden_sources: HashSet<String>,
     pub show_help: bool,
+    /// First visible line of the help overlay, when it is taller than the terminal
+    pub help_scroll: u16,
     pub add_feed: AddFeedState,
 }
 
@@ -268,6 +270,7 @@ impl App {
             highlight_sources: HashMap::new(),
             hidden_sources: HashSet::new(),
             show_help: false,
+            help_scroll: 0,
             add_feed: AddFeedState::default(),
         }
     }

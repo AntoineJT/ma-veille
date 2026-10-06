@@ -172,10 +172,19 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
         return true;
     }
 
-    // Help overlay: only ? and Esc are active
+    // Help overlay: only closing and scrolling are active
     if app.show_help {
         match key.code {
-            KeyCode::Char('?') | KeyCode::Esc => app.show_help = false,
+            KeyCode::Char('?') | KeyCode::Esc => {
+                app.show_help = false;
+                app.help_scroll = 0;
+            }
+            KeyCode::Char('j') | KeyCode::Down => {
+                app.help_scroll = app.help_scroll.saturating_add(1);
+            }
+            KeyCode::Char('k') | KeyCode::Up => {
+                app.help_scroll = app.help_scroll.saturating_sub(1);
+            }
             _ => {}
         }
         return false;
@@ -559,15 +568,128 @@ mod tests {
         assert_eq!(app.items_state.selected(), Some(0));
     }
 
-    #[test]
-    fn help_overlay_shows_the_version() {
+    // ── Layout across terminal sizes ─────────────────────────────────────────
+
+    /// Generate one test per terminal size, so each size passes or fails on its own.
+    /// 80x24 is the smallest supported terminal.
+    macro_rules! for_sizes {
+        ($name:ident, |$w:ident, $h:ident| $body:block, $($case:ident: ($cw:expr, $ch:expr)),+ $(,)?) => {
+            mod $name {
+                use super::*;
+                $(
+                    #[test]
+                    fn $case() {
+                        let ($w, $h): (u16, u16) = ($cw, $ch);
+                        $body
+                    }
+                )+
+            }
+        };
+    }
+
+    fn render_at(app: &mut App, width: u16, height: u16) -> String {
+        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+        terminal.draw(|f| ui::draw(f, app)).unwrap();
+        terminal
+            .backend()
+            .buffer()
+            .content()
+            .iter()
+            .map(|cell| cell.symbol())
+            .collect()
+    }
+
+    fn help_open(db: &Db) -> App {
+        let mut app = loaded_app(db);
+        press(&mut app, db, KeyCode::Char('?'));
+        app
+    }
+
+    const NOTICE_FIRST: &str = "GPL-3.0-or-later.  ABSOLUTELY NO WARRANTY.";
+    const NOTICE_LAST: &str = "under certain conditions.";
+
+    for_sizes!(help_shows_the_version, |w, h| {
         let db = db_with_titles(&[]);
-        let mut app = loaded_app(&db);
-        press(&mut app, &db, KeyCode::Char('?'));
-        let screen = render(&mut app);
+        let mut app = help_open(&db);
+        let version = format!("ma-veille {}", env!("CARGO_PKG_VERSION"));
+        assert!(render_at(&mut app, w, h).contains(&version), "{w}x{h}: version shown");
+    }, min_80x24: (80, 24), mid_120x40: (120, 40), large_175x51: (175, 51));
+
+    // Regression: the help overlay was clipped to the terminal height with no
+    // way to scroll, so below 35 rows the GPL notice at its end was never shown.
+    for_sizes!(help_notice_is_reachable_with_j, |w, h| {
+        let db = db_with_titles(&[]);
+        let mut app = help_open(&db);
+        for _ in 0..50 {
+            press(&mut app, &db, KeyCode::Char('j'));
+        }
+        let screen = render_at(&mut app, w, h);
+        assert!(screen.contains(NOTICE_FIRST), "{w}x{h}: notice start reachable");
+        assert!(screen.contains(NOTICE_LAST), "{w}x{h}: notice end reachable");
+    }, min_80x24: (80, 24), mid_120x40: (120, 40), large_175x51: (175, 51));
+
+    // Regression: same as above, with the arrow key instead of j.
+    for_sizes!(help_notice_is_reachable_with_down_arrow, |w, h| {
+        let db = db_with_titles(&[]);
+        let mut app = help_open(&db);
+        for _ in 0..50 {
+            press(&mut app, &db, KeyCode::Down);
+        }
+        let screen = render_at(&mut app, w, h);
+        assert!(screen.contains(NOTICE_LAST), "{w}x{h}: notice end reachable");
+    }, min_80x24: (80, 24), mid_120x40: (120, 40));
+
+    // A tall enough terminal shows the whole help at once.
+    for_sizes!(help_fits_without_scrolling_on_tall_terminals, |w, h| {
+        let db = db_with_titles(&[]);
+        let mut app = help_open(&db);
+        let screen = render_at(&mut app, w, h);
+        assert!(screen.contains("Navigation"), "{w}x{h}: top shown");
+        assert!(screen.contains(NOTICE_LAST), "{w}x{h}: bottom shown");
+    }, mid_120x40: (120, 40), large_175x51: (175, 51));
+
+    // Scrolling stops at the bottom: one k after overscrolling moves the view
+    // at once instead of first unwinding the extra presses.
+    #[test]
+    fn help_scroll_stops_at_the_bottom() {
+        let db = db_with_titles(&[]);
+        let mut app = help_open(&db);
+        for _ in 0..50 {
+            press(&mut app, &db, KeyCode::Char('j'));
+        }
+        render_at(&mut app, 80, 24);
+        press(&mut app, &db, KeyCode::Up);
         assert!(
-            screen.contains(&format!("ma-veille {}", env!("CARGO_PKG_VERSION"))),
-            "the help overlay must show the running version"
+            !render_at(&mut app, 80, 24).contains(NOTICE_LAST),
+            "one step up from the bottom hides the last line"
         );
     }
+
+    #[test]
+    fn help_reopens_at_the_top() {
+        let db = db_with_titles(&[]);
+        let mut app = help_open(&db);
+        for _ in 0..50 {
+            press(&mut app, &db, KeyCode::Char('j'));
+        }
+        render_at(&mut app, 80, 24);
+        press(&mut app, &db, KeyCode::Esc);
+        press(&mut app, &db, KeyCode::Char('?'));
+        assert!(
+            render_at(&mut app, 80, 24).contains("Navigation"),
+            "top shown again"
+        );
+    }
+
+    // No screen may panic, even on a terminal far below the supported minimum.
+    for_sizes!(screens_do_not_panic_on_tiny_terminals, |w, h| {
+        let db = db_with_titles(&["one", "two"]);
+        let mut app = loaded_app(&db);
+        render_at(&mut app, w, h);
+        press(&mut app, &db, KeyCode::Char('?'));
+        render_at(&mut app, w, h);
+        press(&mut app, &db, KeyCode::Esc);
+        press(&mut app, &db, KeyCode::Char('+'));
+        render_at(&mut app, w, h);
+    }, tiny_40x10: (40, 10), minimal_1x1: (1, 1));
 }

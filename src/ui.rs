@@ -327,7 +327,7 @@ fn centered_rect(width: u16, height: u16, area: Rect) -> Rect {
     }
 }
 
-fn draw_help(f: &mut Frame, app: &App, area: Rect) {
+fn draw_help(f: &mut Frame, app: &mut App, area: Rect) {
     let lines: Vec<Line> = vec![
         Line::from(Span::styled(
             "  Navigation",
@@ -392,13 +392,32 @@ fn draw_help(f: &mut Frame, app: &App, area: Rect) {
     let width = 48u16;
     let popup_area = centered_rect(width, height, area);
 
-    let block = Block::default()
+    // On a terminal shorter than the help, it scrolls. The offset is clamped here,
+    // where the visible height is known, so a key press past the end has no effect.
+    let visible = popup_area.height.saturating_sub(2);
+    let max_scroll = (lines.len() as u16).saturating_sub(visible);
+    app.help_scroll = app.help_scroll.min(max_scroll);
+
+    let mut block = Block::default()
         .title(format!(" Help — ma-veille {} ", env!("CARGO_PKG_VERSION")))
         .borders(Borders::ALL)
         .border_style(Style::default().fg(app.palette.focused_border));
+    if max_scroll > 0 {
+        let hint = match (app.help_scroll > 0, app.help_scroll < max_scroll) {
+            (false, _) => " ↓ more  j/k ↑↓ ",
+            (true, true) => " ↑↓ more  j/k ↑↓ ",
+            (true, false) => " ↑ more  j/k ↑↓ ",
+        };
+        block = block.title_bottom(Line::from(hint).right_aligned());
+    }
 
     f.render_widget(Clear, popup_area);
-    f.render_widget(Paragraph::new(Text::from(lines)).block(block), popup_area);
+    f.render_widget(
+        Paragraph::new(Text::from(lines))
+            .block(block)
+            .scroll((app.help_scroll, 0)),
+        popup_area,
+    );
 }
 
 fn draw_add_feed(f: &mut Frame, app: &App, area: Rect) {
