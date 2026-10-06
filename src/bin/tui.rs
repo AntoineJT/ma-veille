@@ -163,6 +163,11 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
 
     let Event::Key(key) = ev else { return false };
 
+    // Ctrl+C quits from every mode, so it is checked before any of them takes the key
+    if key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL) {
+        return true;
+    }
+
     // Help overlay: only ? and Esc are active
     if app.show_help {
         match key.code {
@@ -201,9 +206,6 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
 
     // Quit
     if key.code == KeyCode::Char('q') && key.modifiers.is_empty() {
-        return true;
-    }
-    if key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL) {
         return true;
     }
 
@@ -386,6 +388,14 @@ mod tests {
         handle_input(Event::Key(KeyEvent::new(code, KeyModifiers::NONE)), app, db)
     }
 
+    fn ctrl_c(app: &mut App, db: &Db) -> bool {
+        handle_input(
+            Event::Key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)),
+            app,
+            db,
+        )
+    }
+
     fn type_text(app: &mut App, db: &Db, text: &str) {
         for c in text.chars() {
             press(app, db, KeyCode::Char(c));
@@ -462,5 +472,27 @@ mod tests {
 
         assert_eq!(app.filter_text, "", "Esc must clear the applied filter");
         assert_eq!(app.filtered_items().len(), 2);
+    }
+
+    // Regression: the help overlay, the add-feed modal and the filter input
+    // returned before the Ctrl+C check, so Ctrl+C could not quit there — and
+    // typed a literal 'c' into the filter or the feed URL.
+    #[test]
+    fn ctrl_c_quits_from_every_mode() {
+        let db = db_with_titles(&[]);
+
+        let mut app = loaded_app(&db);
+        press(&mut app, &db, KeyCode::Char('/'));
+        assert!(ctrl_c(&mut app, &db), "from the filter input");
+        assert_eq!(app.filter_text, "", "Ctrl+C must not type a 'c'");
+
+        let mut app = loaded_app(&db);
+        press(&mut app, &db, KeyCode::Char('+'));
+        assert!(ctrl_c(&mut app, &db), "from the add-feed modal");
+        assert_eq!(app.add_feed.url, "", "Ctrl+C must not type a 'c'");
+
+        let mut app = loaded_app(&db);
+        press(&mut app, &db, KeyCode::Char('?'));
+        assert!(ctrl_c(&mut app, &db), "from the help overlay");
     }
 }

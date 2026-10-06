@@ -52,7 +52,7 @@ Selecting a hidden source via `Enter` automatically unhides it.
 |-----|--------|
 | `?` | Open / close the help overlay |
 | `q` | Quit |
-| `Ctrl+C` | Quit |
+| `Ctrl+C` | Quit, from any mode (help overlay, Add Feed modal, filter input included) |
 
 ## Detail panel scrolling
 

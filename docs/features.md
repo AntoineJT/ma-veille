@@ -137,7 +137,7 @@ Four themes available: `dark`, `light`, `90s`, `neon`. Press `T` to cycle throug
 
 ### Help overlay
 
-Press `?` to open an overlay listing all keybindings grouped by category. All other keys are inactive while the overlay is open. Press `?` or `Esc` to close it.
+Press `?` to open an overlay listing all keybindings grouped by category. All other keys are inactive while the overlay is open, except `Ctrl+C`, which quits from any mode. Press `?` or `Esc` to close it.
 
 ### Relative / absolute dates
 
@@ -158,6 +158,7 @@ Press `d` to toggle between relative dates ("2h ago", "yesterday") and absolute 
 | `d` toggle | Changes date display immediately; session-only |
 | Add feed (`+` → confirm) | Persisted to config.toml; daemon config watcher detects change and polls immediately; modal closes on next DbPoll |
 | Text filter confirmed (`Enter`) | Stays applied and shown in the Items title until `Esc` |
+| `Ctrl+C` | Quits from any mode, including the help overlay, the Add Feed modal and the filter input |
 
 ---
 
