@@ -114,7 +114,7 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 | [lock_api](https://github.com/Amanieu/parking_lot) | 0.4.14 | MIT OR Apache-2.0 |
 | [log](https://github.com/rust-lang/log) | 0.4.34 | MIT OR Apache-2.0 |
 | [lru](https://github.com/jeromefroe/lru-rs.git) | 0.18.4 | MIT |
-| [ma-veille](https://github.com/AntoineJT/ma-veille) | 0.1.1 | GPL-3.0-or-later |
+| [ma-veille](https://github.com/AntoineJT/ma-veille) | 0.1.2 | GPL-3.0-or-later |
 | [mediatype](https://github.com/picoHz/mediatype) | 0.21.0 | MIT |
 | [memchr](https://github.com/BurntSushi/memchr) | 2.8.3 | Unlicense OR MIT |
 | [mime](https://github.com/hyperium/mime) | 0.3.17 | MIT OR Apache-2.0 |
@@ -462,7 +462,7 @@ For these and/or other purposes and motivations, and without any expectation of 
 
 Used by:
 
-- [ma-veille 0.1.1](https://github.com/AntoineJT/ma-veille)
+- [ma-veille 0.1.2](https://github.com/AntoineJT/ma-veille)
 
 ```text
                     GNU GENERAL PUBLIC LICENSE
