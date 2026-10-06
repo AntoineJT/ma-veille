@@ -65,13 +65,6 @@ re-read at runtime:
 Restart the daemon with `./setup.sh install`, which rebuilds, re-installs and reloads the
 launchd agent.
 
-> **Known limitation** — if the daemon starts with **no enabled feeds**, the RSS poller is
-> never spawned, and feeds added afterwards are not polled until the daemon is restarted.
-> This is the state after a fresh install, because `config.toml.example` ships every
-> `[[feeds]]` block commented out. It affects feeds added through the `+` modal in the TUI
-> too: the entry is written to `config.toml` and the modal confirms it, but nothing fetches
-> it until the daemon restarts.
-
 ## Notes
 
 - GitHub releases provide native Atom feeds at `https://github.com/<user>/<repo>/releases.atom` — these work as regular `[[feeds]]` entries without any special configuration.

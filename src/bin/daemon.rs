@@ -27,22 +27,24 @@ async fn main() -> Result<()> {
     let notify = Arc::new(Notify::new());
 
     let db_rss = Db::open()?;
-    let rss_handle = if !initial_feeds.is_empty() {
+    if initial_feeds.is_empty() {
+        eprintln!("[daemon] No feeds configured yet — RSS poller idle until one is added");
+    }
+    // Spawned unconditionally: the config watcher can add feeds at runtime, so a
+    // poller must already be waiting on `notify` to pick them up. Gating this on the
+    // initial list left a fresh install (no feeds) with nothing to wake.
+    let rss_handle = {
         let feeds_rss = Arc::clone(&feeds);
         let notify_rss = Arc::clone(&notify);
-        let handle = tokio::spawn(async move {
+        tokio::spawn(async move {
             if let Err(e) = rss::run_rss_task(db_rss, poll_interval, feeds_rss, notify_rss).await {
                 eprintln!("[rss] Fatal: {}", e);
             }
-        });
-        Some(handle)
-    } else {
-        eprintln!("[daemon] No feeds configured — skipping RSS poller");
-        None
+        })
     };
 
     // Watch config.toml: reload feed list and wake the RSS task immediately.
-    let config_handle = if let Some(config_path) = ma_veille::config::config_path() {
+    let _config_handle = if let Some(config_path) = ma_veille::config::config_path() {
         let feeds_cfg = Arc::clone(&feeds);
         let notify_cfg = Arc::clone(&notify);
         Some(tokio::task::spawn_blocking(move || {
@@ -101,22 +103,14 @@ async fn main() -> Result<()> {
         None
     };
 
-    // Wait for tasks: None handle → block forever on that branch so the other can run.
-    match (rss_handle, brew_handle) {
-        (Some(rss), Some(brew)) => tokio::select! {
-            _ = rss => {},
+    // The RSS poller always runs, so it alone keeps the daemon alive when brew is off.
+    match brew_handle {
+        Some(brew) => tokio::select! {
+            _ = rss_handle => {},
             _ = brew => {},
         },
-        (Some(rss), None) => {
-            let _ = rss.await;
-        }
-        (None, Some(brew)) => {
-            let _ = brew.await;
-        }
-        (None, None) => {
-            if let Some(cfg) = config_handle {
-                let _ = cfg.await;
-            }
+        None => {
+            let _ = rss_handle.await;
         }
     }
 
