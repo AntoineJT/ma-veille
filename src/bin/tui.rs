@@ -18,7 +18,6 @@ use ma_veille::{
 };
 use ratatui::{Terminal, backend::CrosstermBackend};
 use std::io;
-use std::process::Command;
 use std::time::Duration;
 use tokio::sync::mpsc;
 
@@ -317,13 +316,7 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
         KeyCode::Esc => {
             app.filter_text.clear();
         }
-        KeyCode::Char('o') => {
-            if let Some(item) = app.selected_item()
-                && let Some(url) = item.url.clone()
-            {
-                let _ = Command::new("open").arg(&url).spawn();
-            }
-        }
+        KeyCode::Char('o') => open_selected_url(app),
         KeyCode::Enter => match app.focus {
             Focus::Sources => {
                 let idx = app.sources_state.selected().unwrap_or(0);
@@ -345,13 +338,7 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
                 app.jump_top();
                 reload_items(db, app);
             }
-            Focus::Items => {
-                if let Some(item) = app.selected_item()
-                    && let Some(url) = item.url.clone()
-                {
-                    let _ = Command::new("open").arg(&url).spawn();
-                }
-            }
+            Focus::Items => open_selected_url(app),
             Focus::Detail => {}
         },
         KeyCode::Char('+') => {
@@ -361,6 +348,48 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
     }
 
     false
+}
+
+/// Open the selected item's URL in the system's default handler.
+fn open_selected_url(app: &mut App) {
+    let Some(url) = app.selected_item().and_then(|item| item.url.clone()) else {
+        return;
+    };
+    if !is_web_url(&url) {
+        return;
+    }
+    let _ = launch(&url);
+}
+
+/// Item URLs come from third-party feeds, and the system opener hands any
+/// scheme to its registered handler (file:, smb:, ms-msdt:, …): only web pages
+/// are opened. The scheme is case-insensitive (RFC 3986); nothing is trimmed.
+fn is_web_url(url: &str) -> bool {
+    ["http://", "https://"].iter().any(|scheme| {
+        url.get(..scheme.len())
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case(scheme))
+    })
+}
+
+/// Hand a URL to the system opener.
+#[cfg(not(test))]
+fn launch(url: &str) -> io::Result<()> {
+    std::process::Command::new("open")
+        .arg(url)
+        .spawn()
+        .map(|_| ())
+}
+
+#[cfg(test)]
+thread_local! {
+    /// URLs passed to `launch` by the current test, which never spawns a process.
+    static LAUNCHED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+#[cfg(test)]
+fn launch(url: &str) -> io::Result<()> {
+    LAUNCHED.with(|l| l.borrow_mut().push(url.to_string()));
+    Ok(())
 }
 
 fn handle_add_feed_input(code: KeyCode, app: &mut App) {
@@ -961,5 +990,81 @@ mod tests {
         reload_items(&db, &mut app);
 
         assert_eq!(selected_entry(&app), "Homebrew");
+    }
+
+    // ── Opening item URLs ────────────────────────────────────────────────────
+
+    /// An in-memory DB holding one item per URL, in the same order.
+    fn db_with_urls(urls: &[&str]) -> Db {
+        let db = Db::open_in_memory().unwrap();
+        for (i, url) in urls.iter().enumerate() {
+            db.insert_item_if_new(&Item {
+                id: 0,
+                guid: format!("url-{i}"),
+                source_name: "A".to_string(),
+                title: format!("item {i}"),
+                url: Some(url.to_string()),
+                summary: None,
+                published_at: Some(chrono::Utc::now() - chrono::Duration::minutes(i as i64)),
+                fetched_at: chrono::Utc::now(),
+                read: false,
+                kind: SourceKind::Rss,
+            })
+            .unwrap();
+        }
+        db
+    }
+
+    fn launched() -> Vec<String> {
+        LAUNCHED.with(|l| l.borrow().clone())
+    }
+
+    /// Press `o` on each item of the list in turn, top to bottom.
+    fn open_each_item(app: &mut App, db: &Db) {
+        press(app, db, KeyCode::Char('g'));
+        for _ in 0..app.filtered_items().len() {
+            press(app, db, KeyCode::Char('o'));
+            press(app, db, KeyCode::Char('j'));
+        }
+    }
+
+    // Regression: item URLs come from third-party feeds and were handed to the
+    // system opener whatever their scheme, so a feed could open a local file,
+    // a network share or an application handler instead of a web page.
+    #[test]
+    fn item_urls_open_only_over_http_and_https() {
+        let urls = [
+            "file:///etc/passwd",
+            "smb://attacker.example/share",
+            "ms-msdt:/id PCWDiagnostic",
+            "javascript:alert(1)",
+            "-a Calculator",
+        ];
+        let db = db_with_urls(&urls);
+        let mut app = loaded_app(&db);
+        open_each_item(&mut app, &db);
+        assert_eq!(
+            launched(),
+            Vec::<String>::new(),
+            "no non-web URL may be opened"
+        );
+    }
+
+    // Web URLs keep opening, from o and from Enter alike, passed on unchanged.
+    #[test]
+    fn item_web_urls_are_still_opened() {
+        let db = db_with_urls(&["https://example.com/a?b=c&d", "HTTP://example.com/upper"]);
+        let mut app = loaded_app(&db);
+        open_each_item(&mut app, &db);
+        press(&mut app, &db, KeyCode::Char('g'));
+        press(&mut app, &db, KeyCode::Enter);
+        assert_eq!(
+            launched(),
+            [
+                "https://example.com/a?b=c&d",
+                "HTTP://example.com/upper",
+                "https://example.com/a?b=c&d"
+            ]
+        );
     }
 }
