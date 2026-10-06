@@ -158,6 +158,7 @@ Press `d` to toggle between relative dates ("2h ago", "yesterday") and absolute 
 | `d` toggle | Changes date display immediately; session-only |
 | Add feed (`+` → confirm) | Persisted to config.toml; daemon config watcher detects change and polls immediately; modal ignores input except `Esc` and closes on next DbPoll |
 | Text filter confirmed (`Enter`) | Stays applied and shown in the Items title until `Esc` |
+| Item list emptied (filter, `u`, hiding), then refilled | Selection restarts on the first item |
 | `Ctrl+C` | Quits from any mode, including the help overlay, the Add Feed modal and the filter input |
 
 ---

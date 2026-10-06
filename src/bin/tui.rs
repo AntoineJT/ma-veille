@@ -153,8 +153,12 @@ fn reload_items(db: &Db, app: &mut App) {
     let len = app.filtered_items().len();
     if len == 0 {
         app.items_state.select(None);
-    } else if app.items_state.selected().is_none_or(|i| i >= len) {
-        app.items_state.select(Some(len.saturating_sub(1)));
+    } else {
+        match app.items_state.selected() {
+            None => app.items_state.select(Some(0)),
+            Some(i) if i >= len => app.items_state.select(Some(len - 1)),
+            Some(_) => {}
+        }
     }
 }
 
@@ -537,5 +541,21 @@ mod tests {
             app.add_feed.active,
             "the modal still closes on the next poll"
         );
+    }
+
+    // Regression: when the list went empty, ratatui cleared the selection, and
+    // the next reload with items selected the *last* one instead of the first.
+    #[test]
+    fn reload_selects_first_item_after_list_was_empty() {
+        let db = db_with_titles(&["one", "two", "three"]);
+        let mut app = loaded_app(&db);
+        press(&mut app, &db, KeyCode::Char('/'));
+        type_text(&mut app, &db, "nothing matches");
+        render(&mut app); // ratatui clears the selection of an empty table
+        assert_eq!(app.items_state.selected(), None);
+
+        press(&mut app, &db, KeyCode::Esc);
+        reload_items(&db, &mut app); // next DB poll
+        assert_eq!(app.items_state.selected(), Some(0));
     }
 }
