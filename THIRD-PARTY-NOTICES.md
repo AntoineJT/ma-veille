@@ -104,7 +104,7 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 | [itoa](https://github.com/dtolnay/itoa) | 1.0.19 | MIT OR Apache-2.0 |
 | [kasuari](https://github.com/ratatui/kasuari) | 0.4.13 | MIT OR Apache-2.0 |
 | [libc](https://github.com/rust-lang/libc) | 0.2.192 | MIT OR Apache-2.0 |
-| [libsqlite3-sys](https://github.com/rusqlite/rusqlite) | 0.38.2 | MIT |
+| [libsqlite3-sys](https://github.com/rusqlite/rusqlite) | 0.41.0 | MIT |
 | [line-clipping](https://github.com/ratatui/line-clipping) | 0.3.8 | MIT OR Apache-2.0 |
 | [litemap](https://github.com/unicode-org/icu4x) | 0.8.3 | Unicode-3.0 |
 | [litrs](https://github.com/LukasKalbertodt/litrs) | 1.1.0 | MIT OR Apache-2.0 |
@@ -147,7 +147,7 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 | [regex-automata](https://github.com/rust-lang/regex) | 0.4.19 | MIT OR Apache-2.0 |
 | [regex-syntax](https://github.com/rust-lang/regex) | 0.8.12 | MIT OR Apache-2.0 |
 | [reqwest](https://github.com/seanmonstar/reqwest) | 0.13.5 | MIT OR Apache-2.0 |
-| [rusqlite](https://github.com/rusqlite/rusqlite) | 0.40.2 | MIT |
+| [rusqlite](https://github.com/rusqlite/rusqlite) | 0.44.0 | MIT |
 | [rustc_version](https://github.com/djc/rustc-version-rs) | 0.4.1 | MIT OR Apache-2.0 |
 | [rustix](https://github.com/bytecodealliance/rustix) | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | [rustls-pki-types](https://github.com/rustls/pki-types) | 1.16.0 | MIT OR Apache-2.0 |
@@ -1537,8 +1537,8 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [libsqlite3-sys 0.38.2](https://github.com/rusqlite/rusqlite)
-- [rusqlite 0.40.2](https://github.com/rusqlite/rusqlite)
+- [libsqlite3-sys 0.41.0](https://github.com/rusqlite/rusqlite)
+- [rusqlite 0.44.0](https://github.com/rusqlite/rusqlite)
 
 ```text
 Copyright (c) 2014 The rusqlite developers
