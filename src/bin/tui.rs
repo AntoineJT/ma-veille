@@ -23,6 +23,11 @@ use tokio::sync::mpsc;
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    if ma_veille::version_requested(std::env::args()) {
+        println!("ma-veille {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
+
     let config = Config::load()?;
     let db = Db::open()?;
 
