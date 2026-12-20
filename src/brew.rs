@@ -337,10 +337,37 @@ fn read_name_set(path: &Path) -> BTreeSet<String> {
 }
 
 fn diff_names(current: &Path, before: &Path) -> Vec<String> {
-    let current_set = read_name_set(current);
     let before_set = read_name_set(before);
-    current_set.difference(&before_set).cloned().collect()
+    // A missing or empty before.txt is no baseline, not an empty Homebrew: Homebrew
+    // itself reports nothing then and only seeds the file. Diffing against it would
+    // report every package as new.
+    if before_set.is_empty() {
+        eprintln!(
+            "[brew] No baseline in {} yet; not reporting new packages",
+            before.display()
+        );
+        return Vec::new();
+    }
+    let current_set = read_name_set(current);
+    let new: Vec<String> = current_set.difference(&before_set).cloned().collect();
+    // More than this at once is not a brew update but a before.txt that does not
+    // match names.txt (half copied, or from an older Homebrew format): report nothing.
+    if new.len() > MAX_NEW_PER_UPDATE {
+        eprintln!(
+            "[brew] Warning: {} names in {} missing from {} — the two lists do not \
+             match; not reporting new packages",
+            new.len(),
+            current.display(),
+            before.display()
+        );
+        return Vec::new();
+    }
+    new
 }
+
+/// Most new names accepted from one diff, with a wide margin: the 79 `brew update` runs
+/// that added packages from June to December 2026 added 78 at most, 14.5 on average.
+const MAX_NEW_PER_UPDATE: usize = 1000;
 
 fn make_brew_items(names: Vec<String>, subkind: &str, meta: &HashMap<String, String>) -> Vec<Item> {
     let now = Utc::now();
@@ -469,13 +496,47 @@ mod tests {
         assert!(diff_names(current.path(), before.path()).is_empty());
     }
 
+    // Regression: a missing before.txt was read as an empty list, so every package in
+    // Homebrew was reported as new — 8,315 formulae, then 7,383 casks, around the
+    // Homebrew 7.0.10 → 7.0.11 update.
     #[test]
-    fn diff_treats_missing_before_as_empty() {
-        // before.txt may not exist on first run — all current names are "new"
-        let current = write_names(&["cargo"]);
+    fn diff_reports_nothing_without_a_before_file() {
+        let current = write_names(&["cargo", "git"]);
         let missing = std::path::PathBuf::from("/nonexistent/__before__.txt");
         let new = diff_names(current.path(), &missing);
-        assert_eq!(new, vec!["cargo"]);
+        assert!(new.is_empty(), "no baseline, yet reported as new: {new:?}");
+    }
+
+    // Regression: an empty before.txt made every package look new, as a missing one did.
+    #[test]
+    fn diff_reports_nothing_when_before_file_is_empty() {
+        let current = write_names(&["cargo", "git"]);
+        let before = write_names(&[]);
+        let new = diff_names(current.path(), before.path());
+        assert!(
+            new.is_empty(),
+            "empty baseline, yet reported as new: {new:?}"
+        );
+    }
+
+    // Regression: a before.txt that is non-empty but does not match names.txt — half
+    // copied, or in an older format than a new Homebrew's names.txt — made every
+    // unmatched name look new, the same flood as a missing one.
+    #[test]
+    fn diff_reports_nothing_when_implausibly_many_names_are_new() {
+        let before = write_names(&["cargo", "git"]);
+        let many: Vec<String> = (0..=1000).map(|i| format!("pkg-{i}")).collect();
+        let current = write_names(&many.iter().map(String::as_str).collect::<Vec<_>>());
+        let new = diff_names(current.path(), before.path());
+        assert!(new.is_empty(), "{} names reported as new", new.len());
+    }
+
+    #[test]
+    fn diff_reports_up_to_a_thousand_new_names() {
+        let before = write_names(&["cargo"]);
+        let many: Vec<String> = (0..1000).map(|i| format!("pkg-{i}")).collect();
+        let current = write_names(&many.iter().map(String::as_str).collect::<Vec<_>>());
+        assert_eq!(diff_names(current.path(), before.path()).len(), 1000);
     }
 
     #[test]
