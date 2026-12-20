@@ -354,3 +354,77 @@ fn rss_keeps_polling_after_the_brew_watcher_stops() {
         "the daemon exited although RSS can still run"
     );
 }
+
+/// HTTP server answering every request with `status` and `body`, and sending each
+/// request's text (request line and headers) on the returned channel.
+fn spawn_server(status: &'static str, body: &'static str) -> (u16, Receiver<String>) {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind server");
+    let port = listener.local_addr().unwrap().port();
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { continue };
+            let mut buf = [0u8; 4096];
+            let n = stream.read(&mut buf).unwrap_or(0);
+            let response = format!(
+                "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = stream.write_all(response.as_bytes());
+            if tx
+                .send(String::from_utf8_lossy(&buf[..n]).into_owned())
+                .is_err()
+            {
+                break;
+            }
+        }
+    });
+    (port, rx)
+}
+
+/// Regression: `poll_interval_secs = 0` was taken as is, and `sleep(0)` returns at
+/// once: the daemon fetched every feed in a tight loop, hammering the servers.
+#[test]
+fn a_zero_poll_interval_does_not_fetch_in_a_loop() {
+    let (port, fetched) = spawn_feed_server();
+    let home = home_with_config(&format!(
+        "[app]\npoll_interval_secs = 0\n\n[brew]\nenabled = false\n{}",
+        feed_entry(port)
+    ));
+    let mut daemon = start_daemon(home.path());
+    let _stderr = daemon.watch_stderr_for("never printed");
+    fetched.recv_timeout(STARTUP_TIMEOUT).expect("first fetch");
+    std::thread::sleep(Duration::from_secs(3));
+    let more = fetched.try_iter().count();
+    assert!(
+        more == 0,
+        "{more} more fetches within 3 s of the first one: the zero interval was not raised"
+    );
+}
+
+/// Regression: a feed answering with an HTTP error was parsed anyway, and the log said
+/// only `Fetch error: <parse error>`, naming neither the feed nor the status. The
+/// User-Agent also stayed `ma-veille/0.1` whatever the version.
+#[test]
+fn a_feed_error_names_the_feed_and_the_status() {
+    let (port, requests) = spawn_server("404 Not Found", "<html>gone</html>");
+    let home = home_with_config(&format!(
+        "[app]\npoll_interval_secs = 3600\n\n[brew]\nenabled = false\n{}",
+        feed_entry(port)
+    ));
+    let mut daemon = start_daemon(home.path());
+    let logged = daemon.watch_stderr_for("Fetch error for \"Test\": HTTP status client error (404");
+    let request = requests
+        .recv_timeout(STARTUP_TIMEOUT)
+        .expect("feed requested");
+    let ua = format!("ma-veille/{}", env!("CARGO_PKG_VERSION"));
+    assert!(
+        request
+            .to_lowercase()
+            .contains(&format!("user-agent: {ua}")),
+        "User-Agent is not {ua}: {request}"
+    );
+    logged
+        .recv_timeout(Duration::from_secs(10))
+        .expect("no log line names the feed and its 404 status");
+}

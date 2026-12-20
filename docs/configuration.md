@@ -8,7 +8,7 @@ See `config.toml.example` at the repo root for a ready-to-copy template.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `poll_interval_secs` | integer | `300` | How often the daemon fetches RSS feeds (seconds) |
+| `poll_interval_secs` | integer | `300` | How often the daemon fetches RSS feeds (seconds). Values below 60 are raised to 60, with a line in the daemon log. |
 | `show_read` | boolean | `false` | Whether to show already-read items on startup |
 | `theme` | string | `"dark"` | UI color theme — see [Themes](themes.md) |
 

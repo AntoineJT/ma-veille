@@ -15,7 +15,6 @@ async fn main() -> Result<()> {
     }
 
     let config = Config::load()?;
-    let db = Db::open()?;
 
     eprintln!("[daemon] Starting ma-veille daemon");
 
@@ -24,7 +23,16 @@ async fn main() -> Result<()> {
         .into_iter()
         .cloned()
         .collect::<Vec<_>>();
-    let poll_interval = config.app.poll_interval_secs;
+    let poll_interval = config
+        .app
+        .poll_interval_secs
+        .max(ma_veille::config::MIN_POLL_INTERVAL_SECS);
+    if poll_interval != config.app.poll_interval_secs {
+        eprintln!(
+            "[daemon] poll_interval_secs = {} is below the minimum; using {}",
+            config.app.poll_interval_secs, poll_interval
+        );
+    }
     let brew_enabled = config.brew.enabled;
 
     // Shared feed list + notify: config watcher writes, RSS task reads.
@@ -135,6 +143,5 @@ async fn main() -> Result<()> {
     // launchd / `brew services`.
     let _ = rss_handle.await;
     eprintln!("[daemon] RSS poller stopped; exiting so the service manager restarts it");
-    drop(db);
     std::process::exit(1);
 }

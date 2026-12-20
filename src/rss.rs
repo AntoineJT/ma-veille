@@ -54,6 +54,7 @@ pub async fn poll_once(feed: &FeedConfig, client: &Client) -> Result<Vec<Item>> 
         .timeout(Duration::from_secs(15))
         .send()
         .await?
+        .error_for_status()?
         .bytes()
         .await?;
 
@@ -75,16 +76,17 @@ async fn fetch_all(feeds: &[FeedConfig], client: &Client) -> Vec<Item> {
         .map(|f| {
             let f = f.clone();
             let c = client.clone();
-            tokio::spawn(async move { poll_once(&f, &c).await })
+            let name = f.name.clone();
+            (name, tokio::spawn(async move { poll_once(&f, &c).await }))
         })
         .collect();
 
     let mut items = Vec::new();
-    for handle in handles {
+    for (name, handle) in handles {
         match handle.await {
             Ok(Ok(batch)) => items.extend(batch),
-            Ok(Err(e)) => eprintln!("[rss] Fetch error: {}", e),
-            Err(e) => eprintln!("[rss] Task error: {}", e),
+            Ok(Err(e)) => eprintln!("[rss] Fetch error for {name:?}: {e}"),
+            Err(e) => eprintln!("[rss] Task error for {name:?}: {e}"),
         }
     }
     items
@@ -112,7 +114,9 @@ pub async fn run_rss_task(
     feeds: Arc<Mutex<Vec<FeedConfig>>>,
     notify: Arc<Notify>,
 ) -> Result<()> {
-    let client = Client::builder().user_agent("ma-veille/0.1").build()?;
+    let client = Client::builder()
+        .user_agent(concat!("ma-veille/", env!("CARGO_PKG_VERSION")))
+        .build()?;
     let interval = Duration::from_secs(interval_secs);
     let mut known_urls: HashSet<String> = feeds
         .lock()

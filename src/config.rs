@@ -25,6 +25,10 @@ pub struct AppConfig {
     pub theme: String,
 }
 
+/// The shortest poll interval the daemon accepts. Below it, a feed server sees a
+/// request every few seconds — and 0 made the daemon fetch in a tight loop.
+pub const MIN_POLL_INTERVAL_SECS: u64 = 60;
+
 fn default_poll_interval() -> u64 {
     300
 }

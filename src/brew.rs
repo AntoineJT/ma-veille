@@ -409,8 +409,12 @@ fn handle_update(cache_dir: &Path, db: &Db) -> Result<()> {
 
     let mut inserted = 0usize;
     for item in &all_items {
-        if db.insert_item_if_new(item)? {
-            inserted += 1;
+        match db.insert_item_if_new(item) {
+            Ok(true) => inserted += 1,
+            Ok(false) => {}
+            // Logged and skipped, as the RSS poller does: one failure must not drop
+            // the rest of this update nor its metadata refresh.
+            Err(e) => eprintln!("[brew] DB error for {}: {}", item.guid, e),
         }
     }
     if inserted > 0 {
@@ -470,6 +474,20 @@ pub fn run_brew_watcher(db: Db) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Regression: one failed insert returned from handle_update with `?`, so the other
+    // new packages of that update and the metadata refresh were skipped, where the RSS
+    // poller logs a failed insert and goes on.
+    #[test]
+    fn an_insert_error_does_not_abort_the_update() {
+        let cache = tempfile::tempdir().unwrap();
+        std::fs::write(cache.path().join("formula_names.before.txt"), "git\n").unwrap();
+        std::fs::write(cache.path().join("formula_names.txt"), "git\nuv\n").unwrap();
+        let db = Db::open_in_memory().unwrap();
+        db.refuse_writes().unwrap();
+        let result = handle_update(cache.path(), &db);
+        assert!(result.is_ok(), "the update was aborted: {result:?}");
+    }
     use std::io::Write;
 
     fn write_names(names: &[&str]) -> tempfile::NamedTempFile {
