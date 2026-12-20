@@ -191,6 +191,14 @@ impl Db {
         db.init_schema()?;
         Ok(db)
     }
+
+    /// Makes every later write fail, as a locked or read-only database would. Used by
+    /// tests of the error paths, including the TUI binary's.
+    #[doc(hidden)]
+    pub fn refuse_writes(&self) -> anyhow::Result<()> {
+        self.conn.execute_batch("PRAGMA query_only = ON")?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]

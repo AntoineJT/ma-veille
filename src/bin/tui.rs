@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use anyhow::Result;
-use crossterm::{
-    event::{KeyCode, KeyModifiers},
-    execute,
-    terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
-};
+use crossterm::event::{KeyCode, KeyModifiers};
 use ma_veille::{
     app::{
         AddFeedField, AddFeedState, App, Focus, HIGHLIGHT_DURATION_MS, Palette, SidebarEntry,
@@ -57,12 +53,15 @@ async fn main() -> Result<()> {
         }
     });
 
-    // Setup terminal
-    enable_raw_mode()?;
-    let mut stdout = io::stdout();
-    execute!(stdout, EnterAlternateScreen)?;
-    let backend = CrosstermBackend::new(stdout);
-    let mut terminal = Terminal::new(backend)?;
+    // Raw mode and the alternate screen, plus a panic hook that restores both before
+    // the panic message prints: without it a panic left the shell unusable.
+    let mut terminal = match ratatui::try_init() {
+        Ok(terminal) => terminal,
+        Err(e) => {
+            ratatui::restore(); // undo whatever part of the setup succeeded
+            return Err(e.into());
+        }
+    };
 
     let theme = ThemeMode::from(config.app.theme.as_str());
     let mut app = App::new(config.app.show_read, theme);
@@ -72,10 +71,8 @@ async fn main() -> Result<()> {
 
     let result = run_loop(&mut terminal, &mut app, &mut rx, &db).await;
 
-    // Restore terminal
-    disable_raw_mode()?;
-    execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
-    terminal.show_cursor()?;
+    let _ = terminal.show_cursor();
+    ratatui::restore();
 
     result
 }
@@ -147,7 +144,7 @@ fn reload_items(db: &Db, app: &mut App) {
     // Always load all items — source filtering is applied in-memory by filtered_items()
     match db.load_items(app.show_read, None) {
         Ok(items) => app.items = items,
-        Err(e) => eprintln!("[tui] DB load error: {}", e),
+        Err(e) => app.status_message = Some(format!("Could not load items: {e}")),
     }
 
     // Highlight sources that gained new items (skipped on first load via apply_highlights)
@@ -175,7 +172,7 @@ fn reload_items(db: &Db, app: &mut App) {
             app.rss_sources = rss;
             app.builtins = builtins;
         }
-        Err(e) => eprintln!("[tui] DB source names error: {}", e),
+        Err(e) => app.status_message = Some(format!("Could not load sources: {e}")),
     }
     // Keep selection in bounds after reload
     let len = app.filtered_items().len();
@@ -223,7 +220,7 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
 
     // Add-feed modal
     if app.add_feed.active {
-        handle_add_feed_input(key.code, app);
+        handle_add_feed_input(key, app);
         return false;
     }
 
@@ -240,7 +237,7 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
             KeyCode::Backspace => {
                 app.filter_text.pop();
             }
-            KeyCode::Char(c) => {
+            KeyCode::Char(c) if is_text(key.modifiers) => {
                 app.filter_text.push(c);
             }
             _ => {}
@@ -277,11 +274,14 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
             if let Some(item) = app.selected_item() {
                 let id = item.id;
                 let new_read = !item.read;
-                if let Err(e) = db.mark_read(id, new_read) {
-                    eprintln!("[tui] mark_read error: {}", e);
-                }
-                if let Some(i) = app.items.iter_mut().find(|x| x.id == id) {
-                    i.read = new_read;
+                // Shown as changed only once stored: the next poll would revert it.
+                match db.mark_read(id, new_read) {
+                    Ok(()) => {
+                        if let Some(i) = app.items.iter_mut().find(|x| x.id == id) {
+                            i.read = new_read;
+                        }
+                    }
+                    Err(e) => app.status_message = Some(format!("Read state not saved: {e}")),
                 }
             }
         }
@@ -407,7 +407,16 @@ fn launch(url: &str) -> io::Result<()> {
     }
 }
 
-fn handle_add_feed_input(code: KeyCode, app: &mut App) {
+/// Whether a key with these modifiers types its character: Ctrl or Alt alone makes a
+/// command (Ctrl+U, Alt+B…), never text. Both together are AltGr, which Windows reports
+/// as Ctrl+Alt: that is how `@`, `~` or `{` are typed on AZERTY and other layouts.
+fn is_text(modifiers: KeyModifiers) -> bool {
+    let ctrl_alt = KeyModifiers::CONTROL | KeyModifiers::ALT;
+    !modifiers.intersects(ctrl_alt) || modifiers.contains(ctrl_alt)
+}
+
+fn handle_add_feed_input(key: crossterm::event::KeyEvent, app: &mut App) {
+    let code = key.code;
     // Once confirmed, the modal only waits for the next DB poll to close:
     // a second Enter would append the same feed again.
     if app.add_feed.status.is_some() {
@@ -427,7 +436,7 @@ fn handle_add_feed_input(code: KeyCode, app: &mut App) {
             app.add_feed.active_input_mut().pop();
             app.add_feed.error = None;
         }
-        KeyCode::Char(c) => {
+        KeyCode::Char(c) if is_text(key.modifiers) => {
             app.add_feed.active_input_mut().push(c);
             app.add_feed.error = None;
         }
@@ -1125,5 +1134,71 @@ mod tests {
         let status = status_row(&mut app, 120, 40);
         assert!(!status.contains("Not opened"), "{status:?}");
         assert!(status.contains("[?] Help"), "{status:?}");
+    }
+
+    // ── terminal safety ──────────────────────────────────────────────────────
+
+    fn press_with(app: &mut App, db: &Db, code: KeyCode, modifiers: KeyModifiers) -> bool {
+        handle_input(Event::Key(KeyEvent::new(code, modifiers)), app, db)
+    }
+
+    // Regression: text inputs ignored modifiers, so Ctrl+U (clear line, by habit)
+    // or Alt+B typed `u` or `b` into the filter.
+    #[test]
+    fn ctrl_and_alt_letters_are_not_typed_into_the_filter() {
+        let db = db_with_titles(&["one"]);
+        let mut app = App::new(true, ThemeMode::Dark);
+        reload_items(&db, &mut app);
+        press(&mut app, &db, KeyCode::Char('/'));
+        press_with(&mut app, &db, KeyCode::Char('u'), KeyModifiers::CONTROL);
+        press_with(&mut app, &db, KeyCode::Char('b'), KeyModifiers::ALT);
+        press_with(&mut app, &db, KeyCode::Char('A'), KeyModifiers::SHIFT);
+        assert_eq!(app.filter_text, "A", "only the shifted letter is text");
+    }
+
+    // Regression: the Add Feed modal typed Ctrl+W as `w` into the URL.
+    #[test]
+    fn ctrl_letters_are_not_typed_into_the_add_feed_modal() {
+        let db = db_with_titles(&[]);
+        let mut app = App::new(true, ThemeMode::Dark);
+        press(&mut app, &db, KeyCode::Char('+'));
+        type_text(&mut app, &db, "https://a");
+        press_with(&mut app, &db, KeyCode::Char('w'), KeyModifiers::CONTROL);
+        assert_eq!(app.add_feed.url, "https://a");
+    }
+
+    // Regression: Windows reports AltGr as Ctrl+Alt, so dropping every Ctrl or Alt
+    // key lost `@ # ~ { } [ ] \ |` on AZERTY and other AltGr layouts.
+    #[test]
+    fn altgr_characters_are_typed_into_the_add_feed_modal() {
+        let db = db_with_titles(&[]);
+        let mut app = App::new(true, ThemeMode::Dark);
+        press(&mut app, &db, KeyCode::Char('+'));
+        type_text(&mut app, &db, "https://a/");
+        let altgr = KeyModifiers::CONTROL | KeyModifiers::ALT;
+        press_with(&mut app, &db, KeyCode::Char('~'), altgr);
+        press_with(&mut app, &db, KeyCode::Char('u'), KeyModifiers::CONTROL);
+        assert_eq!(app.add_feed.url, "https://a/~");
+    }
+
+    // Regression: a failed write was printed with eprintln on the alternate screen,
+    // where nobody sees it, and the item was shown as read anyway until the next poll.
+    #[test]
+    fn a_failed_mark_read_leaves_the_item_unread_and_says_why() {
+        let db = db_with_titles(&["one"]);
+        let mut app = App::new(true, ThemeMode::Dark);
+        reload_items(&db, &mut app);
+        app.focus = Focus::Items;
+        db.refuse_writes().unwrap();
+        press(&mut app, &db, KeyCode::Char('r'));
+        assert!(
+            !app.items[0].read,
+            "shown as read although the DB refused the write"
+        );
+        let message = app.status_message.clone().unwrap_or_default();
+        assert!(
+            message.contains("not saved"),
+            "the status bar must say the change was not saved, got {message:?}"
+        );
     }
 }
