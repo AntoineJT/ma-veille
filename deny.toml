@@ -19,3 +19,12 @@ exceptions = [
 
 [bans]
 wildcards = "deny"
+
+[advisories]
+ignore = [
+    # chrono is unmaintained, with no fixed release. It is both a direct dependency
+    # and one feed-rs exposes in its public API (entry dates are chrono::DateTime),
+    # so migrating ma-veille's own code to jiff or time would not drop it from the
+    # build. Revisit when feed-rs moves off chrono or a maintained fork appears.
+    { id = "RUSTSEC-2026-0543", reason = "unmaintained, no fix; required by feed-rs's public API" },
+]
