@@ -152,6 +152,33 @@ impl Db {
         Ok((rss, builtins))
     }
 
+    /// The newest item id stored, read or not.
+    pub fn max_item_id(&self) -> Result<Option<i64>> {
+        Ok(self
+            .conn
+            .query_row("SELECT MAX(id) FROM items", [], |row| row.get(0))?)
+    }
+
+    /// Unread and total item counts per source, over every item whatever the TUI loads:
+    /// with read items hidden, the loaded list alone would make both counts equal.
+    pub fn source_counts(&self) -> Result<HashMap<String, (usize, usize)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT source_name, SUM(read = 0), COUNT(*) FROM items GROUP BY source_name",
+        )?;
+        let counts = stmt
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    (
+                        row.get::<_, i64>(1)? as usize,
+                        row.get::<_, i64>(2)? as usize,
+                    ),
+                ))
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(counts)
+    }
+
     /// Refresh the summary of all brew items already in the DB.
     /// Runs in a single transaction — versions and descriptions change on every
     /// `brew update`, not just for newly added packages.

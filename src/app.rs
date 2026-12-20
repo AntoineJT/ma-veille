@@ -180,6 +180,11 @@ pub struct App {
     pub palette: Palette,
     /// Sources that recently received new items → highlighted in sidebar for 1.5s
     pub highlight_sources: HashMap<String, Instant>,
+    /// Highest item id loaded so far; `None` until the first load. Ids only grow, so an
+    /// item above it is new, whatever the read filter or the counts did meanwhile.
+    pub last_seen_id: Option<i64>,
+    /// Per source: (unread, total) over the whole database, for the sidebar
+    pub source_counts: HashMap<String, (usize, usize)>,
     /// Sources excluded from the items list (session-only, highlight still applies)
     pub hidden_sources: HashSet<String>,
     pub show_help: bool,
@@ -270,6 +275,8 @@ impl App {
             palette,
             relative_dates: true,
             highlight_sources: HashMap::new(),
+            last_seen_id: None,
+            source_counts: HashMap::new(),
             hidden_sources: HashSet::new(),
             show_help: false,
             status_message: None,
@@ -303,24 +310,21 @@ impl App {
             .collect()
     }
 
-    /// Apply highlight detection after a DB reload.
-    /// `old_counts` is the per-source item count before the reload.
-    /// No-op when `old_counts` is empty (first load — existing items are not new).
-    pub fn apply_highlights(&mut self, old_counts: &HashMap<String, usize>) {
-        if old_counts.is_empty() {
-            return;
-        }
-        let now = Instant::now();
-        let new_counts: HashMap<&str, usize> =
-            self.items.iter().fold(HashMap::new(), |mut m, i| {
-                *m.entry(i.source_name.as_str()).or_insert(0) += 1;
-                m
-            });
-        for (src, &new_n) in &new_counts {
-            if new_n > old_counts.get(*src).copied().unwrap_or(0) {
-                self.highlight_sources.insert(src.to_string(), now);
+    /// Apply highlight detection after a DB reload: every source with an item above the
+    /// highest id seen before the reload got new items. Then remembers the new highest id.
+    /// No-op on the first load (`last_seen_id` is `None`): existing items are not new.
+    ///
+    /// `newest_id` is the newest id in the DB, read items included: with read items
+    /// hidden, the loaded ones alone would let a read item pass for new once shown.
+    pub fn apply_highlights(&mut self, newest_id: Option<i64>) {
+        let loaded_max = self.items.iter().map(|i| i.id).max().max(newest_id);
+        if let Some(seen) = self.last_seen_id {
+            let now = Instant::now();
+            for item in self.items.iter().filter(|i| i.id > seen) {
+                self.highlight_sources.insert(item.source_name.clone(), now);
             }
         }
+        self.last_seen_id = Some(self.last_seen_id.unwrap_or(0).max(loaded_max.unwrap_or(0)));
     }
 
     /// Toggle the hidden state of a source by name.
@@ -481,8 +485,7 @@ mod tests {
             item(1, "A", "existing", false),
             item(2, "B", "existing", false),
         ]);
-        let empty_old_counts = HashMap::new();
-        app.apply_highlights(&empty_old_counts);
+        app.apply_highlights(None); // last_seen_id is None: first load
         assert!(
             app.highlight_sources.is_empty(),
             "first load must not highlight any source"
@@ -493,14 +496,12 @@ mod tests {
     fn apply_highlights_detects_genuinely_new_items() {
         // After the first load, a subsequent reload with more items should
         // highlight only the sources that gained items.
-        let mut app = app_with_items(vec![item(1, "A", "old", false)]);
-        let mut old_counts = HashMap::new();
-        old_counts.insert("A".to_string(), 1usize);
-        old_counts.insert("B".to_string(), 2usize);
+        let mut app = app_with_items(vec![item(1, "A", "old", false), item(2, "B", "old", false)]);
+        app.apply_highlights(None); // first load: ids up to 2 seen
 
         // Simulate DB returning one new item for A, none for B
-        app.items.push(item(2, "A", "new", false));
-        app.apply_highlights(&old_counts);
+        app.items.push(item(3, "A", "new", false));
+        app.apply_highlights(None);
 
         assert!(app.highlight_sources.contains_key("A"), "A gained an item");
         assert!(
@@ -512,9 +513,8 @@ mod tests {
     #[test]
     fn apply_highlights_ignores_sources_with_unchanged_count() {
         let mut app = app_with_items(vec![item(1, "A", "one", false), item(2, "A", "two", false)]);
-        let mut old_counts = HashMap::new();
-        old_counts.insert("A".to_string(), 2usize); // same count
-        app.apply_highlights(&old_counts);
+        app.apply_highlights(None); // first load
+        app.apply_highlights(None); // same items: nothing new
         assert!(app.highlight_sources.is_empty());
     }
 

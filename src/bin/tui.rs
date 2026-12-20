@@ -132,23 +132,21 @@ fn sidebar_key(entry: &SidebarEntry) -> (u8, String) {
 }
 
 fn reload_items(db: &Db, app: &mut App) {
-    // Snapshot counts before reload; empty map = first load → apply_highlights is a no-op.
-    let old_counts: std::collections::HashMap<String, usize> =
-        app.items
-            .iter()
-            .fold(std::collections::HashMap::new(), |mut m, i| {
-                *m.entry(i.source_name.clone()).or_insert(0) += 1;
-                m
-            });
-
+    // Read before the items: one the daemon inserts in between stays newer than it,
+    // so it is highlighted on the next poll instead of never.
+    let newest_id = db.max_item_id().ok().flatten();
     // Always load all items — source filtering is applied in-memory by filtered_items()
     match db.load_items(app.show_read, None) {
         Ok(items) => app.items = items,
         Err(e) => app.status_message = Some(format!("Could not load items: {e}")),
     }
 
-    // Highlight sources that gained new items (skipped on first load via apply_highlights)
-    app.apply_highlights(&old_counts);
+    match db.source_counts() {
+        Ok(counts) => app.source_counts = counts,
+        Err(e) => app.status_message = Some(format!("Could not count items: {e}")),
+    }
+    // Highlight sources that gained new items (skipped on first load)
+    app.apply_highlights(newest_id);
     // Expire old highlight entries
     app.highlight_sources
         .retain(|_, t| t.elapsed().as_millis() < HIGHLIGHT_DURATION_MS);
@@ -279,6 +277,14 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
                     Ok(()) => {
                         if let Some(i) = app.items.iter_mut().find(|x| x.id == id) {
                             i.read = new_read;
+                            // The counts come from the DB at each poll; follow at once.
+                            if let Some((unread, _)) = app.source_counts.get_mut(&i.source_name) {
+                                *unread = if new_read {
+                                    unread.saturating_sub(1)
+                                } else {
+                                    *unread + 1
+                                };
+                            }
                         }
                     }
                     Err(e) => app.status_message = Some(format!("Read state not saved: {e}")),
@@ -1199,6 +1205,108 @@ mod tests {
         assert!(
             message.contains("not saved"),
             "the status bar must say the change was not saved, got {message:?}"
+        );
+    }
+
+    // ── sidebar counts and highlights ────────────────────────────────────────
+
+    // Regression: counts were taken from the loaded items, which hold only unread ones
+    // when read items are hidden (the default): every source showed unread/unread.
+    #[test]
+    fn sidebar_counts_show_unread_over_total_when_read_items_are_hidden() {
+        let db = db_with_titles(&["one", "two"]);
+        let mut app = App::new(true, ThemeMode::Dark);
+        reload_items(&db, &mut app);
+        db.mark_read(app.items[0].id, true).unwrap();
+        let mut app = App::new(false, ThemeMode::Dark);
+        reload_items(&db, &mut app);
+        let screen = render(&mut app);
+        assert!(screen.contains("All (1/2)"), "All count:\n{screen}");
+        assert!(screen.contains("A (1/2)"), "source count:\n{screen}");
+    }
+
+    // Regression: `u` reloads read items too, which raised every source's item count,
+    // and a raised count was taken for new items: every source with read items flashed.
+    #[test]
+    fn toggling_read_items_does_not_flash_sources() {
+        let db = db_with_titles(&["one", "two"]);
+        let mut app = App::new(true, ThemeMode::Dark);
+        reload_items(&db, &mut app);
+        db.mark_read(app.items[0].id, true).unwrap();
+        let mut app = App::new(false, ThemeMode::Dark);
+        reload_items(&db, &mut app);
+        press(&mut app, &db, KeyCode::Char('u'));
+        assert!(
+            app.highlight_sources.is_empty(),
+            "{:?}",
+            app.highlight_sources
+        );
+    }
+
+    // Regression: the newest id seen came from the loaded items only, so with read
+    // items hidden, read items newer than every unread one flashed when `u` showed them.
+    #[test]
+    fn showing_read_items_does_not_flash_them_when_all_are_read() {
+        let db = db_with_titles(&["one", "two"]);
+        let mut app = App::new(true, ThemeMode::Dark);
+        reload_items(&db, &mut app);
+        for item in &app.items {
+            db.mark_read(item.id, true).unwrap();
+        }
+        let mut app = App::new(false, ThemeMode::Dark);
+        reload_items(&db, &mut app);
+        press(&mut app, &db, KeyCode::Char('u'));
+        assert!(
+            app.highlight_sources.is_empty(),
+            "{:?}",
+            app.highlight_sources
+        );
+    }
+
+    // Regression: since the counts come from the DB, `r` left the sidebar's unread
+    // count unchanged until the next poll, up to 5 s later.
+    #[test]
+    fn marking_an_item_read_updates_its_source_count_at_once() {
+        let db = db_with_titles(&["one", "two"]);
+        let mut app = loaded_app(&db);
+        let source = app.selected_item().unwrap().source_name.clone();
+        let before = app.source_counts[&source];
+        press(&mut app, &db, KeyCode::Char('r'));
+        assert_eq!(app.source_counts[&source], (before.0 - 1, before.1));
+        press(&mut app, &db, KeyCode::Char('r'));
+        assert_eq!(app.source_counts[&source], before);
+    }
+
+    // Regression: an empty item list was taken for the first load, so items arriving
+    // while nothing was unread were never highlighted.
+    #[test]
+    fn items_arriving_after_an_empty_list_are_highlighted() {
+        let db = db_with_titles(&[]);
+        let mut app = App::new(false, ThemeMode::Dark);
+        reload_items(&db, &mut app);
+        add_item(&db, "B", SourceKind::Rss);
+        reload_items(&db, &mut app);
+        assert!(
+            app.highlight_sources.contains_key("B"),
+            "{:?}",
+            app.highlight_sources
+        );
+    }
+
+    // Regression: one item marked read and one new item in the same poll window left the
+    // source's count unchanged, so the new item was not highlighted.
+    #[test]
+    fn a_new_item_is_highlighted_even_when_another_was_read_meanwhile() {
+        let db = db_with_titles(&["one"]);
+        let mut app = App::new(false, ThemeMode::Dark);
+        reload_items(&db, &mut app);
+        db.mark_read(app.items[0].id, true).unwrap();
+        add_item(&db, "A", SourceKind::Rss);
+        reload_items(&db, &mut app);
+        assert!(
+            app.highlight_sources.contains_key("A"),
+            "{:?}",
+            app.highlight_sources
         );
     }
 }

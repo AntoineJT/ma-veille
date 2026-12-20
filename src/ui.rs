@@ -8,7 +8,6 @@ use ratatui::{
     text::{Line, Span, Text},
     widgets::{Block, Borders, Cell, Clear, List, ListItem, Paragraph, Row, Table, Wrap},
 };
-use std::collections::HashMap;
 
 use crate::app::{AddFeedField, App, Focus, HIGHLIGHT_DURATION_MS, SidebarEntry};
 use crate::models::SourceKind;
@@ -59,17 +58,12 @@ fn draw_sources(f: &mut Frame, app: &mut App, area: Rect) {
         .borders(Borders::ALL)
         .border_style(border_style(app, Focus::Sources));
 
-    // Single O(N) pass for all counts
-    let mut total_unread = 0usize;
-    let mut counts: HashMap<&str, (usize, usize)> = HashMap::new();
-    for item in &app.items {
-        let e = counts.entry(item.source_name.as_str()).or_insert((0, 0));
-        e.1 += 1;
-        if !item.read {
-            e.0 += 1;
-            total_unread += 1;
-        }
-    }
+    // Counted by the database over every item: the loaded list lacks the read ones
+    // when they are hidden.
+    let counts = &app.source_counts;
+    let (total_unread, total) = counts
+        .values()
+        .fold((0, 0), |(u, t), &(su, st)| (u + su, t + st));
 
     let section_style = Style::default().fg(app.palette.section_fg);
     let brew_style = Style::default().fg(app.palette.brew_fg);
@@ -116,7 +110,7 @@ fn draw_sources(f: &mut Frame, app: &mut App, area: Rect) {
         .iter()
         .map(|entry| match entry {
             SidebarEntry::All => {
-                let label = format!("All ({}/{})", total_unread, app.items.len());
+                let label = format!("All ({}/{})", total_unread, total);
                 let style = if app.source_filter.is_none() {
                     active_style
                 } else {

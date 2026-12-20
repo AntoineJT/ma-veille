@@ -52,7 +52,7 @@ Lists all sources grouped into two sections:
 
 Section headers are display-only; navigation (`j`/`k`) skips over them automatically.
 
-Each entry shows `name (unread/total)`. Names longer than 13 characters (11 for built-in sources, which carry the `⌘` prefix) are truncated with `…`.
+Each entry shows `name (unread/total)`, counted over every item in the database: hiding read items with `u` does not change the counts. Names longer than 13 characters (11 for built-in sources, which carry the `⌘` prefix) are truncated with `…`.
 
 **Visual states** (priority order, highest first):
 1. **Highlight** — source recently received new items: bold, unread-dot color
@@ -124,7 +124,7 @@ Items appear as soon as the daemon has fetched them, within 5 seconds of that.
 
 ### Highlight on new items
 
-When the daemon writes new items to the database, the TUI notices which sources gained items within 5 seconds and highlights them in the sidebar for 1.5 seconds.
+When the daemon writes new items to the database, the TUI notices which sources received them within 5 seconds and highlights them in the sidebar for 1.5 seconds. Showing or hiding read items with `u` highlights nothing: no item is new.
 
 The first DB load at startup is excluded from highlight detection — items already in the database before the TUI launched are not treated as new.
 

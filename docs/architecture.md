@@ -46,7 +46,9 @@ The tasks fail independently. When the Brew watcher stops (no Homebrew cache, or
 
 ## Highlight detection
 
-When a `DbPoll` loads more items than the previous snapshot, the affected sources are marked in `App.highlight_sources: HashMap<String, Instant>`. The sidebar displays them with a distinct color for `HIGHLIGHT_DURATION_MS` (1500ms). The first load is skipped (empty previous snapshot = startup, not new items).
+After each reload, the sources of the items whose id is above `App.last_seen_id` (the highest id loaded before) are marked in `App.highlight_sources: HashMap<String, Instant>`. Item ids come from `AUTOINCREMENT`, so they only grow and are never reused: a raised count from `u` or a read item meanwhile cannot fake or hide a new one. The sidebar displays them with a distinct color for `HIGHLIGHT_DURATION_MS` (1500ms). The first load is skipped (`last_seen_id` is `None` until then: startup, not new items).
+
+The sidebar's `(unread/total)` counts come from `Db::source_counts`, a `GROUP BY` over the whole table, not from the loaded items, which lack the read ones when they are hidden.
 
 ## Database
 
