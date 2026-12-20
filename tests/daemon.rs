@@ -225,3 +225,96 @@ fn daemon_polls_a_feed_added_after_starting_with_none() {
          because the daemon started with an empty feed list",
     );
 }
+
+/// Regression: started without `config.toml` — the normal state after `brew install`,
+/// which creates none — the config watcher fell back to watching the whole data
+/// directory and reacted to any event in it. The database lives there too, so every
+/// write to it (an item marked read in the TUI, a fetched item, a Homebrew insert)
+/// woke the poller into fetching every feed, whatever `poll_interval_secs` said —
+/// and since storing what it fetched is such a write, it never stopped.
+#[test]
+fn daemon_ignores_other_files_next_to_a_config_created_after_start() {
+    let (port, fetched) = spawn_feed_server();
+    let tmp = tempfile::tempdir().expect("temp home");
+    // Canonical, as a real HOME is: FSEvents reports /private/var/… for the temp dir's
+    // /var/… path, and a directory watched through the symlink would see no event.
+    let home = tmp.path().canonicalize().unwrap();
+    let config_dir = home.join("Library/Application Support/ma-veille");
+    std::fs::create_dir_all(&config_dir).unwrap();
+    // Without a config file the brew watcher is on, and it needs Homebrew's cache.
+    fake_brew_cache(&home);
+
+    let mut daemon = start_daemon(&home);
+    let watcher_ready = daemon.watch_stderr_for("Watching for config changes");
+    watcher_ready
+        .recv_timeout(STARTUP_TIMEOUT)
+        .expect("daemon never reported its config watcher as ready");
+
+    // What the TUI's `+` modal does on a machine with no config yet.
+    std::fs::write(
+        config_file(&home),
+        format!(
+            "[app]\npoll_interval_secs = 3600\n\n[brew]\nenabled = false\n{}",
+            feed_entry(port)
+        ),
+    )
+    .unwrap();
+    fetched
+        .recv_timeout(FETCH_TIMEOUT)
+        .expect("daemon never fetched the feed added to a config created after start");
+
+    // Let the fetches caused by that change settle, within a bound: the bug made them
+    // endless, each fetch writing the database and so waking the poller again.
+    let settle_until = std::time::Instant::now() + Duration::from_secs(5);
+    while std::time::Instant::now() < settle_until {
+        let _ = fetched.recv_timeout(Duration::from_millis(200));
+    }
+    assert!(
+        fetched.recv_timeout(Duration::from_secs(3)).is_err(),
+        "the daemon kept fetching every feed although the config no longer changed"
+    );
+
+    // A write to another file of the directory, as the TUI marking an item read does.
+    std::fs::write(config_dir.join("unrelated.db"), "x").unwrap();
+    assert!(
+        fetched.recv_timeout(Duration::from_secs(3)).is_err(),
+        "a write to another file next to config.toml made the daemon fetch every feed"
+    );
+}
+
+/// A `config.toml` that is a symlink to a file with another name — a dotfiles setup —
+/// must still be reloaded: FSEvents reports the edit at the target's path, so a filter
+/// on the file name `config.toml` would drop it.
+#[test]
+fn daemon_reloads_a_symlinked_config() {
+    let (port, fetched) = spawn_feed_server();
+    let tmp = tempfile::tempdir().expect("temp home");
+    let home = tmp.path().canonicalize().unwrap();
+    let config_dir = home.join("Library/Application Support/ma-veille");
+    std::fs::create_dir_all(&config_dir).unwrap();
+    let target = home.join("dotfiles-ma-veille.toml");
+    std::fs::write(
+        &target,
+        "[app]\npoll_interval_secs = 3600\n\n[brew]\nenabled = false\n",
+    )
+    .unwrap();
+    std::os::unix::fs::symlink(&target, config_file(&home)).unwrap();
+
+    let mut daemon = start_daemon(&home);
+    let watcher_ready = daemon.watch_stderr_for("Watching for config changes");
+    watcher_ready
+        .recv_timeout(STARTUP_TIMEOUT)
+        .expect("daemon never reported its config watcher as ready");
+
+    // What the TUI's `+` modal does: append through the symlink.
+    let mut f = std::fs::OpenOptions::new()
+        .append(true)
+        .open(config_file(&home))
+        .unwrap();
+    write!(f, "{}", feed_entry(port)).unwrap();
+    drop(f);
+
+    fetched
+        .recv_timeout(FETCH_TIMEOUT)
+        .expect("daemon never fetched a feed added to a symlinked config.toml");
+}

@@ -57,10 +57,11 @@ async fn main() -> Result<()> {
                 }
             };
             // Watch the parent dir so we also detect file creation
-            let watch_target = if config_path.exists() {
-                config_path.clone()
-            } else {
+            let watching_dir = !config_path.exists();
+            let watch_target = if watching_dir {
                 config_path.parent().unwrap_or(&config_path).to_path_buf()
+            } else {
+                config_path.clone()
             };
             if let Err(e) = watcher.watch(&watch_target, RecursiveMode::NonRecursive) {
                 eprintln!("[config] Failed to watch: {}", e);
@@ -69,8 +70,19 @@ async fn main() -> Result<()> {
             eprintln!("[config] Watching for config changes");
             for event_result in rx {
                 match event_result {
+                    // Without config.toml at startup the whole directory is watched, and
+                    // the database lives there too: only events about config.toml count,
+                    // or every database write would wake the poller into fetching every
+                    // feed. Matched by name, as FSEvents may report a canonical path.
+                    // A watched file needs no filter — and must not get one: a symlinked
+                    // config.toml reports its edits under the target's name.
                     Ok(event)
-                        if matches!(event.kind, EventKind::Modify(_) | EventKind::Create(_)) =>
+                        if matches!(event.kind, EventKind::Modify(_) | EventKind::Create(_))
+                            && (!watching_dir
+                                || event
+                                    .paths
+                                    .iter()
+                                    .any(|p| p.file_name() == config_path.file_name())) =>
                     {
                         match Config::load() {
                             Ok(new_cfg) => {
