@@ -1,0 +1,243 @@
+"""Drive ma-veille end to end — the real daemon and the real TUI — in an isolated HOME.
+
+Usage: drive.py <bin_dir> <home> <scenario> <feed_base_url>
+  scenario: upgrade — HOME holds a copy of an existing DB and a config with feed "Feed A"
+            fresh   — HOME has no config.toml and no DB, as right after `brew install`
+
+Prints one `OK`/`KO` line per check and a `SUMMARY` line, saves the screen after each
+step under <home>/screens/, and exits non-zero when a check fails. A TUI that exits
+before the end is a KO, never a traceback; the daemon is stopped in every case.
+Needs `pyte` (a terminal emulator) importable: app-test.sh provides it.
+"""
+
+import fcntl
+import os
+import pty
+import select
+import signal
+import sqlite3
+import struct
+import subprocess
+import sys
+import termios
+import time
+
+import pyte
+
+BIN, HOME, SCENARIO, BASE = sys.argv[1:5]
+# Only HOME decides where the app's files go: no XDG override may point at the user's own.
+ENV = {k: v for k, v in os.environ.items() if not k.startswith("XDG_")}
+ENV.update(HOME=HOME, TERM="xterm-256color")
+API = os.path.join(HOME, "Library/Caches/Homebrew/api")
+APP_DIR = os.path.join(HOME, "Library/Application Support/ma-veille")
+CFG = os.path.join(APP_DIR, "config.toml")
+DB = os.path.join(APP_DIR, "ma-veille.db")
+SCREENS = os.path.join(HOME, "screens")
+DAEMON_LOG = os.path.join(HOME, "daemon.err")
+COLS, ROWS = 120, 40
+os.makedirs(SCREENS, exist_ok=True)
+VERSION = subprocess.run(
+    [os.path.join(BIN, "ma-veille"), "--version"], capture_output=True, text=True, env=ENV
+).stdout.strip()
+results = []
+
+
+def check(name, ok, detail=""):
+    results.append(ok)
+    print(f"{'OK' if ok else 'KO'}  {name}{(' — ' + detail) if detail else ''}", flush=True)
+
+
+def scalar(query):
+    if not os.path.exists(DB):
+        return None
+    con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=10)
+    try:
+        return con.execute(query).fetchone()[0]
+    finally:
+        con.close()
+
+
+def daemon_log_text():
+    with open(DAEMON_LOG) as f:
+        return f.read()
+
+
+class TuiExited(Exception):
+    """The TUI process ended while a step still needed it."""
+
+
+class Tui:
+    """The TUI in a pseudo-terminal, read through pyte. Records every screen state seen,
+    to catch messages shown only briefly."""
+
+    def __init__(self):
+        self.screen = pyte.Screen(COLS, ROWS)
+        self.stream = pyte.ByteStream(self.screen)
+        self.frames = []
+        self.status = None  # wait status, once reaped
+        self.pid, self.fd = pty.fork()
+        if self.pid == 0:
+            fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLS, 0, 0))
+            os.execve(os.path.join(BIN, "ma-veille"), ["ma-veille"], ENV)
+        fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLS, 0, 0))
+
+    def text(self):
+        return "\n".join(self.screen.display)
+
+    def alive(self):
+        if self.status is None:
+            done, st = os.waitpid(self.pid, os.WNOHANG)
+            if done:
+                self.status = st
+        return self.status is None
+
+    def pump(self, seconds=0.2):
+        end = time.time() + seconds
+        while time.time() < end:
+            ready, _, _ = select.select([self.fd], [], [], 0.05)
+            if ready:
+                try:
+                    data = os.read(self.fd, 65536)
+                except OSError:  # the TUI closed the terminal: it exited
+                    return
+                self.stream.feed(data)
+                self.frames.append(self.text())
+
+    def wait_for(self, needle, timeout=15):
+        end = time.time() + timeout
+        while time.time() < end:
+            self.pump(0.3)
+            if needle in self.text():
+                return True
+            if not self.alive():
+                return False
+        return False
+
+    def send(self, data, settle=0.4):
+        try:
+            os.write(self.fd, data)
+        except OSError:
+            raise TuiExited from None
+        self.pump(settle)
+
+    def shot(self, name):
+        with open(os.path.join(SCREENS, name + ".txt"), "w") as f:
+            f.write(self.text())
+
+    def stop(self):
+        if self.alive():
+            os.kill(self.pid, signal.SIGKILL)
+            os.waitpid(self.pid, 0)
+
+
+def scenario(tui):
+    ok = tui.wait_for("Sources", 10)
+    tui.shot("01-start")
+    check("TUI starts", ok)
+    if SCENARIO == "upgrade":
+        ok = tui.wait_for("Feed A", 15)
+        has_brew = (scalar("select count(*) from items where kind = 'brew'") or 0) > 0
+        check("sources are listed (Feed A, and Homebrew when the copied DB has brew items)",
+              ok and (not has_brew or "Homebrew" in tui.text()))
+
+    tui.send(b"?")
+    ok = tui.wait_for(VERSION, 5)
+    tui.shot("02-help")
+    check(f"help overlay shows the version ({VERSION})", ok)
+    tui.send(b"\x1b", 0.5)
+    check("Esc closes the help overlay", VERSION not in tui.text())
+
+    tui.send(b"+")
+    ok = tui.wait_for("URL", 5)
+    tui.shot("03-add-modal")
+    check("+ opens the Add Feed modal", ok)
+    tui.send(f"{BASE}/feedB.xml".encode(), 0.5)
+    tui.send(b"\t", 0.5)  # to the Name field, prefilled with a suggestion
+    first = len(tui.frames)
+    tui.send(b"\r", 1.0)
+    # The confirmation reads `✓ "<name>" added`: the bare word also occurs in item titles.
+    tui.wait_for('" added', 5)
+    shown = sum("✓" in f and '" added' in f for f in tui.frames[first:])
+    tui.shot("04-added")
+    check("the modal confirms the feed was added", shown > 0,
+          f"confirmation visible in {shown} of {len(tui.frames) - first} frames")
+    config = open(CFG).read() if os.path.exists(CFG) else ""
+    check("the feed is written to config.toml", f"{BASE}/feedB.xml" in config)
+
+    ok = tui.wait_for("Hello B", 30)
+    tui.shot("05-feed-b")
+    check("the daemon fetches the new feed and the TUI shows its item", ok)
+
+    with open(os.path.join(API, "formula_names.txt"), "a") as f:
+        f.write("\nzz-app-check\n")
+    end = time.time() + 20
+    found = False
+    while time.time() < end and not found:
+        tui.pump(0.5)
+        found = scalar("select count(*) from items where guid = 'brew:formula:zz-app-check'") == 1
+    tui.shot("06-brew")
+    check("a formula added to Homebrew's list is reported", found)
+
+    # Focus starts on Items: two Tabs reach Sources, where j then Enter filters on the
+    # first source (marked ►). Never Enter or `o` on Items: that opens the real browser.
+    for key in [b"j", b"j", b"k", b"\t", b"\t", b"j", b"\r"]:
+        tui.send(key, 0.3)
+    tui.shot("07-source-filter")
+    check("Enter on a source in the Sources panel filters on it", "► " in tui.text())
+    for key in [b"u", b"u", b"T", b"T", b"T", b"T", b"/", b"x", b"\x1b"]:
+        tui.send(key, 0.3)
+    tui.pump(1)
+    tui.shot("08-keys")
+    check("navigation, unread toggle, themes and text filter keep the TUI alive", tui.alive())
+
+    tui.send(b"\x1b", 0.3)
+    tui.send(b"q", 1.0)
+    end = time.time() + 5
+    while time.time() < end and tui.alive():
+        tui.pump(0.2)
+    check("q quits with status 0", tui.status is not None and os.WEXITSTATUS(tui.status) == 0,
+          f"wait status {tui.status}")
+
+
+# Its own session and no stdout: the daemon never holds the caller's pipe, so even a
+# daemon left behind could not hang `app-test.sh | tail`. It is stopped in every case.
+with open(DAEMON_LOG, "w") as log:
+    daemon = subprocess.Popen([os.path.join(BIN, "ma-veille-daemon")], env=ENV, stderr=log,
+                              stdout=subprocess.DEVNULL, start_new_session=True)
+tui = None
+# The daemon is out of our process group: a SIGTERM to the group (a stopped job) would
+# kill only us and orphan it. Turn the signals into an exit, so `finally` runs.
+for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+    signal.signal(sig, lambda signum, _frame: sys.exit(128 + signum))
+try:
+    time.sleep(3)
+    if SCENARIO == "fresh":
+        before = daemon_log_text().count("Config changed")
+        time.sleep(8)
+        reloads = daemon_log_text().count("Config changed") - before
+        check("no config reload loop while config.toml is absent", reloads <= 1,
+              f"{reloads} reload(s) in 8 s with nothing changing")
+    tui = Tui()
+    try:
+        scenario(tui)
+    except TuiExited:
+        tui.alive()
+        tui.shot("99-exited")
+        check("the TUI runs every step", False, f"TUI exited early, wait status {tui.status}")
+    check("the daemon is still running", daemon.poll() is None)
+finally:
+    if tui is not None:
+        tui.stop()
+    if daemon.poll() is None:
+        daemon.terminate()
+        try:
+            daemon.wait(5)
+        except subprocess.TimeoutExpired:
+            daemon.kill()
+            daemon.wait()
+
+fatal = [l for l in daemon_log_text().splitlines() if "Fatal" in l or "panicked" in l]
+check("no Fatal or panic in the daemon log", not fatal, "; ".join(fatal[:3]))
+
+print(f"SUMMARY {SCENARIO}: {sum(results)}/{len(results)} checks passed — screens in {SCREENS}")
+sys.exit(0 if all(results) else 1)

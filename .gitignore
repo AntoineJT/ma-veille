@@ -14,3 +14,6 @@ config.toml
 /.claude/skills/*
 !/.claude/skills/bugfix/
 !/.claude/skills/update-docs/
+!/.claude/skills/release/
+!/.claude/skills/run-app/
+__pycache__/
