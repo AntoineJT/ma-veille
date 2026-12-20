@@ -21,11 +21,13 @@ To install the latest commit of `main` instead of the latest release, use `brew 
 
 ## Configure
 
-ma-veille runs without a config file. To add RSS feeds, copy the example that ships with the formula and edit it:
+ma-veille runs without a config file. Add RSS feeds from the TUI with `+`: the feed is written to `config.toml`, which is created if needed.
+
+Removing or disabling a feed, and the other settings, are done by editing `config.toml`. If you have none yet, you can start from the commented example that ships with the formula — `cp -n` leaves an existing `config.toml`, and the feeds added with `+`, untouched:
 
 ```sh
 mkdir -p ~/Library/Application\ Support/ma-veille
-cp "$(brew --prefix)/share/ma-veille/config.toml.example" \
+cp -n "$(brew --prefix)/share/ma-veille/config.toml.example" \
   ~/Library/Application\ Support/ma-veille/config.toml
 $EDITOR ~/Library/Application\ Support/ma-veille/config.toml
 ```
