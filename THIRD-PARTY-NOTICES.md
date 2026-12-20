@@ -14,7 +14,7 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 
 ## Summary
 
-- MIT License (`MIT`) — 177 crate(s)
+- MIT License (`MIT`) — 175 crate(s)
 - Unicode License v3 (`Unicode-3.0`) — 19 crate(s)
 - Apache License 2.0 (`Apache-2.0`) — 2 crate(s)
 - BSD 3-Clause "New" or "Revised" License (`BSD-3-Clause`) — 2 crate(s)
@@ -28,18 +28,17 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 | Crate | Version | License |
 | ----- | ------- | ------- |
 | [aho-corasick](https://github.com/BurntSushi/aho-corasick) | 1.1.5 | Unlicense OR MIT |
-| [allocator-api2](https://github.com/zakarumych/allocator-api2) | 0.2.21 | MIT OR Apache-2.0 |
-| [anyhow](https://github.com/dtolnay/anyhow) | 1.0.104 | MIT OR Apache-2.0 |
+| [allocator-api2](https://github.com/zakarumych/allocator-api2) | 0.2.22 | MIT OR Apache-2.0 |
+| [anyhow](https://github.com/dtolnay/anyhow) | 1.0.105 | MIT OR Apache-2.0 |
 | [atomic-waker](https://github.com/smol-rs/atomic-waker) | 1.1.2 | Apache-2.0 OR MIT |
-| [autocfg](https://github.com/cuviper/autocfg) | 1.5.1 | Apache-2.0 OR MIT |
-| [base64](https://github.com/marshallpierce/rust-base64) | 0.22.1 | MIT OR Apache-2.0 |
+| [autocfg](https://github.com/cuviper/autocfg) | 1.5.2 | Apache-2.0 OR MIT |
 | [base64](https://github.com/marshallpierce/rust-base64) | 0.23.1 | MIT OR Apache-2.0 |
 | [bitflags](https://github.com/bitflags/bitflags) | 2.13.2 | MIT OR Apache-2.0 |
-| [bytes](https://github.com/tokio-rs/bytes) | 1.12.1 | MIT |
+| [bytes](https://github.com/tokio-rs/bytes) | 1.12.2 | MIT |
 | [castaway](https://github.com/sagebind/castaway) | 0.2.4 | MIT |
-| [cc](https://github.com/rust-lang/cc-rs) | 1.4.7 | MIT OR Apache-2.0 |
+| [cc](https://github.com/rust-lang/cc-rs) | 1.15.0 | MIT OR Apache-2.0 |
 | [cfg-if](https://github.com/rust-lang/cfg-if) | 1.0.5 | MIT OR Apache-2.0 |
-| [chrono](https://github.com/chronotope/chrono) | 0.4.45 | MIT OR Apache-2.0 |
+| [chrono](https://github.com/chronotope/chrono) | 0.4.46 | MIT OR Apache-2.0 |
 | [compact_str](https://github.com/ParkMyCar/compact_str) | 0.9.1 | MIT |
 | [convert_case](https://github.com/rutrum/convert-case) | 0.10.0 | MIT |
 | [core-foundation](https://github.com/servo/core-foundation-rs) | 0.10.1 | MIT OR Apache-2.0 |
@@ -50,94 +49,92 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 | [darling](https://github.com/TedDriggs/darling) | 0.24.1 | MIT |
 | [darling_core](https://github.com/TedDriggs/darling) | 0.24.1 | MIT |
 | [darling_macro](https://github.com/TedDriggs/darling) | 0.24.1 | MIT |
-| [deranged](https://github.com/jhpratt/deranged) | 0.5.8 | MIT OR Apache-2.0 |
+| [deranged](https://github.com/jhpratt/deranged) | 0.5.9 | MIT OR Apache-2.0 |
 | [derive_more](https://github.com/JelteF/derive_more) | 2.1.1 | MIT |
 | [derive_more-impl](https://github.com/JelteF/derive_more) | 2.1.1 | MIT |
 | [directories](https://github.com/soc/directories-rs) | 6.0.0 | MIT OR Apache-2.0 |
 | [dirs-sys](https://github.com/dirs-dev/dirs-sys-rs) | 0.5.0 | MIT OR Apache-2.0 |
 | [displaydoc](https://github.com/yaahc/displaydoc) | 0.2.7 | MIT OR Apache-2.0 |
 | [document-features](https://github.com/slint-ui/document-features) | 0.2.12 | MIT OR Apache-2.0 |
-| [either](https://github.com/rayon-rs/either) | 1.18.0 | MIT OR Apache-2.0 |
-| [encoding_rs](https://github.com/hsivonen/encoding_rs) | 0.8.41 | (Apache-2.0 OR MIT) AND BSD-3-Clause |
-| [equivalent](https://github.com/indexmap-rs/equivalent) | 1.0.2 | Apache-2.0 OR MIT |
-| [errno](https://github.com/lambda-fairy/rust-errno) | 0.3.14 | MIT OR Apache-2.0 |
+| [either](https://github.com/rayon-rs/either) | 1.19.0 | MIT OR Apache-2.0 |
+| [encoding_rs](https://github.com/hsivonen/encoding_rs) | 0.8.44 | (Apache-2.0 OR MIT) AND BSD-3-Clause |
+| [equivalent](https://github.com/indexmap-rs/equivalent) | 1.0.3 | Apache-2.0 OR MIT |
+| [errno](https://github.com/lambda-fairy/rust-errno) | 0.3.15 | MIT OR Apache-2.0 |
 | [fallible-iterator](https://github.com/sfackler/rust-fallible-iterator) | 0.3.0 | MIT OR Apache-2.0 |
 | [fallible-streaming-iterator](https://github.com/sfackler/fallible-streaming-iterator) | 0.1.9 | MIT OR Apache-2.0 |
 | [fastrand](https://github.com/smol-rs/fastrand) | 2.5.0 | Apache-2.0 OR MIT |
 | [feed-rs](https://github.com/feed-rs/feed-rs.git) | 2.4.0 | MIT |
-| [find-msvc-tools](https://github.com/rust-lang/cc-rs) | 0.1.13 | MIT OR Apache-2.0 |
+| [find-msvc-tools](https://github.com/rust-lang/cc-rs) | 0.1.18 | MIT OR Apache-2.0 |
 | [fnv](https://github.com/servo/rust-fnv) | 1.0.7 | Apache-2.0  OR  MIT |
 | [foldhash](https://github.com/orlp/foldhash) | 0.2.0 | Zlib |
-| [form_urlencoded](https://github.com/servo/rust-url) | 1.2.2 | MIT OR Apache-2.0 |
-| [fsevent-sys](https://github.com/octplane/fsevent-rust/tree/master/fsevent-sys) | 4.1.0 | MIT |
+| [form_urlencoded](https://github.com/servo/rust-url) | 1.2.3 | MIT OR Apache-2.0 |
 | [futures-channel](https://github.com/rust-lang/futures-rs) | 0.3.34 | MIT OR Apache-2.0 |
 | [futures-core](https://github.com/rust-lang/futures-rs) | 0.3.34 | MIT OR Apache-2.0 |
 | [futures-sink](https://github.com/rust-lang/futures-rs) | 0.3.34 | MIT OR Apache-2.0 |
 | [futures-task](https://github.com/rust-lang/futures-rs) | 0.3.34 | MIT OR Apache-2.0 |
 | [futures-util](https://github.com/rust-lang/futures-rs) | 0.3.34 | MIT OR Apache-2.0 |
-| [getrandom](https://github.com/rust-random/getrandom) | 0.4.3 | MIT OR Apache-2.0 |
-| [h2](https://github.com/hyperium/h2) | 0.4.19 | MIT |
-| [hashbrown](https://github.com/rust-lang/hashbrown) | 0.16.1 | MIT OR Apache-2.0 |
-| [hashbrown](https://github.com/rust-lang/hashbrown) | 0.17.1 | MIT OR Apache-2.0 |
-| [hashlink](https://github.com/djc/hashlink) | 0.12.2 | MIT OR Apache-2.0 |
+| [getrandom](https://github.com/rust-random/getrandom) | 0.4.4 | MIT OR Apache-2.0 |
+| [h2](https://github.com/hyperium/h2) | 0.4.21 | MIT |
+| [hashbrown](https://github.com/rust-lang/hashbrown) | 0.17.2 | MIT OR Apache-2.0 |
+| [hashlink](https://github.com/djc/hashlink) | 0.12.3 | MIT OR Apache-2.0 |
 | [heck](https://github.com/withoutboats/heck) | 0.5.0 | MIT OR Apache-2.0 |
-| [http](https://github.com/hyperium/http) | 1.5.0 | MIT OR Apache-2.0 |
+| [http](https://github.com/hyperium/http) | 1.6.0 | MIT OR Apache-2.0 |
 | [http-body](https://github.com/hyperium/http-body) | 1.1.0 | MIT |
 | [http-body-util](https://github.com/hyperium/http-body) | 0.1.5 | MIT |
 | [httparse](https://github.com/seanmonstar/httparse) | 1.10.1 | MIT OR Apache-2.0 |
-| [hyper](https://github.com/hyperium/hyper) | 1.11.1 | MIT |
+| [hyper](https://github.com/hyperium/hyper) | 1.13.1 | MIT |
 | [hyper-tls](https://github.com/hyperium/hyper-tls) | 0.6.0 | MIT OR Apache-2.0 |
-| [hyper-util](https://github.com/hyperium/hyper-util) | 0.1.20 | MIT |
+| [hyper-util](https://github.com/hyperium/hyper-util) | 0.1.22 | MIT |
 | [iana-time-zone](https://github.com/strawlab/iana-time-zone) | 0.1.65 | MIT OR Apache-2.0 |
-| [icu_collections](https://github.com/unicode-org/icu4x) | 2.3.0 | Unicode-3.0 |
-| [icu_locale_core](https://github.com/unicode-org/icu4x) | 2.3.0 | Unicode-3.0 |
-| [icu_normalizer](https://github.com/unicode-org/icu4x) | 2.3.0 | Unicode-3.0 |
-| [icu_normalizer_data](https://github.com/unicode-org/icu4x) | 2.3.0 | Unicode-3.0 |
-| [icu_properties](https://github.com/unicode-org/icu4x) | 2.3.0 | Unicode-3.0 |
-| [icu_properties_data](https://github.com/unicode-org/icu4x) | 2.3.0 | Unicode-3.0 |
-| [icu_provider](https://github.com/unicode-org/icu4x) | 2.3.1 | Unicode-3.0 |
+| [icu_collections](https://github.com/unicode-org/icu4x) | 2.4.0 | Unicode-3.0 |
+| [icu_locale_core](https://github.com/unicode-org/icu4x) | 2.4.0 | Unicode-3.0 |
+| [icu_normalizer](https://github.com/unicode-org/icu4x) | 2.4.0 | Unicode-3.0 |
+| [icu_normalizer_data](https://github.com/unicode-org/icu4x) | 2.4.0 | Unicode-3.0 |
+| [icu_properties](https://github.com/unicode-org/icu4x) | 2.4.0 | Unicode-3.0 |
+| [icu_properties_data](https://github.com/unicode-org/icu4x) | 2.4.0 | Unicode-3.0 |
+| [icu_provider](https://github.com/unicode-org/icu4x) | 2.4.0 | Unicode-3.0 |
 | [ident_case](https://github.com/TedDriggs/ident_case) | 1.0.1 | MIT OR Apache-2.0 |
 | [idna](https://github.com/servo/rust-url/) | 1.1.0 | MIT OR Apache-2.0 |
 | [idna_adapter](https://github.com/hsivonen/idna_adapter) | 1.2.2 | Apache-2.0 OR MIT |
-| [indexmap](https://github.com/indexmap-rs/indexmap) | 2.14.2 | Apache-2.0 OR MIT |
-| [indoc](https://github.com/dtolnay/indoc) | 2.0.7 | MIT OR Apache-2.0 |
-| [instability](https://github.com/ratatui/instability) | 0.3.13 | MIT |
-| [ipnet](https://github.com/krisprice/ipnet) | 2.12.2 | MIT OR Apache-2.0 |
+| [indexmap](https://github.com/indexmap-rs/indexmap) | 2.15.0 | Apache-2.0 OR MIT |
+| [indoc](https://github.com/dtolnay/indoc) | 2.0.9 | MIT OR Apache-2.0 |
+| [instability](https://github.com/ratatui/instability) | 0.3.14 | MIT |
+| [ipnet](https://github.com/krisprice/ipnet) | 2.12.3 | MIT OR Apache-2.0 |
 | [itertools](https://github.com/rust-itertools/itertools) | 0.14.0 | MIT OR Apache-2.0 |
-| [itoa](https://github.com/dtolnay/itoa) | 1.0.18 | MIT OR Apache-2.0 |
-| [kasuari](https://github.com/ratatui/kasuari) | 0.4.12 | MIT OR Apache-2.0 |
-| [libc](https://github.com/rust-lang/libc) | 0.2.189 | MIT OR Apache-2.0 |
+| [itoa](https://github.com/dtolnay/itoa) | 1.0.19 | MIT OR Apache-2.0 |
+| [kasuari](https://github.com/ratatui/kasuari) | 0.4.13 | MIT OR Apache-2.0 |
+| [libc](https://github.com/rust-lang/libc) | 0.2.192 | MIT OR Apache-2.0 |
 | [libsqlite3-sys](https://github.com/rusqlite/rusqlite) | 0.38.2 | MIT |
 | [line-clipping](https://github.com/ratatui/line-clipping) | 0.3.8 | MIT OR Apache-2.0 |
 | [litemap](https://github.com/unicode-org/icu4x) | 0.8.3 | Unicode-3.0 |
-| [litrs](https://github.com/LukasKalbertodt/litrs) | 1.0.0 | MIT OR Apache-2.0 |
+| [litrs](https://github.com/LukasKalbertodt/litrs) | 1.1.0 | MIT OR Apache-2.0 |
 | [lock_api](https://github.com/Amanieu/parking_lot) | 0.4.14 | MIT OR Apache-2.0 |
-| [log](https://github.com/rust-lang/log) | 0.4.34 | MIT OR Apache-2.0 |
-| [lru](https://github.com/jeromefroe/lru-rs.git) | 0.18.4 | MIT |
+| [log](https://github.com/rust-lang/log) | 0.4.35 | MIT OR Apache-2.0 |
+| [lru](https://github.com/jeromefroe/lru-rs.git) | 0.18.5 | MIT |
 | [ma-veille](https://github.com/AntoineJT/ma-veille) | 0.2.0 | GPL-3.0-or-later |
 | [mediatype](https://github.com/picoHz/mediatype) | 0.21.0 | MIT |
-| [memchr](https://github.com/BurntSushi/memchr) | 2.8.3 | Unlicense OR MIT |
-| [mime](https://github.com/hyperium/mime) | 0.3.17 | MIT OR Apache-2.0 |
-| [mio](https://github.com/tokio-rs/mio) | 1.2.3 | MIT |
-| [multiversion](https://github.com/calebzulawski/multiversion) | 0.9.0 | MIT OR Apache-2.0 |
-| [multiversion-macros](https://github.com/calebzulawski/multiversion) | 0.9.0 | MIT OR Apache-2.0 |
+| [memchr](https://github.com/BurntSushi/memchr) | 2.8.4 | Unlicense OR MIT |
+| [mime](https://github.com/hyperium/mime) | 0.3.18 | MIT OR Apache-2.0 |
+| [mio](https://github.com/tokio-rs/mio) | 1.2.6 | MIT |
 | [multiversion_no_op](https://github.com/hsivonen/multiversion_no_op) | 1.0.0 | Apache-2.0 OR MIT |
 | [native-tls](https://github.com/rust-native-tls/rust-native-tls) | 0.2.18 | MIT OR Apache-2.0 |
-| [notify](https://github.com/notify-rs/notify.git) | 8.2.0 | CC0-1.0 |
-| [notify-types](https://github.com/notify-rs/notify.git) | 2.1.0 | MIT OR Apache-2.0 |
+| [notify](https://github.com/notify-rs/notify.git) | 8.2.2 | CC0-1.0 |
+| [notify-types](https://github.com/notify-rs/notify.git) | 2.3.1 | MIT OR Apache-2.0 |
 | [num-conv](https://github.com/jhpratt/num-conv) | 0.2.2 | MIT OR Apache-2.0 |
 | [num-traits](https://github.com/rust-num/num-traits) | 0.2.19 | MIT OR Apache-2.0 |
-| [num_threads](https://github.com/jhpratt/num_threads) | 0.1.7 | MIT OR Apache-2.0 |
+| [num_threads](https://github.com/jhpratt/num_threads) | 0.1.8 | MIT OR Apache-2.0 |
+| [objc2-core-foundation](https://github.com/madsmtm/objc2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
+| [objc2-core-services](https://github.com/madsmtm/objc2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | [once_cell](https://github.com/matklad/once_cell) | 1.21.4 | MIT OR Apache-2.0 |
-| [open](https://github.com/Byron/open-rs) | 5.4.4 | MIT |
+| [open](https://github.com/Byron/open-rs) | 5.4.5 | MIT |
 | [option-ext](https://github.com/soc/option-ext.git) | 0.2.0 | MPL-2.0 |
 | [parking_lot](https://github.com/Amanieu/parking_lot) | 0.12.5 | MIT OR Apache-2.0 |
 | [parking_lot_core](https://github.com/Amanieu/parking_lot) | 0.9.12 | MIT OR Apache-2.0 |
 | [percent-encoding](https://github.com/servo/rust-url/) | 2.3.2 | MIT OR Apache-2.0 |
-| [pin-project-lite](https://github.com/taiki-e/pin-project-lite) | 0.2.17 | Apache-2.0 OR MIT |
+| [pin-project-lite](https://github.com/taiki-e/pin-project-lite) | 0.2.19 | Apache-2.0 OR MIT |
 | [pkg-config](https://github.com/rust-lang/pkg-config-rs) | 0.3.34 | MIT OR Apache-2.0 |
 | [potential_utf](https://github.com/unicode-org/icu4x) | 0.1.6 | Unicode-3.0 |
-| [powerfmt](https://github.com/jhpratt/powerfmt) | 0.2.0 | MIT OR Apache-2.0 |
+| [powerfmt](https://github.com/jhpratt/powerfmt) | 0.2.1 | MIT OR Apache-2.0 |
 | [proc-macro2](https://github.com/dtolnay/proc-macro2) | 1.0.107 | MIT OR Apache-2.0 |
 | [quick-xml](https://github.com/tafia/quick-xml) | 0.41.0 | MIT |
 | [quote](https://github.com/dtolnay/quote) | 1.0.47 | MIT OR Apache-2.0 |
@@ -146,14 +143,14 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 | [ratatui-crossterm](https://github.com/ratatui/ratatui) | 0.1.2 | MIT |
 | [ratatui-macros](https://github.com/ratatui/ratatui) | 0.7.2 | MIT |
 | [ratatui-widgets](https://github.com/ratatui/ratatui) | 0.3.2 | MIT |
-| [regex](https://github.com/rust-lang/regex) | 1.13.1 | MIT OR Apache-2.0 |
-| [regex-automata](https://github.com/rust-lang/regex) | 0.4.18 | MIT OR Apache-2.0 |
-| [regex-syntax](https://github.com/rust-lang/regex) | 0.8.11 | MIT OR Apache-2.0 |
+| [regex](https://github.com/rust-lang/regex) | 1.13.2 | MIT OR Apache-2.0 |
+| [regex-automata](https://github.com/rust-lang/regex) | 0.4.19 | MIT OR Apache-2.0 |
+| [regex-syntax](https://github.com/rust-lang/regex) | 0.8.12 | MIT OR Apache-2.0 |
 | [reqwest](https://github.com/seanmonstar/reqwest) | 0.13.5 | MIT OR Apache-2.0 |
 | [rusqlite](https://github.com/rusqlite/rusqlite) | 0.40.2 | MIT |
 | [rustc_version](https://github.com/djc/rustc-version-rs) | 0.4.1 | MIT OR Apache-2.0 |
-| [rustix](https://github.com/bytecodealliance/rustix) | 1.1.5 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
-| [rustls-pki-types](https://github.com/rustls/pki-types) | 1.15.1 | MIT OR Apache-2.0 |
+| [rustix](https://github.com/bytecodealliance/rustix) | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
+| [rustls-pki-types](https://github.com/rustls/pki-types) | 1.16.0 | MIT OR Apache-2.0 |
 | [rustversion](https://github.com/dtolnay/rustversion) | 1.0.23 | MIT OR Apache-2.0 |
 | [ryu](https://github.com/dtolnay/ryu) | 1.0.23 | Apache-2.0 OR BSL-1.0 |
 | [same-file](https://github.com/BurntSushi/same-file) | 1.0.6 | Unlicense OR MIT |
@@ -161,70 +158,71 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 | [security-framework](https://github.com/kornelski/rust-security-framework) | 3.7.0 | MIT OR Apache-2.0 |
 | [security-framework-sys](https://github.com/kornelski/rust-security-framework) | 2.17.0 | MIT OR Apache-2.0 |
 | [semver](https://github.com/dtolnay/semver) | 1.0.28 | MIT OR Apache-2.0 |
-| [serde](https://github.com/serde-rs/serde) | 1.0.229 | MIT OR Apache-2.0 |
-| [serde_core](https://github.com/serde-rs/serde) | 1.0.229 | MIT OR Apache-2.0 |
-| [serde_derive](https://github.com/serde-rs/serde) | 1.0.229 | MIT OR Apache-2.0 |
-| [serde_json](https://github.com/serde-rs/json) | 1.0.151 | MIT OR Apache-2.0 |
-| [serde_spanned](https://github.com/toml-rs/toml) | 1.1.1 | MIT OR Apache-2.0 |
+| [serde](https://github.com/serde-rs/serde) | 1.0.230 | MIT OR Apache-2.0 |
+| [serde_core](https://github.com/serde-rs/serde) | 1.0.230 | MIT OR Apache-2.0 |
+| [serde_derive](https://github.com/serde-rs/serde) | 1.0.230 | MIT OR Apache-2.0 |
+| [serde_json](https://github.com/serde-rs/json) | 1.0.157 | MIT OR Apache-2.0 |
+| [serde_spanned](https://github.com/toml-rs/toml) | 1.1.3 | MIT OR Apache-2.0 |
 | [shlex](https://github.com/comex/rust-shlex) | 2.0.1 | MIT OR Apache-2.0 |
 | [signal-hook](https://github.com/vorner/signal-hook) | 0.3.18 | Apache-2.0 OR MIT |
 | [signal-hook-mio](https://github.com/vorner/signal-hook) | 0.2.5 | MIT OR Apache-2.0 |
-| [signal-hook-registry](https://github.com/vorner/signal-hook) | 1.4.8 | MIT OR Apache-2.0 |
+| [signal-hook-registry](https://github.com/vorner/signal-hook) | 1.4.9 | MIT OR Apache-2.0 |
 | [simdutf8](https://github.com/rusticstuff/simdutf8) | 0.1.5 | MIT OR Apache-2.0 |
-| [siphasher](https://github.com/jedisct1/rust-siphash) | 1.0.3 | MIT OR Apache-2.0 |
+| [siphasher](https://github.com/jedisct1/rust-siphash) | 1.0.5 | MIT OR Apache-2.0 |
 | [slab](https://github.com/tokio-rs/slab) | 0.4.12 | MIT |
-| [smallvec](https://github.com/servo/rust-smallvec) | 1.16.1 | MIT OR Apache-2.0 |
-| [socket2](https://github.com/rust-lang/socket2) | 0.6.5 | MIT OR Apache-2.0 |
+| [smallvec](https://github.com/smallvec/smallvec) | 1.16.7 | MIT OR Apache-2.0 |
+| [socket2](https://github.com/rust-lang/socket2) | 0.6.7 | MIT OR Apache-2.0 |
 | [stable_deref_trait](https://github.com/storyyeller/stable_deref_trait) | 1.2.1 | MIT OR Apache-2.0 |
 | [static_assertions](https://github.com/nvzqz/static-assertions-rs) | 1.1.0 | MIT OR Apache-2.0 |
 | [strsim](https://github.com/rapidfuzz/strsim-rs) | 0.11.1 | MIT |
 | [strum](https://github.com/Peternator7/strum) | 0.28.0 | MIT |
 | [strum_macros](https://github.com/Peternator7/strum) | 0.28.0 | MIT |
 | [syn](https://github.com/dtolnay/syn) | 2.0.119 | MIT OR Apache-2.0 |
-| [syn](https://github.com/dtolnay/syn) | 3.0.6 | MIT OR Apache-2.0 |
-| [sync_wrapper](https://github.com/Actyx/sync_wrapper) | 1.0.2 | Apache-2.0 |
+| [syn](https://github.com/dtolnay/syn) | 3.0.10 | MIT OR Apache-2.0 |
+| [sync_wrapper](https://github.com/Actyx/sync_wrapper) | 1.0.3 | Apache-2.0 |
 | [synstructure](https://github.com/mystor/synstructure) | 0.14.0 | MIT |
 | [tempfile](https://github.com/Stebalien/tempfile) | 3.27.0 | MIT OR Apache-2.0 |
-| [thiserror](https://github.com/dtolnay/thiserror) | 2.0.20 | MIT OR Apache-2.0 |
-| [thiserror-impl](https://github.com/dtolnay/thiserror) | 2.0.20 | MIT OR Apache-2.0 |
+| [thiserror](https://github.com/dtolnay/thiserror) | 2.0.21 | MIT OR Apache-2.0 |
+| [thiserror-impl](https://github.com/dtolnay/thiserror) | 2.0.21 | MIT OR Apache-2.0 |
 | [time](https://github.com/time-rs/time) | 0.3.55 | MIT OR Apache-2.0 |
 | [time-core](https://github.com/time-rs/time) | 0.1.9 | MIT OR Apache-2.0 |
-| [tinystr](https://github.com/unicode-org/icu4x) | 0.8.4 | Unicode-3.0 |
-| [tokio](https://github.com/tokio-rs/tokio) | 1.53.1 | MIT |
+| [tinystr](https://github.com/unicode-org/icu4x) | 0.8.5 | Unicode-3.0 |
+| [tokio](https://github.com/tokio-rs/tokio) | 1.54.2 | MIT |
 | [tokio-macros](https://github.com/tokio-rs/tokio) | 2.7.2 | MIT |
 | [tokio-native-tls](https://github.com/tokio-rs/tls) | 0.3.1 | MIT |
-| [tokio-util](https://github.com/tokio-rs/tokio) | 0.7.19 | MIT |
-| [toml](https://github.com/toml-rs/toml) | 1.1.6+spec-1.1.0 | MIT OR Apache-2.0 |
-| [toml_datetime](https://github.com/toml-rs/toml) | 1.1.1+spec-1.1.0 | MIT OR Apache-2.0 |
-| [toml_parser](https://github.com/toml-rs/toml) | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 |
-| [toml_writer](https://github.com/toml-rs/toml) | 1.1.2+spec-1.1.0 | MIT OR Apache-2.0 |
+| [tokio-util](https://github.com/tokio-rs/tokio) | 0.7.20 | MIT |
+| [toml](https://github.com/toml-rs/toml) | 1.2.3+spec-1.1.0 | MIT OR Apache-2.0 |
+| [toml_datetime](https://github.com/toml-rs/toml) | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 |
+| [toml_parser](https://github.com/toml-rs/toml) | 1.1.7+spec-1.1.0 | MIT OR Apache-2.0 |
+| [toml_writer](https://github.com/toml-rs/toml) | 1.2.0+spec-1.1.0 | MIT OR Apache-2.0 |
 | [tower](https://github.com/tower-rs/tower) | 0.5.3 | MIT |
 | [tower-http](https://github.com/tower-rs/tower-http) | 0.6.11 | MIT |
 | [tower-layer](https://github.com/tower-rs/tower) | 0.3.3 | MIT |
 | [tower-service](https://github.com/tower-rs/tower) | 0.3.3 | MIT |
-| [tracing](https://github.com/tokio-rs/tracing) | 0.1.44 | MIT |
-| [tracing-core](https://github.com/tokio-rs/tracing) | 0.1.36 | MIT |
+| [tracing](https://github.com/tokio-rs/tracing) | 0.1.45 | MIT |
+| [tracing-core](https://github.com/tokio-rs/tracing) | 0.1.37 | MIT |
 | [try-lock](https://github.com/seanmonstar/try-lock) | 0.2.5 | MIT |
-| [unicode-ident](https://github.com/dtolnay/unicode-ident) | 1.0.26 | (MIT OR Apache-2.0) AND Unicode-3.0 |
-| [unicode-segmentation](https://github.com/unicode-rs/unicode-segmentation) | 1.13.3 | MIT OR Apache-2.0 |
+| [unicode-ident](https://github.com/dtolnay/unicode-ident) | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
+| [unicode-segmentation](https://github.com/unicode-rs/unicode-segmentation) | 1.14.0 | MIT OR Apache-2.0 |
 | [unicode-truncate](https://github.com/Aetf/unicode-truncate) | 2.0.1 | MIT OR Apache-2.0 |
-| [unicode-width](https://github.com/unicode-rs/unicode-width) | 0.2.2 | MIT OR Apache-2.0 |
-| [url](https://github.com/servo/rust-url) | 2.5.8 | MIT OR Apache-2.0 |
-| [utf8_iter](https://github.com/hsivonen/utf8_iter) | 1.0.4 | Apache-2.0 OR MIT |
-| [uuid](https://github.com/uuid-rs/uuid) | 1.26.1 | Apache-2.0 OR MIT |
+| [unicode-width](https://github.com/unicode-rs/unicode-width) | 0.2.3 | MIT OR Apache-2.0 |
+| [url](https://github.com/servo/rust-url) | 2.5.9 | MIT OR Apache-2.0 |
+| [utf8_iter](https://github.com/hsivonen/utf8_iter) | 1.1.0 | Apache-2.0 OR MIT |
+| [utf_types](https://github.com/hsivonen/utf_types) | 1.0.0 | Apache-2.0 OR MIT |
+| [uuid](https://github.com/uuid-rs/uuid) | 1.29.3 | Apache-2.0 OR MIT |
 | [vcpkg](https://github.com/mcgoo/vcpkg-rs) | 0.2.15 | MIT OR Apache-2.0 |
-| [walkdir](https://github.com/BurntSushi/walkdir) | 2.5.0 | Unlicense OR MIT |
-| [want](https://github.com/seanmonstar/want) | 0.3.1 | MIT |
-| [winnow](https://github.com/winnow-rs/winnow) | 1.0.4 | MIT |
+| [walkdir](https://github.com/BurntSushi/walkdir) | 2.5.1 | Unlicense OR MIT |
+| [want](https://github.com/seanmonstar/want) | 0.3.2 | MIT |
+| [winnow](https://github.com/winnow-rs/winnow) | 1.0.5 | MIT |
 | [writeable](https://github.com/unicode-org/icu4x) | 0.6.4 | Unicode-3.0 |
-| [yoke](https://github.com/unicode-org/icu4x) | 0.8.3 | Unicode-3.0 |
-| [yoke-derive](https://github.com/unicode-org/icu4x) | 0.8.3 | Unicode-3.0 |
+| [yoke](https://github.com/unicode-org/icu4x) | 0.8.4 | Unicode-3.0 |
+| [yoke-derive](https://github.com/unicode-org/icu4x) | 0.8.4 | Unicode-3.0 |
 | [zerofrom](https://github.com/unicode-org/icu4x) | 0.1.8 | Unicode-3.0 |
 | [zerofrom-derive](https://github.com/unicode-org/icu4x) | 0.1.8 | Unicode-3.0 |
-| [zeroize](https://github.com/RustCrypto/utils) | 1.9.0 | Apache-2.0 OR MIT |
+| [zeroize](https://github.com/RustCrypto/utils) | 1.9.2 | Apache-2.0 OR MIT |
 | [zerotrie](https://github.com/unicode-org/icu4x) | 0.2.5 | Unicode-3.0 |
-| [zerovec](https://github.com/unicode-org/icu4x) | 0.11.8 | Unicode-3.0 |
-| [zerovec-derive](https://github.com/unicode-org/icu4x) | 0.11.6 | Unicode-3.0 |
+| [zerovec](https://github.com/unicode-org/icu4x) | 0.11.9 | Unicode-3.0 |
+| [zerovec-derive](https://github.com/unicode-org/icu4x) | 0.11.7 | Unicode-3.0 |
 | [zmij](https://github.com/dtolnay/zmij) | 1.0.23 | MIT |
 
 ## License texts
@@ -234,7 +232,7 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 Used by:
 
 - [ryu 1.0.23](https://github.com/dtolnay/ryu)
-- [sync_wrapper 1.0.2](https://github.com/Actyx/sync_wrapper)
+- [sync_wrapper 1.0.3](https://github.com/Actyx/sync_wrapper)
 
 ```text
 Apache License
@@ -316,7 +314,7 @@ limitations under the License.
 
 Used by:
 
-- [encoding_rs 0.8.41](https://github.com/hsivonen/encoding_rs)
+- [encoding_rs 0.8.44](https://github.com/hsivonen/encoding_rs)
 
 ```text
 // Copyright © WHATWG (Apple, Google, Mozilla, Microsoft).
@@ -379,7 +377,7 @@ pub(crate) static GB18030_2022_OVERRIDE_BYTES: [[u8; 2]; 18] = [
 
 Used by:
 
-- [encoding_rs 0.8.41](https://github.com/hsivonen/encoding_rs)
+- [encoding_rs 0.8.44](https://github.com/hsivonen/encoding_rs)
 
 ```text
 Copyright © WHATWG (Apple, Google, Mozilla, Microsoft).
@@ -414,7 +412,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 Used by:
 
-- [notify 8.2.0](https://github.com/notify-rs/notify.git)
+- [notify 8.2.2](https://github.com/notify-rs/notify.git)
 
 ```text
 Creative Commons CC0 1.0 Universal
@@ -1146,7 +1144,7 @@ Public License instead of this License.  But first, please read
 
 Used by:
 
-- [instability 0.3.13](https://github.com/ratatui/instability)
+- [instability 0.3.14](https://github.com/ratatui/instability)
 
 ```text
 # MIT License
@@ -1266,7 +1264,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [form_urlencoded 1.2.2](https://github.com/servo/rust-url)
+- [form_urlencoded 1.2.3](https://github.com/servo/rust-url)
 
 ```text
 Copyright (c) 2013-2016 The rust-url developers
@@ -1302,7 +1300,7 @@ Used by:
 
 - [idna 1.1.0](https://github.com/servo/rust-url/)
 - [percent-encoding 2.3.2](https://github.com/servo/rust-url/)
-- [url 2.5.8](https://github.com/servo/rust-url)
+- [url 2.5.9](https://github.com/servo/rust-url)
 
 ```text
 Copyright (c) 2013-2025 The rust-url developers
@@ -1336,11 +1334,11 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [cc 1.4.7](https://github.com/rust-lang/cc-rs)
+- [cc 1.15.0](https://github.com/rust-lang/cc-rs)
 - [cfg-if 1.0.5](https://github.com/rust-lang/cfg-if)
-- [find-msvc-tools 0.1.13](https://github.com/rust-lang/cc-rs)
+- [find-msvc-tools 0.1.18](https://github.com/rust-lang/cc-rs)
 - [pkg-config 0.3.34](https://github.com/rust-lang/pkg-config-rs)
-- [socket2 0.6.5](https://github.com/rust-lang/socket2)
+- [socket2 0.6.7](https://github.com/rust-lang/socket2)
 
 ```text
 Copyright (c) 2014 Alex Crichton
@@ -1374,7 +1372,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [mio 1.2.3](https://github.com/tokio-rs/mio)
+- [mio 1.2.6](https://github.com/tokio-rs/mio)
 
 ```text
 Copyright (c) 2014 Carl Lerche and other MIO contributors
@@ -1402,7 +1400,7 @@ THE SOFTWARE.
 
 Used by:
 
-- [errno 0.3.14](https://github.com/lambda-fairy/rust-errno)
+- [errno 0.3.15](https://github.com/lambda-fairy/rust-errno)
 
 ```text
 Copyright (c) 2014 Chris Wong
@@ -1436,7 +1434,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [mime 0.3.17](https://github.com/hyperium/mime)
+- [mime 0.3.18](https://github.com/hyperium/mime)
 
 ```text
 Copyright (c) 2014 Sean McArthur
@@ -1466,11 +1464,11 @@ THE SOFTWARE.
 Used by:
 
 - [bitflags 2.13.2](https://github.com/bitflags/bitflags)
-- [log 0.4.34](https://github.com/rust-lang/log)
+- [log 0.4.35](https://github.com/rust-lang/log)
 - [num-traits 0.2.19](https://github.com/rust-num/num-traits)
-- [regex-automata 0.4.18](https://github.com/rust-lang/regex)
-- [regex-syntax 0.8.11](https://github.com/rust-lang/regex)
-- [regex 1.13.1](https://github.com/rust-lang/regex)
+- [regex-automata 0.4.19](https://github.com/rust-lang/regex)
+- [regex-syntax 0.8.12](https://github.com/rust-lang/regex)
+- [regex 1.13.2](https://github.com/rust-lang/regex)
 
 ```text
 Copyright (c) 2014 The Rust Project Developers
@@ -1504,7 +1502,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [uuid 1.26.1](https://github.com/uuid-rs/uuid)
+- [uuid 1.29.3](https://github.com/uuid-rs/uuid)
 
 ```text
 Copyright (c) 2014 The Rust Project Developers
@@ -1568,7 +1566,7 @@ THE SOFTWARE.
 
 Used by:
 
-- [hyper 1.11.1](https://github.com/hyperium/hyper)
+- [hyper 1.13.1](https://github.com/hyperium/hyper)
 
 ```text
 Copyright (c) 2014-2026 Sean McArthur
@@ -1596,7 +1594,7 @@ THE SOFTWARE.
 
 Used by:
 
-- [either 1.18.0](https://github.com/rayon-rs/either)
+- [either 1.19.0](https://github.com/rayon-rs/either)
 - [itertools 0.14.0](https://github.com/rust-itertools/itertools)
 
 ```text
@@ -1666,8 +1664,8 @@ DEALINGS IN THE SOFTWARE.
 Used by:
 
 - [heck 0.5.0](https://github.com/withoutboats/heck)
-- [unicode-segmentation 1.13.3](https://github.com/unicode-rs/unicode-segmentation)
-- [unicode-width 0.2.2](https://github.com/unicode-rs/unicode-width)
+- [unicode-segmentation 1.14.0](https://github.com/unicode-rs/unicode-segmentation)
+- [unicode-width 0.2.3](https://github.com/unicode-rs/unicode-width)
 
 ```text
 Copyright (c) 2015 The Rust Project Developers
@@ -1797,8 +1795,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [hashbrown 0.16.1](https://github.com/rust-lang/hashbrown)
-- [hashbrown 0.17.1](https://github.com/rust-lang/hashbrown)
+- [hashbrown 0.17.2](https://github.com/rust-lang/hashbrown)
 
 ```text
 Copyright (c) 2016 Amanieu d'Antras
@@ -1925,7 +1922,7 @@ SOFTWARE.
 
 Used by:
 
-- [indexmap 2.14.2](https://github.com/indexmap-rs/indexmap)
+- [indexmap 2.15.0](https://github.com/indexmap-rs/indexmap)
 
 ```text
 Copyright (c) 2016--2017
@@ -1959,7 +1956,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [equivalent 1.0.2](https://github.com/indexmap-rs/equivalent)
+- [equivalent 1.0.3](https://github.com/indexmap-rs/equivalent)
 
 ```text
 Copyright (c) 2016--2023
@@ -2187,7 +2184,7 @@ THE SOFTWARE.
 
 Used by:
 
-- [h2 0.4.19](https://github.com/hyperium/h2)
+- [h2 0.4.21](https://github.com/hyperium/h2)
 
 ```text
 Copyright (c) 2017 h2 authors
@@ -2221,7 +2218,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [http 1.5.0](https://github.com/hyperium/http)
+- [http 1.6.0](https://github.com/hyperium/http)
 
 ```text
 Copyright (c) 2017 http-rs authors
@@ -2256,7 +2253,7 @@ DEALINGS IN THE SOFTWARE.
 Used by:
 
 - [signal-hook-mio 0.2.5](https://github.com/vorner/signal-hook)
-- [signal-hook-registry 1.4.8](https://github.com/vorner/signal-hook)
+- [signal-hook-registry 1.4.9](https://github.com/vorner/signal-hook)
 - [signal-hook 0.3.18](https://github.com/vorner/signal-hook)
 
 ```text
@@ -2325,7 +2322,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [bytes 1.12.1](https://github.com/tokio-rs/bytes)
+- [bytes 1.12.2](https://github.com/tokio-rs/bytes)
 
 ```text
 Copyright (c) 2018 Carl Lerche
@@ -2359,7 +2356,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [autocfg 1.5.1](https://github.com/cuviper/autocfg)
+- [autocfg 1.5.2](https://github.com/cuviper/autocfg)
 
 ```text
 Copyright (c) 2018 Josh Stone
@@ -2393,7 +2390,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [smallvec 1.16.1](https://github.com/servo/rust-smallvec)
+- [smallvec 1.16.7](https://github.com/smallvec/smallvec)
 
 ```text
 Copyright (c) 2018 The Servo Project Developers
@@ -2455,7 +2452,7 @@ SOFTWARE.
 
 Used by:
 
-- [want 0.3.1](https://github.com/seanmonstar/want)
+- [want 0.3.2](https://github.com/seanmonstar/want)
 
 ```text
 Copyright (c) 2018-2019 Sean McArthur
@@ -2542,7 +2539,7 @@ THE SOFTWARE.
 
 Used by:
 
-- [zeroize 1.9.0](https://github.com/RustCrypto/utils)
+- [zeroize 1.9.2](https://github.com/RustCrypto/utils)
 
 ```text
 Copyright (c) 2018-2026 The RustCrypto Project Developers
@@ -2576,7 +2573,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [getrandom 0.4.3](https://github.com/rust-random/getrandom)
+- [getrandom 0.4.4](https://github.com/rust-random/getrandom)
 
 ```text
 Copyright (c) 2018-2026 The rust-random Project Developers
@@ -2680,8 +2677,8 @@ DEALINGS IN THE SOFTWARE.
 Used by:
 
 - [tokio-native-tls 0.3.1](https://github.com/tokio-rs/tls)
-- [tracing-core 0.1.36](https://github.com/tokio-rs/tracing)
-- [tracing 0.1.44](https://github.com/tokio-rs/tracing)
+- [tracing-core 0.1.37](https://github.com/tokio-rs/tracing)
+- [tracing 0.1.45](https://github.com/tokio-rs/tracing)
 
 ```text
 Copyright (c) 2019 Tokio Contributors
@@ -2882,7 +2879,7 @@ SOFTWARE.
 
 Used by:
 
-- [litrs 1.0.0](https://github.com/LukasKalbertodt/litrs)
+- [litrs 1.1.0](https://github.com/LukasKalbertodt/litrs)
 
 ```text
 Copyright (c) 2020 Project Developers
@@ -2916,7 +2913,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [num_threads 0.1.7](https://github.com/jhpratt/num_threads)
+- [num_threads 0.1.8](https://github.com/jhpratt/num_threads)
 
 ```text
 Copyright (c) 2021 Jacob Pratt
@@ -2978,7 +2975,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [rustls-pki-types 1.15.1](https://github.com/rustls/pki-types)
+- [rustls-pki-types 1.16.0](https://github.com/rustls/pki-types)
 
 ```text
 Copyright (c) 2023 Dirkjan Ochtman <dirkjan@ochtman.nl>
@@ -3012,7 +3009,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [powerfmt 0.2.0](https://github.com/jhpratt/powerfmt)
+- [powerfmt 0.2.1](https://github.com/jhpratt/powerfmt)
 
 ```text
 Copyright (c) 2023 Jacob Pratt et al.
@@ -3040,7 +3037,7 @@ SOFTWARE.
 
 Used by:
 
-- [notify-types 2.1.0](https://github.com/notify-rs/notify.git)
+- [notify-types 2.3.1](https://github.com/notify-rs/notify.git)
 
 ```text
 Copyright (c) 2023 Notify Contributors
@@ -3074,7 +3071,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [hyper-util 0.1.20](https://github.com/hyperium/hyper-util)
+- [hyper-util 0.1.22](https://github.com/hyperium/hyper-util)
 
 ```text
 Copyright (c) 2023-2025 Sean McArthur
@@ -3131,7 +3128,7 @@ SOFTWARE.
 
 Used by:
 
-- [deranged 0.5.8](https://github.com/jhpratt/deranged)
+- [deranged 0.5.9](https://github.com/jhpratt/deranged)
 
 ```text
 Copyright (c) 2024 Jacob Pratt et al.
@@ -3159,11 +3156,11 @@ SOFTWARE.
 
 Used by:
 
-- [serde_spanned 1.1.1](https://github.com/toml-rs/toml)
-- [toml 1.1.6+spec-1.1.0](https://github.com/toml-rs/toml)
-- [toml_datetime 1.1.1+spec-1.1.0](https://github.com/toml-rs/toml)
-- [toml_parser 1.1.3+spec-1.1.0](https://github.com/toml-rs/toml)
-- [toml_writer 1.1.2+spec-1.1.0](https://github.com/toml-rs/toml)
+- [serde_spanned 1.1.3](https://github.com/toml-rs/toml)
+- [toml 1.2.3+spec-1.1.0](https://github.com/toml-rs/toml)
+- [toml_datetime 1.1.3+spec-1.1.0](https://github.com/toml-rs/toml)
+- [toml_parser 1.1.7+spec-1.1.0](https://github.com/toml-rs/toml)
+- [toml_writer 1.2.0+spec-1.1.0](https://github.com/toml-rs/toml)
 
 ```text
 Copyright (c) Individual contributors
@@ -3248,7 +3245,7 @@ SOFTWARE.
 
 Used by:
 
-- [libc 0.2.189](https://github.com/rust-lang/libc)
+- [libc 0.2.192](https://github.com/rust-lang/libc)
 
 ```text
 Copyright (c) The Rust Project Developers
@@ -3332,7 +3329,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 Used by:
 
-- [ipnet 2.12.2](https://github.com/krisprice/ipnet)
+- [ipnet 2.12.3](https://github.com/krisprice/ipnet)
 
 ```text
 Copyright 2017 Juniper Networks, Inc.
@@ -3348,26 +3345,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 Used by:
 
-- [multiversion-macros 0.9.0](https://github.com/calebzulawski/multiversion)
-- [multiversion 0.9.0](https://github.com/calebzulawski/multiversion)
-
-```text
-Copyright 2019 Caleb Zulawski
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-```
-### MIT License
-
-Used by:
-
-- [encoding_rs 0.8.41](https://github.com/hsivonen/encoding_rs)
+- [encoding_rs 0.8.44](https://github.com/hsivonen/encoding_rs)
 - [multiversion_no_op 1.0.0](https://github.com/hsivonen/multiversion_no_op)
-- [utf8_iter 1.0.4](https://github.com/hsivonen/utf8_iter)
+- [utf8_iter 1.1.0](https://github.com/hsivonen/utf8_iter)
+- [utf_types 1.0.0](https://github.com/hsivonen/utf_types)
 
 ```text
 Copyright Mozilla Foundation
@@ -3401,7 +3382,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [lru 0.18.4](https://github.com/jeromefroe/lru-rs.git)
+- [lru 0.18.5](https://github.com/jeromefroe/lru-rs.git)
 
 ```text
 MIT License
@@ -3733,8 +3714,9 @@ SOFTWARE.
 
 Used by:
 
-- [chrono 0.4.45](https://github.com/chronotope/chrono)
-- [siphasher 1.0.3](https://github.com/jedisct1/rust-siphash)
+- [chrono 0.4.46](https://github.com/chronotope/chrono)
+- [objc2-core-foundation 0.3.2](https://github.com/madsmtm/objc2)
+- [objc2-core-services 0.3.2](https://github.com/madsmtm/objc2)
 
 ```text
 MIT License
@@ -3761,8 +3743,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [tokio-util 0.7.19](https://github.com/tokio-rs/tokio)
-- [tokio 1.53.1](https://github.com/tokio-rs/tokio)
+- [tokio-util 0.7.20](https://github.com/tokio-rs/tokio)
+- [tokio 1.54.2](https://github.com/tokio-rs/tokio)
 
 ```text
 MIT License
@@ -3877,28 +3859,28 @@ SOFTWARE.
 
 Used by:
 
-- [anyhow 1.0.104](https://github.com/dtolnay/anyhow)
+- [anyhow 1.0.105](https://github.com/dtolnay/anyhow)
 - [atomic-waker 1.1.2](https://github.com/smol-rs/atomic-waker)
 - [displaydoc 0.2.7](https://github.com/yaahc/displaydoc)
 - [fastrand 2.5.0](https://github.com/smol-rs/fastrand)
-- [indoc 2.0.7](https://github.com/dtolnay/indoc)
-- [itoa 1.0.18](https://github.com/dtolnay/itoa)
+- [indoc 2.0.9](https://github.com/dtolnay/indoc)
+- [itoa 1.0.19](https://github.com/dtolnay/itoa)
 - [once_cell 1.21.4](https://github.com/matklad/once_cell)
-- [pin-project-lite 0.2.17](https://github.com/taiki-e/pin-project-lite)
+- [pin-project-lite 0.2.19](https://github.com/taiki-e/pin-project-lite)
 - [proc-macro2 1.0.107](https://github.com/dtolnay/proc-macro2)
 - [quote 1.0.47](https://github.com/dtolnay/quote)
-- [rustix 1.1.5](https://github.com/bytecodealliance/rustix)
+- [rustix 1.1.6](https://github.com/bytecodealliance/rustix)
 - [rustversion 1.0.23](https://github.com/dtolnay/rustversion)
 - [semver 1.0.28](https://github.com/dtolnay/semver)
-- [serde 1.0.229](https://github.com/serde-rs/serde)
-- [serde_core 1.0.229](https://github.com/serde-rs/serde)
-- [serde_derive 1.0.229](https://github.com/serde-rs/serde)
-- [serde_json 1.0.151](https://github.com/serde-rs/json)
+- [serde 1.0.230](https://github.com/serde-rs/serde)
+- [serde_core 1.0.230](https://github.com/serde-rs/serde)
+- [serde_derive 1.0.230](https://github.com/serde-rs/serde)
+- [serde_json 1.0.157](https://github.com/serde-rs/json)
 - [syn 2.0.119](https://github.com/dtolnay/syn)
-- [syn 3.0.6](https://github.com/dtolnay/syn)
-- [thiserror-impl 2.0.20](https://github.com/dtolnay/thiserror)
-- [thiserror 2.0.20](https://github.com/dtolnay/thiserror)
-- [unicode-ident 1.0.26](https://github.com/dtolnay/unicode-ident)
+- [syn 3.0.10](https://github.com/dtolnay/syn)
+- [thiserror-impl 2.0.21](https://github.com/dtolnay/thiserror)
+- [thiserror 2.0.21](https://github.com/dtolnay/thiserror)
+- [unicode-ident 1.0.27](https://github.com/dtolnay/unicode-ident)
 - [zmij 1.0.23](https://github.com/dtolnay/zmij)
 
 ```text
@@ -3931,7 +3913,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [allocator-api2 0.2.21](https://github.com/zakarumych/allocator-api2)
+- [allocator-api2 0.2.22](https://github.com/zakarumych/allocator-api2)
 
 ```text
 Permission is hereby granted, free of charge, to any
@@ -3963,7 +3945,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [winnow 1.0.4](https://github.com/winnow-rs/winnow)
+- [winnow 1.0.5](https://github.com/winnow-rs/winnow)
 
 ```text
 Permission is hereby granted, free of charge, to any person obtaining
@@ -3990,7 +3972,33 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [tracing-core 0.1.36](https://github.com/tokio-rs/tracing)
+- [siphasher 1.0.5](https://github.com/jedisct1/rust-siphash)
+
+```text
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+### MIT License
+
+Used by:
+
+- [tracing-core 0.1.37](https://github.com/tokio-rs/tracing)
 
 ```text
 The MIT License (MIT)
@@ -4020,39 +4028,9 @@ SOFTWARE.
 
 Used by:
 
-- [base64 0.22.1](https://github.com/marshallpierce/rust-base64)
-
-```text
-The MIT License (MIT)
-
-Copyright (c) 2015 Alice Maz
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-
-```
-### MIT License
-
-Used by:
-
 - [aho-corasick 1.1.5](https://github.com/BurntSushi/aho-corasick)
-- [memchr 2.8.3](https://github.com/BurntSushi/memchr)
-- [walkdir 2.5.0](https://github.com/BurntSushi/walkdir)
+- [memchr 2.8.4](https://github.com/BurntSushi/memchr)
+- [walkdir 2.5.1](https://github.com/BurntSushi/walkdir)
 
 ```text
 The MIT License (MIT)
@@ -4144,37 +4122,6 @@ THE SOFTWARE.
 
 Used by:
 
-- [fsevent-sys 4.1.0](https://github.com/octplane/fsevent-rust/tree/master/fsevent-sys)
-
-```text
-The MIT License (MIT)
-
-Copyright (c) 2015 Pierre Baillet
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-
-```
-### MIT License
-
-Used by:
-
 - [security-framework-sys 2.17.0](https://github.com/kornelski/rust-security-framework)
 - [security-framework 3.7.0](https://github.com/kornelski/rust-security-framework)
 
@@ -4205,7 +4152,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [kasuari 0.4.12](https://github.com/ratatui/kasuari)
+- [kasuari 0.4.13](https://github.com/ratatui/kasuari)
 
 ```text
 The MIT License (MIT)
@@ -4361,7 +4308,7 @@ THE SOFTWARE.
 
 Used by:
 
-- [open 5.4.4](https://github.com/Byron/open-rs)
+- [open 5.4.5](https://github.com/Byron/open-rs)
 
 ```text
 The MIT License (MIT)
@@ -4427,7 +4374,7 @@ THE SOFTWARE.
 
 Used by:
 
-- [hashlink 0.12.2](https://github.com/djc/hashlink)
+- [hashlink 0.12.3](https://github.com/djc/hashlink)
 
 ```text
 This work is derived in part from the `linked-hash-map` crate, Copyright (c)
@@ -4843,7 +4790,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 
 Used by:
 
-- [unicode-ident 1.0.26](https://github.com/dtolnay/unicode-ident)
+- [unicode-ident 1.0.27](https://github.com/dtolnay/unicode-ident)
 
 ```text
 UNICODE LICENSE V3
@@ -4891,24 +4838,24 @@ authorization of the copyright holder.
 
 Used by:
 
-- [icu_collections 2.3.0](https://github.com/unicode-org/icu4x)
-- [icu_locale_core 2.3.0](https://github.com/unicode-org/icu4x)
-- [icu_normalizer 2.3.0](https://github.com/unicode-org/icu4x)
-- [icu_normalizer_data 2.3.0](https://github.com/unicode-org/icu4x)
-- [icu_properties 2.3.0](https://github.com/unicode-org/icu4x)
-- [icu_properties_data 2.3.0](https://github.com/unicode-org/icu4x)
-- [icu_provider 2.3.1](https://github.com/unicode-org/icu4x)
+- [icu_collections 2.4.0](https://github.com/unicode-org/icu4x)
+- [icu_locale_core 2.4.0](https://github.com/unicode-org/icu4x)
+- [icu_normalizer 2.4.0](https://github.com/unicode-org/icu4x)
+- [icu_normalizer_data 2.4.0](https://github.com/unicode-org/icu4x)
+- [icu_properties 2.4.0](https://github.com/unicode-org/icu4x)
+- [icu_properties_data 2.4.0](https://github.com/unicode-org/icu4x)
+- [icu_provider 2.4.0](https://github.com/unicode-org/icu4x)
 - [litemap 0.8.3](https://github.com/unicode-org/icu4x)
 - [potential_utf 0.1.6](https://github.com/unicode-org/icu4x)
-- [tinystr 0.8.4](https://github.com/unicode-org/icu4x)
+- [tinystr 0.8.5](https://github.com/unicode-org/icu4x)
 - [writeable 0.6.4](https://github.com/unicode-org/icu4x)
-- [yoke-derive 0.8.3](https://github.com/unicode-org/icu4x)
-- [yoke 0.8.3](https://github.com/unicode-org/icu4x)
+- [yoke-derive 0.8.4](https://github.com/unicode-org/icu4x)
+- [yoke 0.8.4](https://github.com/unicode-org/icu4x)
 - [zerofrom-derive 0.1.8](https://github.com/unicode-org/icu4x)
 - [zerofrom 0.1.8](https://github.com/unicode-org/icu4x)
 - [zerotrie 0.2.5](https://github.com/unicode-org/icu4x)
-- [zerovec-derive 0.11.6](https://github.com/unicode-org/icu4x)
-- [zerovec 0.11.8](https://github.com/unicode-org/icu4x)
+- [zerovec-derive 0.11.7](https://github.com/unicode-org/icu4x)
+- [zerovec 0.11.9](https://github.com/unicode-org/icu4x)
 
 ```text
 UNICODE LICENSE V3
