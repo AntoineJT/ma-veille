@@ -28,6 +28,8 @@ config.toml write  →  FSEvents on config.toml         →  daemon   →  rss.r
 
 The RSS poller and config watcher share state via `Arc<Mutex<Vec<FeedConfig>>>` + `Arc<Notify>`. The Brew watcher writes directly to SQLite with no shared state with the others.
 
+The tasks fail independently. When the Brew watcher stops (no Homebrew cache, or one without its names files), the daemon logs it and RSS keeps running. When the RSS poller stops, which only a fatal error does, the daemon exits with status 1, so that launchd / `brew services` restarts it.
+
 ## TUI
 
 `src/bin/tui.rs` runs a `tokio::main` event loop consuming a `tokio::sync::mpsc` channel:

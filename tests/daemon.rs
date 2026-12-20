@@ -318,3 +318,39 @@ fn daemon_reloads_a_symlinked_config() {
         .recv_timeout(FETCH_TIMEOUT)
         .expect("daemon never fetched a feed added to a symlinked config.toml");
 }
+
+/// Regression: the daemon awaited the RSS poller and the brew watcher in a `select!`,
+/// so the brew watcher stopping — Homebrew's cache without its names files, say, as
+/// with `HOMEBREW_NO_INSTALL_FROM_API` — ended `main` and cancelled the RSS poller.
+/// The process did not even exit (the config thread kept the runtime alive), so the
+/// service manager never restarted it: the daemon stayed up and fetched nothing.
+#[test]
+fn rss_keeps_polling_after_the_brew_watcher_stops() {
+    let (port, fetched) = spawn_feed_server();
+    let home = home_with_config("[app]\npoll_interval_secs = 3600\n\n[brew]\nenabled = true\n");
+    // The cache directory exists but holds no names files: the watcher cannot start.
+    std::fs::create_dir_all(home.path().join("Library/Caches/Homebrew/api")).unwrap();
+
+    let mut daemon = start_daemon(home.path());
+    let brew_stopped = daemon.watch_stderr_for("[brew] Fatal");
+    brew_stopped
+        .recv_timeout(STARTUP_TIMEOUT)
+        .expect("the brew watcher was expected to fail without names files");
+    std::thread::sleep(Duration::from_secs(1));
+
+    let mut f = std::fs::OpenOptions::new()
+        .append(true)
+        .open(config_file(home.path()))
+        .unwrap();
+    write!(f, "{}", feed_entry(port)).unwrap();
+    drop(f);
+
+    fetched.recv_timeout(FETCH_TIMEOUT).expect(
+        "a feed added after the brew watcher stopped was never fetched: \
+         the RSS poller stopped with it",
+    );
+    assert!(
+        daemon.is_running(),
+        "the daemon exited although RSS can still run"
+    );
+}

@@ -120,17 +120,21 @@ async fn main() -> Result<()> {
         None
     };
 
-    // The RSS poller always runs, so it alone keeps the daemon alive when brew is off.
-    match brew_handle {
-        Some(brew) => tokio::select! {
-            _ = rss_handle => {},
-            _ = brew => {},
-        },
-        None => {
-            let _ = rss_handle.await;
-        }
+    // The brew watcher may stop (no Homebrew, a cache without its names files): RSS
+    // does not depend on it, so it keeps running alone.
+    if let Some(brew) = brew_handle {
+        tokio::spawn(async move {
+            let _ = brew.await;
+            eprintln!("[brew] Watcher stopped; RSS polling continues");
+        });
     }
 
+    // The RSS poller only ends on a fatal error. Exit then rather than return: the
+    // config and brew threads block in `spawn_blocking`, so dropping the runtime would
+    // wait for them forever, and a process that never exits is never restarted by
+    // launchd / `brew services`.
+    let _ = rss_handle.await;
+    eprintln!("[daemon] RSS poller stopped; exiting so the service manager restarts it");
     drop(db);
-    Ok(())
+    std::process::exit(1);
 }
