@@ -62,8 +62,7 @@ re-read at runtime:
 | `brew.enabled` | Read once at daemon startup — restart the daemon. |
 | `show_read`, `theme` | Read by the TUI at startup — restart `ma-veille`; the daemon is not involved. |
 
-Restart the daemon with `./setup.sh install`, which rebuilds, re-installs and reloads the
-launchd agent.
+Restart the daemon with `brew services restart ma-veille`.
 
 ## Notes
 

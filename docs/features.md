@@ -140,6 +140,8 @@ Four themes available: `dark`, `light`, `90s`, `neon`. Press `T` to cycle throug
 
 Press `?` to open an overlay listing all keybindings grouped by category. Its title shows the running version (`Help — ma-veille <version>`). All other keys are inactive while the overlay is open, except `Ctrl+C`, which quits from any mode. Press `?` or `Esc` to close it.
 
+From the shell, `ma-veille --version` (or `-V`) prints the same version and exits without opening the interface; `ma-veille-daemon --version` does the same for the daemon. Neither needs a config file or a database.
+
 On a terminal too short for it (80×24 is the smallest supported size) it scrolls: `j`/`k` or `↓`/`↑` move through it, and its bottom border shows `↓ more`, `↑↓ more` or `↑ more` to tell which way there is more.
 
 ### Relative / absolute dates

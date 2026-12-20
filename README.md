@@ -39,29 +39,38 @@ No account, no cloud, no sync — everything stays on your machine.
 ## Requirements
 
 - macOS — the Homebrew watcher uses FSEvents, and paths live under `~/Library`
-- A Rust toolchain (`rustup`)
-- Homebrew, for the Homebrew integration; the RSS side works without it
+- [Homebrew](https://brew.sh), to install ma-veille and for the Homebrew integration; the RSS
+  side works without the integration enabled
 
 ## Install
 
+Installed 0.2.0 or earlier with `./setup.sh`? Follow [Moving from `setup.sh`](docs/installation.md#moving-from-setupsh) first, or two daemons will run.
+
 ```sh
-git clone https://github.com/AntoineJT/ma-veille.git
-cd ma-veille
-./setup.sh
+brew tap antoinejt/ma-veille
+brew install ma-veille
+brew services start ma-veille
 ```
 
-`setup.sh` builds the release binaries, installs them into `~/.local/bin`, registers the
-daemon as a launchd agent so it starts at login, and launches it. Use `PREFIX=/usr/local
-./setup.sh` for a different location, and `./setup.sh uninstall` to remove everything but
-your config and database.
-
-Then run:
+The formula builds from source, puts `ma-veille` and `ma-veille-daemon` on your `PATH`, and
+`brew services` runs the daemon at login. Then run:
 
 ```sh
 ma-veille
 ```
 
-See [docs/installation.md](docs/installation.md) for daemon management and logs.
+See [docs/installation.md](docs/installation.md) for the config file, logs, upgrades, and
+moving from the old `setup.sh` install.
+
+## Development
+
+Building from a clone needs a Rust toolchain ([rustup](https://rustup.rs)):
+
+```sh
+cargo run --bin ma-veille-daemon   # the background daemon
+cargo run --bin ma-veille          # the TUI
+cargo test
+```
 
 ## Configuration
 

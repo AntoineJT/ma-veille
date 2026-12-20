@@ -4,7 +4,7 @@
 
 Two binaries sharing a common library (`src/lib.rs`):
 
-- **`ma-veille-daemon`** — background service. Watches Homebrew and polls RSS feeds. Writes to SQLite. Intended to run as a macOS launchd agent.
+- **`ma-veille-daemon`** — background service. Watches Homebrew and polls RSS feeds. Writes to SQLite. Runs as a macOS launchd agent, registered by `brew services`.
 - **`ma-veille`** — ratatui terminal UI. Pure reader: polls SQLite every 5 seconds, writes only `read` status back.
 
 Communication between the two is exclusively through the shared SQLite database. No IPC, no sockets.

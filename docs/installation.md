@@ -3,34 +3,34 @@
 ## Requirements
 
 - macOS (the Homebrew watcher uses FSEvents)
-- Rust toolchain (`rustup`)
-- Homebrew 7, or Homebrew 6 (still supported for now), for the brew integration; the RSS-only mode works without it
+- [Homebrew](https://brew.sh) — to install ma-veille, and for the Homebrew integration. Homebrew 7 is supported, and Homebrew 6 still is for now.
 
 ## Install
 
-```sh
-# 1. Clone and enter the repo
-git clone https://github.com/AntoineJT/ma-veille.git
-cd ma-veille
+Installed ma-veille 0.2.0 or earlier with `./setup.sh`? Do the steps in [Moving from `setup.sh`](#moving-from-setupsh) first, or two daemons will run.
 
-# 2. Copy and edit the config
+```sh
+brew tap antoinejt/ma-veille
+brew install ma-veille
+brew services start ma-veille
+```
+
+The formula builds both binaries from source (Homebrew installs Rust for the build), puts `ma-veille` and `ma-veille-daemon` on your `PATH`, and `brew services` registers the daemon as a launchd agent that starts at login.
+
+To install the latest commit of `main` instead of the latest release, use `brew install --HEAD ma-veille`.
+
+## Configure
+
+ma-veille runs without a config file. To add RSS feeds, copy the example that ships with the formula and edit it:
+
+```sh
 mkdir -p ~/Library/Application\ Support/ma-veille
-cp config.toml.example ~/Library/Application\ Support/ma-veille/config.toml
+cp "$(brew --prefix)/share/ma-veille/config.toml.example" \
+  ~/Library/Application\ Support/ma-veille/config.toml
 $EDITOR ~/Library/Application\ Support/ma-veille/config.toml
-
-# 3. Build and install
-./setup.sh
 ```
 
-`setup.sh` builds the release binaries, copies them to `~/.local/bin/`, registers the daemon as a launchd agent (auto-start at login), and starts it immediately.
-
-If `~/.local/bin` is not in your `PATH`, the script prints the exact line to add to your shell profile.
-
-## Custom install prefix
-
-```sh
-PREFIX=/usr/local ./setup.sh
-```
+The daemon picks up feed changes on its own; see [configuration.md](configuration.md) for the settings that need a restart.
 
 ## Running the TUI
 
@@ -38,28 +38,51 @@ PREFIX=/usr/local ./setup.sh
 ma-veille
 ```
 
+## Managing the daemon
+
+```sh
+brew services info ma-veille      # status
+brew services restart ma-veille   # after changing a setting read at startup
+brew services stop ma-veille      # stop, and don't start at login
+```
+
 ## Viewing daemon logs
 
 ```sh
-./setup.sh logs
-# or directly:
-tail -f /tmp/ma-veille-daemon.err
+tail -f "$(brew --prefix)/var/log/ma-veille-daemon.log"
+```
+
+## Upgrade
+
+```sh
+brew upgrade ma-veille
+brew services restart ma-veille
 ```
 
 ## Uninstall
 
 ```sh
-./setup.sh uninstall
+brew services stop ma-veille
+brew uninstall ma-veille
+brew untap antoinejt/ma-veille
 ```
 
-This stops the daemon, removes the launchd agent and the binaries. The config file and database at `~/Library/Application Support/ma-veille/` are preserved.
+The config file and database at `~/Library/Application Support/ma-veille/` are preserved.
 
-## Manual daemon management
+## Moving from `setup.sh`
+
+Versions up to 0.2.0 were installed with `./setup.sh`, which put the binaries in `~/.local/bin` and registered its own launchd agent. Remove both before starting the Homebrew service, or two daemons will write to the same database:
 
 ```sh
-# Stop
 launchctl bootout "gui/$(id -u)" ~/Library/LaunchAgents/com.antoinejt.ma-veille-daemon.plist
-
-# Start
-launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/com.antoinejt.ma-veille-daemon.plist
+rm ~/Library/LaunchAgents/com.antoinejt.ma-veille-daemon.plist
+rm ~/.local/bin/ma-veille ~/.local/bin/ma-veille-daemon
 ```
+
+If you ran `setup.sh` with a custom `PREFIX`, remove the binaries from `$PREFIX/bin` instead; `which -a ma-veille ma-veille-daemon` lists every copy on your `PATH`.
+
+Your config and database stay where they are and are reused as is.
+
+## Building from source
+
+For development, see the commands in the [README](../README.md) — `cargo run --bin ma-veille-daemon` and `cargo run --bin ma-veille` use the same config and database as an installed copy.
