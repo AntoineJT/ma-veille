@@ -7,7 +7,7 @@ Set the default theme in `config.toml`:
 theme = "dark"   # dark | light | 90s | neon
 ```
 
-Press `T` in the TUI to cycle through all themes at runtime without restarting.
+Press `T` in the TUI to cycle through all themes at runtime without restarting. An unknown name falls back to `dark`, and the status bar says so.
 
 Each theme paints its own background and text color over the whole screen, popups included, so it looks the same whatever your terminal's own colors. `dark` and `90s` are on a dark background, `light` and `neon` on a light one. Colors are 24-bit RGB on terminals that announce true color in `COLORTERM` (`truecolor` or `24bit`: iTerm2, WezTerm, Alacritty, kitty, Ghostty and others). Elsewhere each color is replaced by the nearest of the 256 xterm colors, which every modern terminal shows, Terminal.app included.
 

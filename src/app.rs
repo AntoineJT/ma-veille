@@ -39,13 +39,15 @@ impl ThemeMode {
     }
 }
 
-impl From<&str> for ThemeMode {
-    fn from(s: &str) -> Self {
-        match s {
-            "light" => ThemeMode::Light,
-            "90s" | "nineties" => ThemeMode::Nineties,
-            "neon" => ThemeMode::Neon,
-            _ => ThemeMode::Dark,
+impl ThemeMode {
+    /// The theme a `config.toml` name stands for; `None` for an unknown name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "dark" => Some(ThemeMode::Dark),
+            "light" => Some(ThemeMode::Light),
+            "90s" | "nineties" => Some(ThemeMode::Nineties),
+            "neon" => Some(ThemeMode::Neon),
+            _ => None,
         }
     }
 }
@@ -846,12 +848,12 @@ mod tests {
 
     #[test]
     fn theme_from_str() {
-        assert_eq!(ThemeMode::from("dark"), ThemeMode::Dark);
-        assert_eq!(ThemeMode::from("light"), ThemeMode::Light);
-        assert_eq!(ThemeMode::from("90s"), ThemeMode::Nineties);
-        assert_eq!(ThemeMode::from("nineties"), ThemeMode::Nineties);
-        assert_eq!(ThemeMode::from("neon"), ThemeMode::Neon);
-        assert_eq!(ThemeMode::from("unknown"), ThemeMode::Dark);
+        assert_eq!(ThemeMode::from_name("dark"), Some(ThemeMode::Dark));
+        assert_eq!(ThemeMode::from_name("light"), Some(ThemeMode::Light));
+        assert_eq!(ThemeMode::from_name("90s"), Some(ThemeMode::Nineties));
+        assert_eq!(ThemeMode::from_name("nineties"), Some(ThemeMode::Nineties));
+        assert_eq!(ThemeMode::from_name("neon"), Some(ThemeMode::Neon));
+        assert_eq!(ThemeMode::from_name("unknown"), None);
     }
 
     #[test]

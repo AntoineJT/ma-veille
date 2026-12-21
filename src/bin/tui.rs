@@ -64,8 +64,9 @@ async fn main() -> Result<()> {
         }
     };
 
-    let theme = ThemeMode::from(config.app.theme.as_str());
+    let (theme, theme_warning) = configured_theme(&config.app.theme);
     let mut app = App::new(config.app.show_read, theme);
+    app.status_message = theme_warning;
     // Terminals with 24-bit color say so in COLORTERM; the others get the nearest
     // of the 256 xterm colors, which RGB sequences would otherwise garble.
     app.true_color = matches!(
@@ -120,6 +121,20 @@ async fn run_loop(
 }
 
 /// Every feed of the config, enabled or not: a disabled feed is paused, not removed.
+/// The theme named in config.toml, or dark with a message for the status bar when
+/// the name is unknown: a typo must not pass for a choice.
+fn configured_theme(name: &str) -> (ThemeMode, Option<String>) {
+    match ThemeMode::from_name(name) {
+        Some(theme) => (theme, None),
+        None => (
+            ThemeMode::Dark,
+            Some(format!(
+                "Unknown theme \"{name}\" in config.toml, using dark (dark | light | 90s | neon)"
+            )),
+        ),
+    }
+}
+
 fn configured_feed_names(config: &Config) -> std::collections::HashSet<String> {
     config.feeds.iter().map(|f| f.name.clone()).collect()
 }
@@ -1586,5 +1601,18 @@ mod tests {
             let x = row.windows(6).position(|w| w.concat() == "Detail").unwrap() as u16;
             assert_eq!(buffer[(x, 0)].fg, app.palette.fg, "{theme:?}");
         }
+    }
+
+    // Regression: a typo in `theme =` silently fell back to dark.
+    #[test]
+    fn an_unknown_theme_name_falls_back_to_dark_and_says_so() {
+        assert_eq!(configured_theme("neon"), (ThemeMode::Neon, None));
+        let (theme, warning) = configured_theme("noen");
+        assert_eq!(theme, ThemeMode::Dark);
+        let warning = warning.expect("a typo must be reported");
+        assert!(
+            warning.contains("noen") && warning.contains("neon"),
+            "{warning}"
+        );
     }
 }
