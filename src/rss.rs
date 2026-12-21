@@ -118,19 +118,6 @@ async fn fetch_all(feeds: &[FeedConfig], client: &Client) -> Vec<Item> {
     items
 }
 
-/// Insert items into the DB (sync) and return the count of newly inserted ones.
-fn insert_items(items: &[Item], db: &Db) -> usize {
-    let mut inserted = 0;
-    for item in items {
-        match db.insert_item_if_new(item) {
-            Ok(true) => inserted += 1,
-            Ok(false) => {}
-            Err(e) => eprintln!("[rss] DB error: {}", e),
-        }
-    }
-    inserted
-}
-
 /// Run the RSS polling loop.
 /// `feeds` is shared with the config watcher — updated when config.toml changes.
 /// `notify` is signalled by the config watcher so new feeds are polled immediately.
@@ -150,7 +137,7 @@ pub async fn run_rss_task(
         // Every feed, those just added to config.toml included: the config watcher's
         // notify ends the sleep below, so a new feed is polled at once.
         let items = fetch_all(&current_feeds, &client).await;
-        let n = insert_items(&items, &db);
+        let n = db.insert_items(&items, "rss");
         if n > 0 {
             eprintln!("[rss] {} new item(s)", n);
         }
@@ -168,50 +155,6 @@ pub async fn run_rss_task(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::db::Db;
-    use crate::models::SourceKind;
-    use chrono::Utc;
-
-    fn make_item(guid: &str, source: &str) -> Item {
-        Item {
-            id: 0,
-            guid: guid.to_string(),
-            source_name: source.to_string(),
-            title: format!("Title {}", guid),
-            url: Some("https://example.com".to_string()),
-            summary: None,
-            published_at: None,
-            fetched_at: Utc::now(),
-            read: false,
-            kind: SourceKind::Rss,
-        }
-    }
-
-    // ── insert_items ──────────────────────────────────────────────────────────
-
-    #[test]
-    fn insert_items_returns_count_of_new_items() {
-        let db = Db::open_in_memory().unwrap();
-        let items = vec![make_item("a", "Feed"), make_item("b", "Feed")];
-        let n = insert_items(&items, &db);
-        assert_eq!(n, 2);
-    }
-
-    #[test]
-    fn insert_items_skips_duplicates() {
-        let db = Db::open_in_memory().unwrap();
-        let items = vec![make_item("a", "Feed")];
-        let first = insert_items(&items, &db);
-        let second = insert_items(&items, &db);
-        assert_eq!(first, 1);
-        assert_eq!(second, 0, "duplicate must be skipped");
-    }
-
-    #[test]
-    fn insert_items_returns_zero_for_empty_slice() {
-        let db = Db::open_in_memory().unwrap();
-        assert_eq!(insert_items(&[], &db), 0);
-    }
 
     fn entries(feed: &str) -> Vec<Item> {
         let parsed = feed_rs::parser::parse(feed.as_bytes()).unwrap();

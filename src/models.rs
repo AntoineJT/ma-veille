@@ -43,6 +43,12 @@ pub struct Item {
     pub kind: SourceKind,
 }
 
+/// The guid of a Homebrew item: `brew:<formula|cask>:<name>`. Inserting and refreshing
+/// items both rely on it, so it is written in one place.
+pub fn brew_guid(subkind: &str, name: &str) -> String {
+    format!("brew:{subkind}:{name}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

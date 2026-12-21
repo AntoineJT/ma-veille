@@ -11,7 +11,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use crate::db::Db;
-use crate::models::{Item, SourceKind};
+use crate::models::{Item, SourceKind, brew_guid};
 
 pub fn brew_cache_dir() -> PathBuf {
     BaseDirs::new()
@@ -43,12 +43,12 @@ struct RawFormulaVersions {
     stable: Option<String>,
 }
 
+/// Homebrew 7 keeps these fields and keys casks by token instead.
 #[derive(Deserialize)]
 struct RawCask {
     token: String,
-    desc: Option<String>,
-    homepage: Option<String>,
-    version: Option<String>,
+    #[serde(flatten)]
+    fields: RawInternalCask,
 }
 
 // Homebrew ≥ 7 internal API: a single payload holding both formulae and casks,
@@ -77,6 +77,18 @@ struct RawInternalCask {
     desc: Option<String>,
     homepage: Option<String>,
     version: Option<String>,
+}
+
+impl RawInternalCask {
+    fn summary(&self) -> Option<String> {
+        format_brew_summary(
+            self.desc.as_deref(),
+            self.version.as_deref(),
+            None,
+            self.homepage.as_deref(),
+            &[],
+        )
+    }
 }
 
 /// Either `"pcre2"` or `{"pkgconf": ":build"}` / `{"foo": [":build", ":test"]}`.
@@ -233,13 +245,7 @@ pub fn load_internal_metadata(jws_path: &Path) -> Result<BrewMetadata> {
         }
     }
     for (token, cask) in packages.casks {
-        if let Some(summary) = format_brew_summary(
-            cask.desc.as_deref(),
-            cask.version.as_deref(),
-            None,
-            cask.homepage.as_deref(),
-            &[],
-        ) {
+        if let Some(summary) = cask.summary() {
             meta.casks.insert(token, summary);
         }
     }
@@ -292,13 +298,7 @@ pub fn load_legacy_metadata(jws_path: &Path, is_cask: bool) -> HashMap<String, S
             Err(_) => return map,
         };
         for cask in casks {
-            if let Some(summary) = format_brew_summary(
-                cask.desc.as_deref(),
-                cask.version.as_deref(),
-                None,
-                cask.homepage.as_deref(),
-                &[],
-            ) {
+            if let Some(summary) = cask.fields.summary() {
                 map.insert(cask.token, summary);
             }
         }
@@ -375,7 +375,7 @@ fn make_brew_items(names: Vec<String>, subkind: &str, meta: &HashMap<String, Str
         .into_iter()
         .map(|name| Item {
             id: 0,
-            guid: format!("brew:{}:{}", subkind, name),
+            guid: brew_guid(subkind, &name),
             source_name: "Homebrew".to_string(),
             title: format!("New {}: {}", subkind, name),
             url: Some(format!("https://formulae.brew.sh/{}/{}", subkind, name)),
@@ -407,16 +407,9 @@ fn handle_update(cache_dir: &Path, db: &Db) -> Result<()> {
         .chain(make_brew_items(new_casks, "cask", &meta.casks))
         .collect();
 
-    let mut inserted = 0usize;
-    for item in &all_items {
-        match db.insert_item_if_new(item) {
-            Ok(true) => inserted += 1,
-            Ok(false) => {}
-            // Logged and skipped, as the RSS poller does: one failure must not drop
-            // the rest of this update nor its metadata refresh.
-            Err(e) => eprintln!("[brew] DB error for {}: {}", item.guid, e),
-        }
-    }
+    // A failed insert is logged and skipped: it must not drop the rest of this update
+    // nor its metadata refresh.
+    let inserted = db.insert_items(&all_items, "brew");
     if inserted > 0 {
         eprintln!("[brew] {} new package(s) detected", inserted);
     }

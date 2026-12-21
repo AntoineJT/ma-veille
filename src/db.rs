@@ -7,7 +7,7 @@ use rusqlite::{Connection, params};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use crate::models::Item;
+use crate::models::{Item, brew_guid};
 
 pub struct Db {
     conn: Connection,
@@ -167,23 +167,34 @@ impl Db {
     /// Refresh the summary of all brew items already in the DB.
     /// Runs in a single transaction — versions and descriptions change on every
     /// `brew update`, not just for newly added packages.
+    /// Inserts the items not stored yet and returns how many were. A failed insert is
+    /// logged under `[tag]` and skipped: one bad item must not drop the rest of a poll
+    /// or a `brew update`.
+    pub fn insert_items(&self, items: &[Item], tag: &str) -> usize {
+        let mut inserted = 0;
+        for item in items {
+            match self.insert_item_if_new(item) {
+                Ok(true) => inserted += 1,
+                Ok(false) => {}
+                Err(e) => eprintln!("[{tag}] DB error for {}: {e}", item.guid),
+            }
+        }
+        inserted
+    }
+
     pub fn refresh_brew_metadata(
         &self,
         formula_meta: &HashMap<String, String>,
         cask_meta: &HashMap<String, String>,
     ) -> Result<()> {
         let tx = self.conn.unchecked_transaction()?;
-        for (name, summary) in formula_meta {
-            tx.execute(
-                "UPDATE items SET summary = ?1 WHERE guid = ?2",
-                params![summary, format!("brew:formula:{}", name)],
-            )?;
-        }
-        for (name, summary) in cask_meta {
-            tx.execute(
-                "UPDATE items SET summary = ?1 WHERE guid = ?2",
-                params![summary, format!("brew:cask:{}", name)],
-            )?;
+        for (subkind, meta) in [("formula", formula_meta), ("cask", cask_meta)] {
+            for (name, summary) in meta {
+                tx.execute(
+                    "UPDATE items SET summary = ?1 WHERE guid = ?2",
+                    params![summary, brew_guid(subkind, name)],
+                )?;
+            }
         }
         tx.commit()?;
         Ok(())
@@ -232,6 +243,34 @@ mod tests {
             read: false,
             kind,
         }
+    }
+
+    #[test]
+    fn insert_items_returns_count_of_new_items() {
+        let db = Db::open_in_memory().unwrap();
+        let items = [
+            item("a", "Feed", SourceKind::Rss),
+            item("b", "Feed", SourceKind::Rss),
+        ];
+        assert_eq!(db.insert_items(&items, "test"), 2);
+    }
+
+    #[test]
+    fn insert_items_skips_duplicates() {
+        let db = Db::open_in_memory().unwrap();
+        let items = [item("a", "Feed", SourceKind::Rss)];
+        assert_eq!(db.insert_items(&items, "test"), 1);
+        assert_eq!(
+            db.insert_items(&items, "test"),
+            0,
+            "duplicate must be skipped"
+        );
+    }
+
+    #[test]
+    fn insert_items_returns_zero_for_empty_slice() {
+        let db = Db::open_in_memory().unwrap();
+        assert_eq!(db.insert_items(&[], "test"), 0);
     }
 
     #[test]
