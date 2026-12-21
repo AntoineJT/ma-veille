@@ -257,8 +257,6 @@ pub struct RenderedSummary {
 
 pub struct App {
     pub items: Vec<Item>,
-    pub rss_sources: Vec<String>,
-    pub builtins: Vec<String>,
     pub sidebar_entries: Vec<SidebarEntry>,
     pub source_filter: Option<String>,
     pub show_read: bool,
@@ -369,8 +367,6 @@ impl App {
         items_state.select(Some(0));
         Self {
             items: vec![],
-            rss_sources: vec![],
-            builtins: vec![],
             sidebar_entries: vec![SidebarEntry::All],
             source_filter: None,
             show_read,
@@ -398,28 +394,20 @@ impl App {
     }
 
     pub fn filtered_items(&self) -> Vec<&Item> {
-        self.items
-            .iter()
-            .filter(|item| {
-                if let Some(src) = &self.source_filter
-                    && &item.source_name != src
-                {
-                    return false;
-                }
-                if self.hidden_sources.contains(&item.source_name) {
-                    return false;
-                }
-                if !self.filter_text.is_empty()
-                    && !item
-                        .title
-                        .to_lowercase()
-                        .contains(&self.filter_text.to_lowercase())
-                {
-                    return false;
-                }
-                true
-            })
-            .collect()
+        self.filtered().collect()
+    }
+
+    /// The items shown in the list, in order; lazy, so `selected_item` stops at the
+    /// selection instead of collecting every match.
+    fn filtered(&self) -> impl Iterator<Item = &Item> {
+        let needle = self.filter_text.to_lowercase();
+        self.items.iter().filter(move |item| {
+            self.source_filter
+                .as_ref()
+                .is_none_or(|src| &item.source_name == src)
+                && !self.hidden_sources.contains(&item.source_name)
+                && (needle.is_empty() || item.title.to_lowercase().contains(&needle))
+        })
     }
 
     /// Apply highlight detection after a DB reload: every source with an item above the
@@ -449,9 +437,8 @@ impl App {
     }
 
     pub fn selected_item(&self) -> Option<&Item> {
-        let filtered = self.filtered_items();
         let idx = self.items_state.selected()?;
-        filtered.get(idx).copied()
+        self.filtered().nth(idx)
     }
 
     pub fn next_item(&mut self) {

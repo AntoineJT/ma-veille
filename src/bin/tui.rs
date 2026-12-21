@@ -179,7 +179,7 @@ fn reload_items(db: &Db, app: &mut App) {
     // so it is highlighted on the next poll instead of never.
     let newest_id = db.max_item_id().ok().flatten();
     // Always load all items — source filtering is applied in-memory by filtered_items()
-    match db.load_items(app.show_read, None) {
+    match db.load_items(app.show_read) {
         Ok(items) => app.items = items,
         Err(e) => app.status_message = Some(format!("Could not load items: {e}")),
     }
@@ -235,8 +235,6 @@ fn reload_items(db: &Db, app: &mut App) {
             {
                 app.source_filter = None;
             }
-            app.rss_sources = rss;
-            app.builtins = builtins;
         }
         Err(e) => app.status_message = Some(format!("Could not load sources: {e}")),
     }

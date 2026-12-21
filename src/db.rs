@@ -80,25 +80,14 @@ impl Db {
         Ok(())
     }
 
-    pub fn load_items(&self, show_read: bool, source_filter: Option<&str>) -> Result<Vec<Item>> {
-        let mut stmt = match (show_read, source_filter) {
-            (true, None) => self.conn.prepare(
-                "SELECT id, guid, source_name, title, url, summary, published_at, fetched_at, read, kind
-                 FROM items ORDER BY fetched_at DESC",
-            )?,
-            (false, None) => self.conn.prepare(
-                "SELECT id, guid, source_name, title, url, summary, published_at, fetched_at, read, kind
-                 FROM items WHERE read = 0 ORDER BY fetched_at DESC",
-            )?,
-            (true, Some(_)) => self.conn.prepare(
-                "SELECT id, guid, source_name, title, url, summary, published_at, fetched_at, read, kind
-                 FROM items WHERE source_name = ?1 ORDER BY fetched_at DESC",
-            )?,
-            (false, Some(_)) => self.conn.prepare(
-                "SELECT id, guid, source_name, title, url, summary, published_at, fetched_at, read, kind
-                 FROM items WHERE source_name = ?1 AND read = 0 ORDER BY fetched_at DESC",
-            )?,
-        };
+    /// Every item, newest first; only the unread ones unless `show_read`. Filtering by
+    /// source happens in memory (`App::filtered_items`), so the sidebar counts stay
+    /// right for every source at once.
+    pub fn load_items(&self, show_read: bool) -> Result<Vec<Item>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, guid, source_name, title, url, summary, published_at, fetched_at, read, kind
+             FROM items WHERE ?1 OR read = 0 ORDER BY fetched_at DESC",
+        )?;
 
         let map_row = |row: &rusqlite::Row| -> rusqlite::Result<Item> {
             let published_ts: Option<i64> = row.get(6)?;
@@ -122,13 +111,9 @@ impl Db {
             })
         };
 
-        let items = if let Some(src) = source_filter {
-            stmt.query_map(params![src], map_row)?
-                .collect::<rusqlite::Result<Vec<_>>>()?
-        } else {
-            stmt.query_map([], map_row)?
-                .collect::<rusqlite::Result<Vec<_>>>()?
-        };
+        let items = stmt
+            .query_map(params![show_read], map_row)?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
 
         Ok(items)
     }
@@ -256,7 +241,7 @@ mod tests {
             db.insert_item_if_new(&item("g1", "Feed A", SourceKind::Rss))
                 .unwrap()
         );
-        let items = db.load_items(true, None).unwrap();
+        let items = db.load_items(true).unwrap();
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].guid, "g1");
         assert_eq!(items[0].source_name, "Feed A");
@@ -269,7 +254,7 @@ mod tests {
         let it = item("g1", "Feed A", SourceKind::Rss);
         assert!(db.insert_item_if_new(&it).unwrap()); // new
         assert!(!db.insert_item_if_new(&it).unwrap()); // duplicate
-        assert_eq!(db.load_items(true, None).unwrap().len(), 1);
+        assert_eq!(db.load_items(true).unwrap().len(), 1);
     }
 
     #[test]
@@ -278,25 +263,12 @@ mod tests {
         db.insert_item_if_new(&item("g1", "Feed A", SourceKind::Rss))
             .unwrap();
 
-        let unread = db.load_items(false, None).unwrap();
+        let unread = db.load_items(false).unwrap();
         assert_eq!(unread.len(), 1);
 
         db.mark_read(unread[0].id, true).unwrap();
-        assert!(db.load_items(false, None).unwrap().is_empty());
-        assert!(db.load_items(true, None).unwrap()[0].read);
-    }
-
-    #[test]
-    fn load_items_source_filter() {
-        let db = Db::open_in_memory().unwrap();
-        db.insert_item_if_new(&item("g1", "Feed A", SourceKind::Rss))
-            .unwrap();
-        db.insert_item_if_new(&item("g2", "Feed B", SourceKind::Rss))
-            .unwrap();
-
-        let items = db.load_items(true, Some("Feed A")).unwrap();
-        assert_eq!(items.len(), 1);
-        assert_eq!(items[0].source_name, "Feed A");
+        assert!(db.load_items(false).unwrap().is_empty());
+        assert!(db.load_items(true).unwrap()[0].read);
     }
 
     #[test]
@@ -319,7 +291,7 @@ mod tests {
         let db = Db::open_in_memory().unwrap();
         db.insert_item_if_new(&item("b1", "Homebrew", SourceKind::Brew))
             .unwrap();
-        let items = db.load_items(true, None).unwrap();
+        let items = db.load_items(true).unwrap();
         assert_eq!(items[0].kind, SourceKind::Brew);
     }
 }
