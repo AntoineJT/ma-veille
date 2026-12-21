@@ -2,9 +2,8 @@
 
 use anyhow::Result;
 use crossterm::event::{KeyCode, KeyModifiers};
-use ma_veille::models::SourceKind;
 use ma_veille::{
-    app::{AddFeedField, AddFeedState, App, Focus, HIGHLIGHT_DURATION_MS, SidebarEntry, ThemeMode},
+    app::{AddFeedField, AddFeedState, App, Focus, Reload, ThemeMode},
     config::{self, Config},
     db::Db,
     events::{AppEvent, spawn_input_task},
@@ -149,104 +148,8 @@ fn reread_feed_names(path: &std::path::Path) -> Option<std::collections::HashSet
     Some(configured_feed_names(&config))
 }
 
-fn build_sidebar_entries(rss: &[String], builtins: &[String]) -> Vec<SidebarEntry> {
-    let mut entries = vec![SidebarEntry::All];
-    if !rss.is_empty() {
-        entries.push(SidebarEntry::Header("─ Feeds".to_string()));
-        entries.extend(rss.iter().map(|s| SidebarEntry::Source(s.clone())));
-    }
-    if !builtins.is_empty() {
-        entries.push(SidebarEntry::Header("─ Built-in".to_string()));
-        entries.extend(builtins.iter().map(|s| SidebarEntry::Builtin(s.clone())));
-    }
-    entries
-}
-
-/// Identifies a sidebar entry across rebuilds of the list.
-fn sidebar_key(entry: &SidebarEntry) -> (u8, String) {
-    match entry {
-        SidebarEntry::All => (0, String::new()),
-        SidebarEntry::Header(h) => (1, h.clone()),
-        SidebarEntry::Source(n) => (2, n.clone()),
-        SidebarEntry::Builtin(n) => (3, n.clone()),
-    }
-}
-
 fn reload_items(db: &Db, app: &mut App) {
-    // Read before the items: one the daemon inserts in between stays newer than it,
-    // so it is highlighted on the next poll instead of never.
-    let newest_id = db.max_item_id().ok().flatten();
-    // Always load all items — source filtering is applied in-memory by filtered_items()
-    match db.load_items(app.show_read) {
-        Ok(items) => app.items = items,
-        Err(e) => app.status_message = Some(format!("Could not load items: {e}")),
-    }
-
-    match db.source_counts() {
-        Ok(counts) => app.source_counts = counts,
-        Err(e) => app.status_message = Some(format!("Could not count items: {e}")),
-    }
-    // Highlight sources that gained new items (skipped on first load). Before hiding
-    // removed feeds: a feed added back to the config brings old items, not new ones.
-    app.apply_highlights(newest_id);
-
-    // Feeds removed from config.toml are not shown; their items stay in the DB.
-    // Built-in sources (Homebrew) have no [[feeds]] entry and are always shown.
-    if let Some(configured) = &app.configured_feeds {
-        app.items
-            .retain(|i| i.kind != SourceKind::Rss || configured.contains(&i.source_name));
-    }
-    // Expire old highlight entries
-    app.highlight_sources
-        .retain(|_, t| t.elapsed().as_millis() < HIGHLIGHT_DURATION_MS);
-    match db.source_names_by_kind() {
-        Ok((mut rss, builtins)) => {
-            if let Some(configured) = &app.configured_feeds {
-                rss.retain(|name| configured.contains(name));
-                app.source_counts
-                    .retain(|name, _| configured.contains(name) || builtins.contains(name));
-            }
-            // The list is rebuilt in alphabetical order, so a new source can shift
-            // the selected one: keep the cursor on the same entry, not the same row.
-            let selected = app
-                .sources_state
-                .selected()
-                .and_then(|i| app.sidebar_entries.get(i))
-                .map(sidebar_key);
-            app.sidebar_entries = build_sidebar_entries(&rss, &builtins);
-            if let Some(i) = selected.and_then(|key| {
-                app.sidebar_entries
-                    .iter()
-                    .position(|e| sidebar_key(e) == key)
-            }) {
-                app.sources_state.select(Some(i));
-            } else if let Some(i) = app.sources_state.selected() {
-                // The selected source is gone: stay on the same row, within the list.
-                app.sources_state
-                    .select(Some(i.min(app.sidebar_entries.len().saturating_sub(1))));
-            }
-            // A filter on a source no longer listed would show an empty list.
-            if app
-                .source_filter
-                .as_ref()
-                .is_some_and(|f| !rss.contains(f) && !builtins.contains(f))
-            {
-                app.source_filter = None;
-            }
-        }
-        Err(e) => app.status_message = Some(format!("Could not load sources: {e}")),
-    }
-    // Keep selection in bounds after reload
-    let len = app.filtered_items().len();
-    if len == 0 {
-        app.items_state.select(None);
-    } else {
-        match app.items_state.selected() {
-            None => app.items_state.select(Some(0)),
-            Some(i) if i >= len => app.items_state.select(Some(len - 1)),
-            Some(_) => {}
-        }
-    }
+    app.apply_reload(Reload::read(db, app.show_read));
 }
 
 fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
@@ -338,19 +241,7 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
                 let new_read = !item.read;
                 // Shown as changed only once stored: the next poll would revert it.
                 match db.mark_read(id, new_read) {
-                    Ok(()) => {
-                        if let Some(i) = app.items.iter_mut().find(|x| x.id == id) {
-                            i.read = new_read;
-                            // The counts come from the DB at each poll; follow at once.
-                            if let Some((unread, _)) = app.source_counts.get_mut(&i.source_name) {
-                                *unread = if new_read {
-                                    unread.saturating_sub(1)
-                                } else {
-                                    *unread + 1
-                                };
-                            }
-                        }
-                    }
+                    Ok(()) => app.set_read(id, new_read),
                     Err(e) => app.status_message = Some(format!("Read state not saved: {e}")),
                 }
             }
@@ -366,21 +257,10 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
             app.relative_dates = !app.relative_dates;
         }
         KeyCode::Char('h') => {
-            if app.focus == Focus::Sources {
-                let idx = app.sources_state.selected().unwrap_or(0);
-                let name = match app.sidebar_entries.get(idx) {
-                    Some(SidebarEntry::Source(n) | SidebarEntry::Builtin(n)) => Some(n.clone()),
-                    _ => None,
-                };
-                if let Some(name) = name {
-                    app.toggle_hidden(&name);
-                    // Deselect source filter if we just hid the active one
-                    if app.source_filter.as_deref() == Some(&name)
-                        && app.hidden_sources.contains(&name)
-                    {
-                        app.source_filter = None;
-                    }
-                }
+            if app.focus == Focus::Sources
+                && let Some(name) = app.selected_sidebar_source().map(str::to_string)
+            {
+                app.toggle_hidden(&name);
             }
         }
         KeyCode::Char('?') => {
@@ -396,24 +276,7 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
         KeyCode::Char('o') => open_selected_url(app),
         KeyCode::Enter => match app.focus {
             Focus::Sources => {
-                let idx = app.sources_state.selected().unwrap_or(0);
-                let selected_source = match app.sidebar_entries.get(idx) {
-                    Some(SidebarEntry::All) => None,
-                    Some(SidebarEntry::Source(name) | SidebarEntry::Builtin(name)) => {
-                        Some(name.clone())
-                    }
-                    Some(SidebarEntry::Header(_)) | None => return false,
-                };
-                // Auto-unhide if source was hidden — selecting it implies intent to see it
-                if let Some(ref name) = selected_source
-                    && app.hidden_sources.contains(name.as_str())
-                {
-                    app.toggle_hidden(name);
-                }
-                app.source_filter = selected_source;
-                app.focus = Focus::Items;
-                app.jump_top();
-                reload_items(db, app);
+                app.filter_on_selected_source();
             }
             Focus::Items => open_selected_url(app),
             Focus::Detail => {}
@@ -548,7 +411,9 @@ fn handle_add_feed_input(key: crossterm::event::KeyEvent, app: &mut App) {
 mod tests {
     use super::*;
     use crossterm::event::{Event, KeyEvent};
+    use ma_veille::app::SidebarEntry;
     use ma_veille::models::Item;
+    use ma_veille::models::SourceKind;
     use ratatui::backend::TestBackend;
 
     fn press(app: &mut App, db: &Db, code: KeyCode) -> bool {
@@ -569,21 +434,33 @@ mod tests {
         }
     }
 
+    /// An unread RSS item of source "A", fetched now: tests override the fields that
+    /// matter to them (`Item { title: …, ..test_item() }`).
+    fn test_item() -> Item {
+        Item {
+            id: 0,
+            guid: "guid".to_string(),
+            source_name: "A".to_string(),
+            title: "item".to_string(),
+            url: None,
+            summary: None,
+            published_at: None,
+            fetched_at: chrono::Utc::now(),
+            read: false,
+            kind: SourceKind::Rss,
+        }
+    }
+
     /// An in-memory DB holding one RSS item per title, all from source "A".
     fn db_with_titles(titles: &[&str]) -> Db {
         let db = Db::open_in_memory().unwrap();
         for (i, title) in titles.iter().enumerate() {
             db.insert_item_if_new(&Item {
-                id: 0,
                 guid: format!("guid-{}", i),
                 source_name: "A".to_string(),
                 title: title.to_string(),
-                url: None,
-                summary: None,
-                published_at: None,
                 fetched_at: chrono::Utc::now(),
-                read: false,
-                kind: SourceKind::Rss,
+                ..test_item()
             })
             .unwrap();
         }
@@ -591,22 +468,25 @@ mod tests {
     }
 
     fn loaded_app(db: &Db) -> App {
-        let mut app = App::new(true, ThemeMode::Dark);
+        loaded_app_with(db, true)
+    }
+
+    fn loaded_app_with(db: &Db, show_read: bool) -> App {
+        let mut app = App::new(show_read, ThemeMode::Dark);
         reload_items(db, &mut app);
         app
     }
 
     /// Render one frame, as the main loop does before handling each event.
     fn render(app: &mut App) -> String {
-        let mut terminal = Terminal::new(TestBackend::new(120, 30)).unwrap();
+        render_at(app, 120, 30)
+    }
+
+    /// One frame of `width` × `height`, as drawn cells.
+    fn buffer_at(app: &mut App, width: u16, height: u16) -> ratatui::buffer::Buffer {
+        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
         terminal.draw(|f| ui::draw(f, app)).unwrap();
-        terminal
-            .backend()
-            .buffer()
-            .content()
-            .iter()
-            .map(|cell| cell.symbol())
-            .collect()
+        terminal.backend().buffer().clone()
     }
 
     // Regression: confirming the text filter with Enter kept it applied while
@@ -734,11 +614,7 @@ mod tests {
     }
 
     fn render_at(app: &mut App, width: u16, height: u16) -> String {
-        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
-        terminal.draw(|f| ui::draw(f, app)).unwrap();
-        terminal
-            .backend()
-            .buffer()
+        buffer_at(app, width, height)
             .content()
             .iter()
             .map(|cell| cell.symbol())
@@ -907,16 +783,12 @@ mod tests {
             .map(|i| format!("summary line {i}<br>"))
             .collect();
         db.insert_item_if_new(&Item {
-            id: 0,
             guid: "long".to_string(),
             source_name: "A".to_string(),
             title: "Long item".to_string(),
-            url: None,
             summary: Some(summary.join("\n")),
-            published_at: None,
             fetched_at: chrono::Utc::now(),
-            read: false,
-            kind: SourceKind::Rss,
+            ..test_item()
         })
         .unwrap();
         db
@@ -930,15 +802,7 @@ mod tests {
     }
 
     fn screen(app: &mut App) -> String {
-        let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
-        terminal.draw(|f| ui::draw(f, app)).unwrap();
-        terminal
-            .backend()
-            .buffer()
-            .content()
-            .iter()
-            .map(|c| c.symbol())
-            .collect()
+        render_at(app, 100, 30)
     }
 
     // Regression: the selected summary went through html2text on every frame (at
@@ -1016,16 +880,12 @@ mod tests {
         let db = Db::open_in_memory().unwrap();
         let words: Vec<String> = (1..=300).map(|i| format!("w{i}")).collect();
         db.insert_item_if_new(&Item {
-            id: 0,
             guid: "wrapped".to_string(),
             source_name: "A".to_string(),
             title: "Wrapped item".to_string(),
-            url: None,
             summary: Some(words.join(" ")),
-            published_at: None,
             fetched_at: chrono::Utc::now(),
-            read: false,
-            kind: SourceKind::Rss,
+            ..test_item()
         })
         .unwrap();
         let mut app = detail_focused(&db);
@@ -1042,19 +902,15 @@ mod tests {
 
     fn add_item(db: &Db, source: &str, kind: SourceKind) {
         db.insert_item_if_new(&Item {
-            id: 0,
             guid: format!(
                 "{source}-{}",
                 chrono::Utc::now().timestamp_nanos_opt().unwrap()
             ),
             source_name: source.to_string(),
             title: format!("item from {source}"),
-            url: None,
-            summary: None,
-            published_at: None,
             fetched_at: chrono::Utc::now(),
-            read: false,
             kind,
+            ..test_item()
         })
         .unwrap();
     }
@@ -1124,16 +980,13 @@ mod tests {
         let db = Db::open_in_memory().unwrap();
         for (i, url) in urls.iter().enumerate() {
             db.insert_item_if_new(&Item {
-                id: 0,
                 guid: format!("url-{i}"),
                 source_name: "A".to_string(),
                 title: format!("item {i}"),
                 url: Some(url.to_string()),
-                summary: None,
                 published_at: Some(chrono::Utc::now() - chrono::Duration::minutes(i as i64)),
                 fetched_at: chrono::Utc::now(),
-                read: false,
-                kind: SourceKind::Rss,
+                ..test_item()
             })
             .unwrap();
         }
@@ -1248,8 +1101,7 @@ mod tests {
     #[test]
     fn ctrl_and_alt_letters_are_not_typed_into_the_filter() {
         let db = db_with_titles(&["one"]);
-        let mut app = App::new(true, ThemeMode::Dark);
-        reload_items(&db, &mut app);
+        let mut app = loaded_app_with(&db, true);
         press(&mut app, &db, KeyCode::Char('/'));
         press_with(&mut app, &db, KeyCode::Char('u'), KeyModifiers::CONTROL);
         press_with(&mut app, &db, KeyCode::Char('b'), KeyModifiers::ALT);
@@ -1287,8 +1139,7 @@ mod tests {
     #[test]
     fn a_failed_mark_read_leaves_the_item_unread_and_says_why() {
         let db = db_with_titles(&["one"]);
-        let mut app = App::new(true, ThemeMode::Dark);
-        reload_items(&db, &mut app);
+        let mut app = loaded_app_with(&db, true);
         app.focus = Focus::Items;
         db.refuse_writes().unwrap();
         press(&mut app, &db, KeyCode::Char('r'));
@@ -1310,11 +1161,9 @@ mod tests {
     #[test]
     fn sidebar_counts_show_unread_over_total_when_read_items_are_hidden() {
         let db = db_with_titles(&["one", "two"]);
-        let mut app = App::new(true, ThemeMode::Dark);
-        reload_items(&db, &mut app);
+        let app = loaded_app_with(&db, true);
         db.mark_read(app.items[0].id, true).unwrap();
-        let mut app = App::new(false, ThemeMode::Dark);
-        reload_items(&db, &mut app);
+        let mut app = loaded_app_with(&db, false);
         let screen = render(&mut app);
         assert!(screen.contains("All (1/2)"), "All count:\n{screen}");
         assert!(screen.contains("A (1/2)"), "source count:\n{screen}");
@@ -1325,11 +1174,9 @@ mod tests {
     #[test]
     fn toggling_read_items_does_not_flash_sources() {
         let db = db_with_titles(&["one", "two"]);
-        let mut app = App::new(true, ThemeMode::Dark);
-        reload_items(&db, &mut app);
+        let app = loaded_app_with(&db, true);
         db.mark_read(app.items[0].id, true).unwrap();
-        let mut app = App::new(false, ThemeMode::Dark);
-        reload_items(&db, &mut app);
+        let mut app = loaded_app_with(&db, false);
         press(&mut app, &db, KeyCode::Char('u'));
         assert!(
             app.highlight_sources.is_empty(),
@@ -1343,13 +1190,11 @@ mod tests {
     #[test]
     fn showing_read_items_does_not_flash_them_when_all_are_read() {
         let db = db_with_titles(&["one", "two"]);
-        let mut app = App::new(true, ThemeMode::Dark);
-        reload_items(&db, &mut app);
+        let app = loaded_app_with(&db, true);
         for item in &app.items {
             db.mark_read(item.id, true).unwrap();
         }
-        let mut app = App::new(false, ThemeMode::Dark);
-        reload_items(&db, &mut app);
+        let mut app = loaded_app_with(&db, false);
         press(&mut app, &db, KeyCode::Char('u'));
         assert!(
             app.highlight_sources.is_empty(),
@@ -1377,8 +1222,7 @@ mod tests {
     #[test]
     fn items_arriving_after_an_empty_list_are_highlighted() {
         let db = db_with_titles(&[]);
-        let mut app = App::new(false, ThemeMode::Dark);
-        reload_items(&db, &mut app);
+        let mut app = loaded_app_with(&db, false);
         add_item(&db, "B", SourceKind::Rss);
         reload_items(&db, &mut app);
         assert!(
@@ -1393,8 +1237,7 @@ mod tests {
     #[test]
     fn a_new_item_is_highlighted_even_when_another_was_read_meanwhile() {
         let db = db_with_titles(&["one"]);
-        let mut app = App::new(false, ThemeMode::Dark);
-        reload_items(&db, &mut app);
+        let mut app = loaded_app_with(&db, false);
         db.mark_read(app.items[0].id, true).unwrap();
         add_item(&db, "A", SourceKind::Rss);
         reload_items(&db, &mut app);
@@ -1493,24 +1336,16 @@ mod tests {
     fn feed_titles_and_links_carry_no_control_characters_to_the_screen() {
         let db = Db::open_in_memory().unwrap();
         db.insert_item_if_new(&Item {
-            id: 0,
             guid: "evil".to_string(),
             source_name: "A".to_string(),
             title: "Evil \u{1b}]52;c;Zm9v\u{7} title \u{9b}31m".to_string(),
             url: Some("https://example.com/\u{1b}[2J".to_string()),
-            summary: None,
-            published_at: None,
             fetched_at: chrono::Utc::now(),
-            read: false,
-            kind: SourceKind::Rss,
+            ..test_item()
         })
         .unwrap();
         let mut app = loaded_app(&db);
-        let mut terminal = Terminal::new(TestBackend::new(120, 30)).unwrap();
-        terminal.draw(|f| ui::draw(f, &mut app)).unwrap();
-        let cells: String = terminal
-            .backend()
-            .buffer()
+        let cells: String = buffer_at(&mut app, 120, 30)
             .content()
             .iter()
             .map(|c| c.symbol())
@@ -1557,11 +1392,7 @@ mod tests {
                     }
                     _ => {}
                 }
-                let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
-                terminal.draw(|f| ui::draw(f, &mut app)).unwrap();
-                let inherited = terminal
-                    .backend()
-                    .buffer()
+                let inherited = buffer_at(&mut app, 100, 30)
                     .content()
                     .iter()
                     .filter(|c| c.bg == Color::Reset || c.fg == Color::Reset)
@@ -1582,9 +1413,7 @@ mod tests {
         for theme in [ThemeMode::Light, ThemeMode::Neon] {
             let mut app = App::new(true, theme);
             reload_items(&db, &mut app);
-            let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
-            terminal.draw(|f| ui::draw(f, &mut app)).unwrap();
-            let buffer = terminal.backend().buffer();
+            let buffer = buffer_at(&mut app, 100, 30);
             let row: Vec<String> = (0..100)
                 .map(|x| buffer[(x, 0)].symbol().to_string())
                 .collect();

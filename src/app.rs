@@ -6,7 +6,8 @@ use std::time::Instant;
 use ratatui::style::Color;
 use ratatui::widgets::{ListState, TableState};
 
-use crate::models::Item;
+use crate::db::Db;
+use crate::models::{Item, SourceKind};
 
 /// How long a sidebar source stays highlighted after receiving new items (ms).
 pub const HIGHLIGHT_DURATION_MS: u128 = 1500;
@@ -241,6 +242,59 @@ impl From<ThemeMode> for Palette {
 }
 
 #[derive(Debug, Clone)]
+/// What a reload reads from the database, as plain data. Each part is read on its own:
+/// one that fails carries the message for the status bar.
+pub struct Reload {
+    pub newest_id: Option<i64>,
+    pub items: Result<Vec<Item>, String>,
+    pub counts: Result<HashMap<String, (usize, usize)>, String>,
+    /// RSS sources, then built-in ones, each sorted by name.
+    pub sources: Result<(Vec<String>, Vec<String>), String>,
+}
+
+impl Reload {
+    pub fn read(db: &Db, show_read: bool) -> Self {
+        Self {
+            // Read before the items: one the daemon inserts in between stays newer than
+            // it, so it is highlighted on the next poll instead of never.
+            newest_id: db.max_item_id().ok().flatten(),
+            // Every source: filtering by source happens in memory (`filtered_items`).
+            items: db
+                .load_items(show_read)
+                .map_err(|e| format!("Could not load items: {e}")),
+            counts: db
+                .source_counts()
+                .map_err(|e| format!("Could not count items: {e}")),
+            sources: db
+                .source_names_by_kind()
+                .map_err(|e| format!("Could not load sources: {e}")),
+        }
+    }
+}
+
+fn build_sidebar_entries(rss: &[String], builtins: &[String]) -> Vec<SidebarEntry> {
+    let mut entries = vec![SidebarEntry::All];
+    if !rss.is_empty() {
+        entries.push(SidebarEntry::Header("─ Feeds".to_string()));
+        entries.extend(rss.iter().map(|s| SidebarEntry::Source(s.clone())));
+    }
+    if !builtins.is_empty() {
+        entries.push(SidebarEntry::Header("─ Built-in".to_string()));
+        entries.extend(builtins.iter().map(|s| SidebarEntry::Builtin(s.clone())));
+    }
+    entries
+}
+
+/// Identifies a sidebar entry across rebuilds of the list.
+fn sidebar_key(entry: &SidebarEntry) -> (u8, String) {
+    match entry {
+        SidebarEntry::All => (0, String::new()),
+        SidebarEntry::Header(h) => (1, h.clone()),
+        SidebarEntry::Source(n) => (2, n.clone()),
+        SidebarEntry::Builtin(n) => (3, n.clone()),
+    }
+}
+
 pub enum SidebarEntry {
     All,
     Header(String),
@@ -445,11 +499,147 @@ impl App {
     }
 
     /// Toggle the hidden state of a source by name.
+    /// Hides or shows `source`. Hiding the source the list is filtered on drops the
+    /// filter, which would otherwise show an empty list.
     pub fn toggle_hidden(&mut self, source: &str) {
         if self.hidden_sources.contains(source) {
             self.hidden_sources.remove(source);
         } else {
             self.hidden_sources.insert(source.to_string());
+            if self.source_filter.as_deref() == Some(source) {
+                self.source_filter = None;
+            }
+        }
+    }
+
+    /// The source of the selected sidebar entry; `None` on All or a section header.
+    pub fn selected_sidebar_source(&self) -> Option<&str> {
+        match self
+            .sidebar_entries
+            .get(self.sources_state.selected().unwrap_or(0))?
+        {
+            SidebarEntry::Source(name) | SidebarEntry::Builtin(name) => Some(name),
+            SidebarEntry::All | SidebarEntry::Header(_) => None,
+        }
+    }
+
+    /// Filters the item list on the selected sidebar entry (All clears the filter) and
+    /// moves to the list's top. Returns false, changing nothing, on a section header.
+    pub fn filter_on_selected_source(&mut self) -> bool {
+        let source = match self
+            .sidebar_entries
+            .get(self.sources_state.selected().unwrap_or(0))
+        {
+            Some(SidebarEntry::All) => None,
+            Some(SidebarEntry::Source(name) | SidebarEntry::Builtin(name)) => Some(name.clone()),
+            Some(SidebarEntry::Header(_)) | None => return false,
+        };
+        // Selecting a hidden source means wanting to see it.
+        if let Some(name) = &source {
+            self.hidden_sources.remove(name);
+        }
+        self.source_filter = source;
+        self.focus = Focus::Items;
+        self.jump_top();
+        self.clamp_item_selection();
+        true
+    }
+
+    /// Marks item `id` read or unread in the list, and moves its source's unread count
+    /// with it: the counts come from the database at each poll, the list follows at once.
+    pub fn set_read(&mut self, id: i64, read: bool) {
+        let Some(item) = self.items.iter_mut().find(|x| x.id == id) else {
+            return;
+        };
+        if item.read == read {
+            return;
+        }
+        item.read = read;
+        if let Some((unread, _)) = self.source_counts.get_mut(&item.source_name) {
+            *unread = if read {
+                unread.saturating_sub(1)
+            } else {
+                *unread + 1
+            };
+        }
+    }
+
+    /// Takes in what a reload read from the database. A part that could not be read
+    /// leaves the current value, and its error goes to the status bar.
+    pub fn apply_reload(&mut self, reload: Reload) {
+        match reload.items {
+            Ok(items) => self.items = items,
+            Err(e) => self.status_message = Some(e),
+        }
+        match reload.counts {
+            Ok(counts) => self.source_counts = counts,
+            Err(e) => self.status_message = Some(e),
+        }
+        // Highlight sources that gained new items (skipped on first load). Before hiding
+        // removed feeds: a feed added back to the config brings old items, not new ones.
+        self.apply_highlights(reload.newest_id);
+
+        // Feeds removed from config.toml are not shown; their items stay in the DB.
+        // Built-in sources (Homebrew) have no [[feeds]] entry and are always shown.
+        if let Some(configured) = &self.configured_feeds {
+            self.items
+                .retain(|i| i.kind != SourceKind::Rss || configured.contains(&i.source_name));
+        }
+        self.highlight_sources
+            .retain(|_, t| t.elapsed().as_millis() < HIGHLIGHT_DURATION_MS);
+        match reload.sources {
+            Ok((rss, builtins)) => self.apply_sources(rss, builtins),
+            Err(e) => self.status_message = Some(e),
+        }
+        self.clamp_item_selection();
+    }
+
+    fn apply_sources(&mut self, mut rss: Vec<String>, builtins: Vec<String>) {
+        if let Some(configured) = &self.configured_feeds {
+            rss.retain(|name| configured.contains(name));
+            self.source_counts
+                .retain(|name, _| configured.contains(name) || builtins.contains(name));
+        }
+        // The list is rebuilt in alphabetical order, so a new source can shift the
+        // selected one: keep the cursor on the same entry, not the same row.
+        let selected = self
+            .sources_state
+            .selected()
+            .and_then(|i| self.sidebar_entries.get(i))
+            .map(sidebar_key);
+        self.sidebar_entries = build_sidebar_entries(&rss, &builtins);
+        if let Some(i) = selected.and_then(|key| {
+            self.sidebar_entries
+                .iter()
+                .position(|e| sidebar_key(e) == key)
+        }) {
+            self.sources_state.select(Some(i));
+        } else if let Some(i) = self.sources_state.selected() {
+            // The selected source is gone: stay on the same row, within the list.
+            self.sources_state
+                .select(Some(i.min(self.sidebar_entries.len().saturating_sub(1))));
+        }
+        // A filter on a source no longer listed would show an empty list.
+        if self
+            .source_filter
+            .as_ref()
+            .is_some_and(|f| !rss.contains(f) && !builtins.contains(f))
+        {
+            self.source_filter = None;
+        }
+    }
+
+    /// Keeps the item selection within the filtered list.
+    fn clamp_item_selection(&mut self) {
+        let len = self.filtered().count();
+        if len == 0 {
+            self.items_state.select(None);
+        } else {
+            match self.items_state.selected() {
+                None => self.items_state.select(Some(0)),
+                Some(i) if i >= len => self.items_state.select(Some(len - 1)),
+                Some(_) => {}
+            }
         }
     }
 
@@ -541,6 +731,127 @@ mod tests {
             read,
             kind: SourceKind::Rss,
         }
+    }
+
+    // ── reload and sidebar actions, without a database ────────────────────────
+
+    /// What the database would return for `items`: counts per source (unread, total),
+    /// and source names by kind.
+    fn reload_of(items: Vec<Item>) -> Reload {
+        let mut counts: HashMap<String, (usize, usize)> = HashMap::new();
+        for i in &items {
+            let c = counts.entry(i.source_name.clone()).or_default();
+            c.0 += usize::from(!i.read);
+            c.1 += 1;
+        }
+        let names = |kind: SourceKind| {
+            let mut v: Vec<String> = items
+                .iter()
+                .filter(|i| i.kind == kind)
+                .map(|i| i.source_name.clone())
+                .collect();
+            v.sort();
+            v.dedup();
+            v
+        };
+        Reload {
+            newest_id: items.iter().map(|i| i.id).max(),
+            sources: Ok((names(SourceKind::Rss), names(SourceKind::Brew))),
+            counts: Ok(counts),
+            items: Ok(items),
+        }
+    }
+
+    fn reloaded(items: Vec<Item>) -> App {
+        let mut app = App::new(true, ThemeMode::Dark);
+        app.apply_reload(reload_of(items));
+        app
+    }
+
+    fn select_sidebar(app: &mut App, source: &str) {
+        let i = app
+            .sidebar_entries
+            .iter()
+            .position(
+                |e| matches!(e, SidebarEntry::Source(n) | SidebarEntry::Builtin(n) if n == source),
+            )
+            .unwrap();
+        app.sources_state.select(Some(i));
+    }
+
+    #[test]
+    fn a_reload_part_that_fails_keeps_the_current_value_and_says_why() {
+        let mut app = reloaded(vec![item(1, "A", "one", false)]);
+        let mut failed = reload_of(vec![]);
+        failed.items = Err("Could not load items: disk I/O error".into());
+        app.apply_reload(failed);
+        assert_eq!(app.items.len(), 1, "the items already shown were dropped");
+        assert_eq!(
+            app.status_message.as_deref(),
+            Some("Could not load items: disk I/O error")
+        );
+    }
+
+    #[test]
+    fn set_read_moves_the_source_unread_count_once() {
+        let mut app = reloaded(vec![item(1, "A", "one", false), item(2, "A", "two", false)]);
+        app.set_read(1, true);
+        assert_eq!(app.source_counts["A"], (1, 2));
+        app.set_read(1, true);
+        assert_eq!(
+            app.source_counts["A"],
+            (1, 2),
+            "marking read twice counted twice"
+        );
+        app.set_read(1, false);
+        assert_eq!(app.source_counts["A"], (2, 2));
+    }
+
+    #[test]
+    fn hiding_the_filtered_source_drops_the_filter() {
+        let mut app = reloaded(vec![item(1, "A", "one", false), item(2, "B", "two", false)]);
+        app.source_filter = Some("A".into());
+        app.toggle_hidden("B");
+        assert_eq!(
+            app.source_filter.as_deref(),
+            Some("A"),
+            "hiding another source"
+        );
+        app.toggle_hidden("A");
+        assert_eq!(app.source_filter, None);
+    }
+
+    #[test]
+    fn filtering_on_a_hidden_source_shows_it_again() {
+        let mut app = reloaded(vec![item(1, "A", "one", false), item(2, "B", "two", false)]);
+        app.toggle_hidden("A");
+        select_sidebar(&mut app, "A");
+        assert!(app.filter_on_selected_source());
+        assert!(!app.hidden_sources.contains("A"));
+        assert_eq!(app.source_filter.as_deref(), Some("A"));
+        assert_eq!(app.focus, Focus::Items);
+        assert_eq!(app.filtered_items().len(), 1);
+    }
+
+    #[test]
+    fn filtering_on_a_section_header_changes_nothing() {
+        let mut app = reloaded(vec![item(1, "A", "one", false)]);
+        app.focus = Focus::Sources;
+        app.sources_state.select(Some(1)); // "─ Feeds"
+        assert!(matches!(app.sidebar_entries[1], SidebarEntry::Header(_)));
+        assert!(!app.filter_on_selected_source());
+        assert_eq!(app.focus, Focus::Sources);
+        assert_eq!(app.source_filter, None);
+    }
+
+    #[test]
+    fn a_reload_that_empties_the_list_leaves_no_item_selected() {
+        let mut app = reloaded(vec![item(1, "A", "one", false)]);
+        assert_eq!(app.items_state.selected(), Some(0));
+        app.apply_reload(reload_of(vec![]));
+        assert_eq!(app.items_state.selected(), None);
+        app.apply_reload(reload_of(vec![item(2, "A", "two", false)]));
+        assert_eq!(app.items_state.selected(), Some(0));
     }
 
     fn app_with_items(items: Vec<Item>) -> App {
