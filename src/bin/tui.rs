@@ -93,9 +93,7 @@ async fn run_loop(
                 reload_items(db, app);
                 // Close the add-feed modal once the daemon has picked up the new
                 // feed (signalled by the next DbPoll after a successful config write).
-                if app.add_feed.status.is_some() {
-                    app.add_feed = AddFeedState::default();
-                }
+                app.add_feed.close_if_confirmed();
             }
             AppEvent::Tick => {}
             AppEvent::Terminal(ev) => {

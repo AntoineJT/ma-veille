@@ -105,6 +105,18 @@ fn insert_items(items: &[Item], db: &Db) -> usize {
     inserted
 }
 
+/// The feeds of `current` whose URL is not in `known`, which then records them: each
+/// feed is reported new once, on the first iteration that sees it.
+fn take_new_feeds(current: &[FeedConfig], known: &mut HashSet<String>) -> Vec<FeedConfig> {
+    let new: Vec<FeedConfig> = current
+        .iter()
+        .filter(|f| !known.contains(&f.url))
+        .cloned()
+        .collect();
+    known.extend(new.iter().map(|f| f.url.clone()));
+    new
+}
+
 /// Run the RSS polling loop.
 /// `feeds` is shared with the config watcher — updated when config.toml changes.
 /// `notify` is signalled by the config watcher so new feeds are polled immediately.
@@ -129,11 +141,7 @@ pub async fn run_rss_task(
         let current_feeds = feeds.lock().unwrap().clone();
 
         // Detect and immediately poll any newly added feeds
-        let newly_added: Vec<FeedConfig> = current_feeds
-            .iter()
-            .filter(|f| !known_urls.contains(&f.url))
-            .cloned()
-            .collect();
+        let newly_added = take_new_feeds(&current_feeds, &mut known_urls);
         if !newly_added.is_empty() {
             eprintln!(
                 "[rss] {} new feed(s) — polling immediately",
@@ -144,9 +152,6 @@ pub async fn run_rss_task(
             let n = insert_items(&items, &db);
             if n > 0 {
                 eprintln!("[rss] {} new item(s) from new feed(s)", n);
-            }
-            for f in &newly_added {
-                known_urls.insert(f.url.clone());
             }
         }
 
@@ -215,59 +220,48 @@ mod tests {
         assert_eq!(insert_items(&[], &db), 0);
     }
 
-    // ── newly-added feed detection (known_urls logic) ─────────────────────────
+    // ── newly-added feed detection ────────────────────────────────────────────
+    // Through take_new_feeds, the function the poller calls: a test that filtered its
+    // own copy would pass whatever the poller does.
 
-    #[test]
-    fn known_urls_detects_newly_added_feed() {
-        // Mirrors the filter used in run_rss_task to find new feeds
-        let known: std::collections::HashSet<String> =
-            ["https://a.com/rss".to_string()].into_iter().collect();
-
-        let current = vec![
-            FeedConfig {
-                name: "A".into(),
-                url: "https://a.com/rss".into(),
-                enabled: true,
-            },
-            FeedConfig {
-                name: "B".into(),
-                url: "https://b.com/rss".into(),
-                enabled: true,
-            },
-        ];
-
-        let newly_added: Vec<&FeedConfig> =
-            current.iter().filter(|f| !known.contains(&f.url)).collect();
-
-        assert_eq!(newly_added.len(), 1);
-        assert_eq!(newly_added[0].url, "https://b.com/rss");
+    fn feed(name: &str, url: &str) -> FeedConfig {
+        FeedConfig {
+            name: name.into(),
+            url: url.into(),
+            enabled: true,
+        }
     }
 
     #[test]
-    fn known_urls_no_new_feeds_when_all_known() {
-        let known: std::collections::HashSet<String> = [
-            "https://a.com/rss".to_string(),
-            "https://b.com/rss".to_string(),
-        ]
-        .into_iter()
-        .collect();
-
-        let current = vec![
-            FeedConfig {
-                name: "A".into(),
-                url: "https://a.com/rss".into(),
-                enabled: true,
-            },
-            FeedConfig {
-                name: "B".into(),
-                url: "https://b.com/rss".into(),
-                enabled: true,
-            },
+    fn take_new_feeds_returns_only_unknown_urls() {
+        let mut known: HashSet<String> = ["https://a.com/rss".to_string()].into_iter().collect();
+        let current = [
+            feed("A", "https://a.com/rss"),
+            feed("B", "https://b.com/rss"),
         ];
+        let new = take_new_feeds(&current, &mut known);
+        assert_eq!(new.len(), 1);
+        assert_eq!(new[0].url, "https://b.com/rss");
+    }
 
-        let newly_added: Vec<&FeedConfig> =
-            current.iter().filter(|f| !known.contains(&f.url)).collect();
+    #[test]
+    fn take_new_feeds_reports_a_feed_once() {
+        let mut known = HashSet::new();
+        let current = [feed("A", "https://a.com/rss")];
+        assert_eq!(take_new_feeds(&current, &mut known).len(), 1);
+        assert!(
+            take_new_feeds(&current, &mut known).is_empty(),
+            "a feed seen once must not be polled as new again"
+        );
+    }
 
-        assert!(newly_added.is_empty());
+    #[test]
+    fn take_new_feeds_is_empty_when_all_known() {
+        let current = [
+            feed("A", "https://a.com/rss"),
+            feed("B", "https://b.com/rss"),
+        ];
+        let mut known: HashSet<String> = current.iter().map(|f| f.url.clone()).collect();
+        assert!(take_new_feeds(&current, &mut known).is_empty());
     }
 }

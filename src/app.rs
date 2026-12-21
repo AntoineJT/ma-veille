@@ -213,6 +213,14 @@ pub struct AddFeedState {
 }
 
 impl AddFeedState {
+    /// Called on every DbPoll: once the feed is confirmed added (`status` set), the
+    /// daemon has had a poll to pick it up, so the modal closes. Mid-input, it stays.
+    pub fn close_if_confirmed(&mut self) {
+        if self.status.is_some() {
+            *self = AddFeedState::default();
+        }
+    }
+
     pub fn open() -> Self {
         Self {
             active: true,
@@ -820,81 +828,29 @@ mod tests {
         assert_eq!(s.name, "My Feed");
     }
 
+    // ── DbPoll closes the add-feed modal ─────────────────────────────────────
+    // Through close_if_confirmed, which run_loop calls on every DbPoll.
+
     #[test]
     fn add_feed_modal_closes_on_db_poll_after_successful_add() {
-        // Regression: modal must close automatically when the background fetch
-        // completes (DbPoll arrives) rather than requiring an extra keypress.
-        // This mirrors what run_loop does on AppEvent::DbPoll.
-        let mut app = App::new(true, ThemeMode::Dark);
-        app.add_feed = AddFeedState::open();
-        app.add_feed.status = Some("\"My Feed\" added — fetching…".to_string());
-        assert!(app.add_feed.active);
-
-        // Simulate the DbPoll handler closing the modal
-        if app.add_feed.status.is_some() {
-            app.add_feed = AddFeedState::default();
-        }
-
-        assert!(!app.add_feed.active, "modal must be closed after DbPoll");
-        assert!(app.add_feed.status.is_none(), "status must be cleared");
-        assert!(app.add_feed.url.is_empty());
+        // Regression: the modal must close by itself once the feed is added and the
+        // next DbPoll arrives, rather than requiring an extra keypress.
+        let mut state = AddFeedState::open();
+        state.status = Some("\"My Feed\" added".to_string());
+        state.close_if_confirmed();
+        assert!(!state.active, "modal must be closed after DbPoll");
+        assert!(state.status.is_none(), "status must be cleared");
+        assert!(state.url.is_empty());
     }
 
     #[test]
-    fn add_feed_modal_not_closed_by_db_poll_when_no_status() {
-        // A regular DbPoll (not triggered by add-feed) must not close the modal
-        // if the user is mid-input (status is None).
-        let mut app = App::new(true, ThemeMode::Dark);
-        app.add_feed = AddFeedState::open();
-        app.add_feed.url = "https://example.com/rss".to_string();
-        // status is None — simulate DbPoll handler
-        if app.add_feed.status.is_some() {
-            app.add_feed = AddFeedState::default();
-        }
-        assert!(
-            app.add_feed.active,
-            "modal must stay open during mid-input DbPoll"
-        );
-    }
-
-    // ── DbPoll closes add-feed modal ─────────────────────────────────────────
-
-    #[test]
-    fn db_poll_closes_modal_when_status_is_set() {
-        // The daemon detects the config change and polls the new feed.
-        // The next DbPoll (≤5s) closes the modal.
-        let mut app = App::new(true, ThemeMode::Dark);
-        app.add_feed = AddFeedState::open();
-        app.add_feed.status = Some("\"My Feed\" added".to_string());
-
-        // Simulate the DbPoll handler in run_loop
-        if app.add_feed.status.is_some() {
-            app.add_feed = AddFeedState::default();
-        }
-
-        assert!(
-            !app.add_feed.active,
-            "DbPoll must close modal when status is set"
-        );
-        assert!(app.add_feed.status.is_none());
-    }
-
-    #[test]
-    fn db_poll_does_not_close_modal_when_mid_input() {
-        // A DbPoll that arrives while the user is still typing must not close
-        // the modal (status is None until the user confirms).
-        let mut app = App::new(true, ThemeMode::Dark);
-        app.add_feed = AddFeedState::open();
-        app.add_feed.url = "https://example.com/rss".to_string();
-        // status is None — DbPoll must not close
-
-        if app.add_feed.status.is_some() {
-            app.add_feed = AddFeedState::default();
-        }
-
-        assert!(
-            app.add_feed.active,
-            "modal must stay open during mid-input DbPoll"
-        );
+    fn add_feed_modal_not_closed_by_db_poll_when_mid_input() {
+        // A DbPoll that arrives while the user is still typing (no status yet) must
+        // keep the modal and what was typed.
+        let mut state = AddFeedState::open();
+        state.url = "https://example.com/rss".to_string();
+        state.close_if_confirmed();
+        assert!(state.active, "modal must stay open during mid-input DbPoll");
+        assert_eq!(state.url, "https://example.com/rss");
     }
 }

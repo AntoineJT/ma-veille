@@ -97,8 +97,13 @@ pub fn config_path() -> Option<PathBuf> {
 
 /// Append a new [[feeds]] entry to the config file.
 pub fn append_feed(name: &str, url: &str) -> Result<()> {
-    use std::io::Write;
     let path = config_path().context("Could not determine config directory")?;
+    append_feed_to(&path, name, url)
+}
+
+/// Append a new [[feeds]] entry to the config file at `path`, creating it if needed.
+fn append_feed_to(path: &std::path::Path, name: &str, url: &str) -> Result<()> {
+    use std::io::Write;
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -110,7 +115,7 @@ pub fn append_feed(name: &str, url: &str) -> Result<()> {
     std::fs::OpenOptions::new()
         .create(true)
         .append(true)
-        .open(&path)?
+        .open(path)?
         .write_all(entry.as_bytes())?;
     Ok(())
 }
@@ -181,29 +186,25 @@ url = "https://example.com/rss"
     }
 
     // ── append_feed ───────────────────────────────────────────────────────────
+    // Through append_feed_to, the function append_feed writes with: a test that wrote
+    // its own copy of the entry would pass whatever append_feed does.
+
+    fn appended(initial: &str, feeds: &[(&str, &str)]) -> Config {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        std::fs::write(&path, initial).unwrap();
+        for (name, url) in feeds {
+            append_feed_to(&path, name, url).unwrap();
+        }
+        toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap()
+    }
 
     #[test]
     fn append_feed_produces_valid_toml() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("config.toml");
-        // Start with an empty file
-        std::fs::write(&path, "").unwrap();
-
-        // Temporarily override config path by writing and parsing manually
-        let entry = format!(
-            "\n[[feeds]]\nname    = \"{}\"\nurl     = \"{}\"\nenabled = true\n",
-            "This Week in Rust", "https://this-week-in-rust.org/rss.xml"
+        let config = appended(
+            "",
+            &[("This Week in Rust", "https://this-week-in-rust.org/rss.xml")],
         );
-        use std::io::Write;
-        std::fs::OpenOptions::new()
-            .append(true)
-            .open(&path)
-            .unwrap()
-            .write_all(entry.as_bytes())
-            .unwrap();
-
-        let content = std::fs::read_to_string(&path).unwrap();
-        let config: Config = toml::from_str(&content).unwrap();
         assert_eq!(config.feeds.len(), 1);
         assert_eq!(config.feeds[0].name, "This Week in Rust");
         assert_eq!(config.feeds[0].url, "https://this-week-in-rust.org/rss.xml");
@@ -212,46 +213,34 @@ url = "https://example.com/rss"
 
     #[test]
     fn append_feed_escapes_special_chars() {
-        // Names or URLs with double quotes must not break TOML
-        let name = r#"Feed "with" quotes"#;
-        let url = "https://example.com/rss";
-        let entry = format!(
-            "\n[[feeds]]\nname    = \"{}\"\nurl     = \"{}\"\nenabled = true\n",
-            name.replace('\\', "\\\\").replace('"', "\\\""),
-            url.replace('\\', "\\\\").replace('"', "\\\""),
-        );
-        let content = format!("[app]\n{}", entry);
-        let config: Config = toml::from_str(&content).unwrap();
+        // Names or URLs with quotes or backslashes must not break TOML
+        let name = r#"Feed "with" quotes \ and a backslash"#;
+        let url = r#"https://example.com/rss?q="x""#;
+        let config = appended("[app]\n", &[(name, url)]);
         assert_eq!(config.feeds[0].name, name);
+        assert_eq!(config.feeds[0].url, url);
     }
 
     #[test]
     fn append_feed_can_append_multiple_feeds() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("config.toml");
-        std::fs::write(&path, "[app]\n").unwrap();
-
-        for (name, url) in [
-            ("Feed A", "https://a.com/rss"),
-            ("Feed B", "https://b.com/rss"),
-        ] {
-            let entry = format!(
-                "\n[[feeds]]\nname    = \"{}\"\nurl     = \"{}\"\nenabled = true\n",
-                name, url
-            );
-            use std::io::Write;
-            std::fs::OpenOptions::new()
-                .append(true)
-                .open(&path)
-                .unwrap()
-                .write_all(entry.as_bytes())
-                .unwrap();
-        }
-
-        let content = std::fs::read_to_string(&path).unwrap();
-        let config: Config = toml::from_str(&content).unwrap();
+        let config = appended(
+            "[app]\n",
+            &[
+                ("Feed A", "https://a.com/rss"),
+                ("Feed B", "https://b.com/rss"),
+            ],
+        );
         assert_eq!(config.feeds.len(), 2);
         assert_eq!(config.feeds[0].name, "Feed A");
         assert_eq!(config.feeds[1].name, "Feed B");
+    }
+
+    #[test]
+    fn append_feed_creates_a_missing_file_and_its_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("ma-veille/config.toml");
+        append_feed_to(&path, "A", "https://a.com/rss").unwrap();
+        let config: Config = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(config.feeds.len(), 1);
     }
 }
