@@ -4,7 +4,6 @@ use anyhow::Result;
 use chrono::Utc;
 use feed_rs::parser;
 use reqwest::Client;
-use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::Notify;
@@ -132,18 +131,6 @@ fn insert_items(items: &[Item], db: &Db) -> usize {
     inserted
 }
 
-/// The feeds of `current` whose URL is not in `known`, which then records them: each
-/// feed is reported new once, on the first iteration that sees it.
-fn take_new_feeds(current: &[FeedConfig], known: &mut HashSet<String>) -> Vec<FeedConfig> {
-    let new: Vec<FeedConfig> = current
-        .iter()
-        .filter(|f| !known.contains(&f.url))
-        .cloned()
-        .collect();
-    known.extend(new.iter().map(|f| f.url.clone()));
-    new
-}
-
 /// Run the RSS polling loop.
 /// `feeds` is shared with the config watcher — updated when config.toml changes.
 /// `notify` is signalled by the config watcher so new feeds are polled immediately.
@@ -157,32 +144,11 @@ pub async fn run_rss_task(
         .user_agent(concat!("ma-veille/", env!("CARGO_PKG_VERSION")))
         .build()?;
     let interval = Duration::from_secs(interval_secs);
-    let mut known_urls: HashSet<String> = feeds
-        .lock()
-        .unwrap()
-        .iter()
-        .map(|f| f.url.clone())
-        .collect();
-
     loop {
         let current_feeds = feeds.lock().unwrap().clone();
 
-        // Detect and immediately poll any newly added feeds
-        let newly_added = take_new_feeds(&current_feeds, &mut known_urls);
-        if !newly_added.is_empty() {
-            eprintln!(
-                "[rss] {} new feed(s) — polling immediately",
-                newly_added.len()
-            );
-            // fetch_all is async but holds no &Db — safe across await
-            let items = fetch_all(&newly_added, &client).await;
-            let n = insert_items(&items, &db);
-            if n > 0 {
-                eprintln!("[rss] {} new item(s) from new feed(s)", n);
-            }
-        }
-
-        // Regular poll of all feeds
+        // Every feed, those just added to config.toml included: the config watcher's
+        // notify ends the sleep below, so a new feed is polled at once.
         let items = fetch_all(&current_feeds, &client).await;
         let n = insert_items(&items, &db);
         if n > 0 {
@@ -245,51 +211,6 @@ mod tests {
     fn insert_items_returns_zero_for_empty_slice() {
         let db = Db::open_in_memory().unwrap();
         assert_eq!(insert_items(&[], &db), 0);
-    }
-
-    // ── newly-added feed detection ────────────────────────────────────────────
-    // Through take_new_feeds, the function the poller calls: a test that filtered its
-    // own copy would pass whatever the poller does.
-
-    fn feed(name: &str, url: &str) -> FeedConfig {
-        FeedConfig {
-            name: name.into(),
-            url: url.into(),
-            enabled: true,
-        }
-    }
-
-    #[test]
-    fn take_new_feeds_returns_only_unknown_urls() {
-        let mut known: HashSet<String> = ["https://a.com/rss".to_string()].into_iter().collect();
-        let current = [
-            feed("A", "https://a.com/rss"),
-            feed("B", "https://b.com/rss"),
-        ];
-        let new = take_new_feeds(&current, &mut known);
-        assert_eq!(new.len(), 1);
-        assert_eq!(new[0].url, "https://b.com/rss");
-    }
-
-    #[test]
-    fn take_new_feeds_reports_a_feed_once() {
-        let mut known = HashSet::new();
-        let current = [feed("A", "https://a.com/rss")];
-        assert_eq!(take_new_feeds(&current, &mut known).len(), 1);
-        assert!(
-            take_new_feeds(&current, &mut known).is_empty(),
-            "a feed seen once must not be polled as new again"
-        );
-    }
-
-    #[test]
-    fn take_new_feeds_is_empty_when_all_known() {
-        let current = [
-            feed("A", "https://a.com/rss"),
-            feed("B", "https://b.com/rss"),
-        ];
-        let mut known: HashSet<String> = current.iter().map(|f| f.url.clone()).collect();
-        assert!(take_new_feeds(&current, &mut known).is_empty());
     }
 
     fn entries(feed: &str) -> Vec<Item> {
