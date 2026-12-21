@@ -138,7 +138,7 @@ Press `/` to open a text filter input (shown in the Items panel title). Only ite
 
 ### Themes
 
-Four themes available: `dark`, `light`, `90s`, `neon`. Press `T` to cycle through them at runtime without restarting. Set the default with `theme` in `config.toml`. See [themes.md](themes.md).
+Four themes available: `dark`, `light`, `90s`, `neon`. Each paints its own background and text color, so a theme looks the same whatever the terminal's own colors. Press `T` to cycle through them at runtime without restarting. Set the default with `theme` in `config.toml`. See [themes.md](themes.md).
 
 ### Help overlay
 

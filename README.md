@@ -8,18 +8,7 @@ them in a keyboard-driven TUI.
 
 No account, no cloud, no sync — everything stays on your machine.
 
-```
-┌─ Sources ──────┬─ Items ───────────────────────────────┬─ Detail ──────────────────┐
-│ ► All (5/12)   │ ● This Week in Rust     2h ago        │ Title: ...                │
-│                │   Announcing Rust 1.82  yesterday     │ Source: ...               │
-│ ─ Feeds ─────  │                                       │ Date: ...                 │
-│   This Week... │ ● Homebrew              3h ago        │ URL: ...                  │
-│ · The Register │   New formula: uv                     │                           │
-│                │                                       │ Description text...       │
-│ ─ Built-in ──  │                                       │                           │
-│ ⌘ Homebrew     │                                       │                           │
-└────────────────┴───────────────────────────────────────┴───────────────────────────┘
-```
+![ma-veille in the dark theme: sources, items and the detail of a This Week in Rust issue](docs/assets/screenshots/ma-veille-dark.svg)
 
 ## Features
 
@@ -28,13 +17,24 @@ No account, no cloud, no sync — everything stays on your machine.
 - **Homebrew, built in** — detects new formulae and casks when `brew update` runs, and
   pulls description, version, license, homepage and dependencies straight from the local
   Homebrew cache. No network request.
+- **Feeds follow `config.toml`** — edit the file and the sidebar, counts and items follow
+  within seconds; a removed feed's items stay in the database, hidden, and come back if
+  you add it again.
+- **Readable summaries** — HTML from feeds is turned into plain text: paragraphs, lists
+  and tables keep their layout, links show their text, and no escape sequence reaches your
+  terminal.
 - **Add a feed without leaving the TUI** — `+` opens a modal, writes the entry to
   `config.toml`, and the daemon picks it up immediately instead of waiting for the next
   poll.
 - **Read tracking** — unread by default, `r` toggles, persisted in SQLite.
 - **Filtering** — by source (`Enter`), by text (`/`), or unread-only (`u`).
 - **New-item highlights** — sources that just received items flash in the sidebar.
-- **Four themes** — `dark`, `light`, `90s`, `neon`, switchable at runtime with `T`.
+- **Four themes** — `dark`, `light`, `90s`, `neon`, switchable at runtime with `T`. Each
+  paints its own background, so it looks the same whatever your terminal's colors.
+
+| `light` | `90s` | `neon` |
+|---|---|---|
+| ![light theme](docs/assets/screenshots/ma-veille-light.svg) | ![90s theme](docs/assets/screenshots/ma-veille-90s.svg) | ![neon theme](docs/assets/screenshots/ma-veille-neon.svg) |
 
 ## Requirements
 
@@ -137,7 +137,7 @@ More detail: [docs/architecture.md](docs/architecture.md).
 - [Architecture](docs/architecture.md) — concurrency model and data flow
 - [Configuration](docs/configuration.md) — every `config.toml` key
 - [Keybindings](docs/keybindings.md) — all shortcuts
-- [Themes](docs/themes.md) — the four palettes
+- [Themes](docs/themes.md) — the four palettes, with screenshots
 - [Installation](docs/installation.md) — setup, uninstall, daemon management
 
 ## License

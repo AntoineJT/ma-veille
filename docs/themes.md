@@ -16,15 +16,23 @@ Except in `neon`, text is kept at a contrast of at least 4.5:1 against its backg
 ## Available themes
 
 ### `dark` (default)
+![dark theme](assets/screenshots/ma-veille-dark.svg)
+
 Near-black background, light gray text. Cyan for unread dots and the focused panel, blue links, green for Homebrew.
 
 ### `light`
+![light theme](assets/screenshots/ma-veille-light.svg)
+
 Off-white background, near-black text. Blue for unread dots, the focused panel and the status bar; pale blue for the selected row.
 
 ### `90s`
+![90s theme](assets/screenshots/ma-veille-90s.svg)
+
 The 16-color CGA palette on black: magenta dots and borders, cyan source names, green dates, red section headers, a yellow selected row and a magenta status bar.
 
 ### `neon`
+![neon theme](assets/screenshots/ma-veille-neon.svg)
+
 White background. Rose `#FF6090` for the focused border, section headers, the selected row and the status bar; amber `#FFC200` unread dots, electric-blue `#00B4FF` source names and links, neon-purple `#A000FF` dates. Its bright accents are kept as designed, so some of them fall below the contrast levels the other themes keep.
 
 ## Cycle order
