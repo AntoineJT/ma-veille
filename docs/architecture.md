@@ -61,6 +61,30 @@ The daemon runs three jobs side by side:
 - **Config watcher** (`src/bin/daemon.rs`, `src/config.rs`) — rereads `config.toml` when
   it is saved and hands the new feed list to the RSS poller.
 
+From `brew update` to the screen:
+
+```mermaid
+sequenceDiagram
+    actor You
+    participant Homebrew
+    participant Daemon as ma-veille-daemon
+    participant DB as Local database
+    participant UI as ma-veille
+
+    You->>Homebrew: brew update
+    Homebrew->>Homebrew: rewrites its lists of package names
+    Homebrew-->>Daemon: file change notification
+    Daemon->>Daemon: waits 200 ms for both lists to settle
+    Daemon->>Daemon: compares the lists, keeps the new names
+    Daemon->>Homebrew: reads the cached metadata (no network)
+    Daemon->>DB: stores the new packages
+    Daemon->>DB: refreshes the descriptions already stored
+    loop every 5 seconds
+        UI->>DB: loads every item and the counts
+    end
+    UI->>You: the new packages, and Homebrew flashing in the sidebar
+```
+
 The jobs fail independently. Without a Homebrew cache the watcher stops, says so in the
 log, and RSS goes on. The RSS poller only stops on a fatal error; the daemon then exits
 with an error, so that `brew services` restarts it.
