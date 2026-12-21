@@ -44,6 +44,8 @@ The tasks fail independently. When the Brew watcher stops (no Homebrew cache, or
 
 `App.source_filter: Option<String>` is applied in `filtered_items()`. Hidden sources (`App.hidden_sources: HashSet<String>`) are also filtered there. Both are session-only (not persisted).
 
+Feeds removed from `config.toml` are dropped earlier, in `reload_items` (`src/bin/tui.rs`): `App.configured_feeds` holds the `[[feeds]]` names, reread from `config.toml` on every `DbPoll` (`reread_feed_names`: the last good set is kept while the file is missing, empty or does not parse — an editor saving it). RSS items, sidebar entries and `source_counts` outside it are removed from what the TUI holds, never from the DB; built-in sources are kept. `apply_highlights` runs before that, so a feed added back does not flash its old items as new. A `source_filter` on a source that is no longer listed is cleared.
+
 ## Highlight detection
 
 After each reload, the sources of the items whose id is above `App.last_seen_id` (the highest id loaded before) are marked in `App.highlight_sources: HashMap<String, Instant>`. Item ids come from `AUTOINCREMENT`, so they only grow and are never reused: a raised count from `u` or a read item meanwhile cannot fake or hide a new one. The sidebar displays them with a distinct color for `HIGHLIGHT_DURATION_MS` (1500ms). The first load is skipped (`last_seen_id` is `None` until then: startup, not new items).

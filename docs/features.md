@@ -52,6 +52,8 @@ Lists all sources grouped into two sections:
 
 Section headers are display-only; navigation (`j`/`k`) skips over them automatically.
 
+**Feeds follow `config.toml`.** The Feeds section lists only the feeds that have a `[[feeds]]` entry, enabled or not (a disabled feed is paused, not removed). When a feed is removed from `config.toml`, it leaves the sidebar, `All`, the counts and the item list within 5 seconds; its items stay in the database and come back if the feed is added again, without being highlighted as new. Renaming a feed starts a new source: the items fetched under the old name are hidden with it, and the new name only shows posts published after the rename. Built-in sources have no `[[feeds]]` entry and are always listed. While `config.toml` is being saved, or does not parse, the last valid list is kept.
+
 Each entry shows `name (unread/total)`, counted over every item in the database: hiding read items with `u` does not change the counts. Names longer than 13 characters (11 for built-in sources, which carry the `⌘` prefix) are truncated with `…`.
 
 **Visual states** (priority order, highest first):
@@ -158,6 +160,7 @@ Press `d` to toggle between relative dates ("2h ago", "yesterday") and absolute 
 | Select hidden source (`Enter`) | Source unhidden, then filtered |
 | New items arrive for hidden source | Highlight still shows (overrides dimmed style) |
 | Source has both active filter and new-items highlight | Highlight style wins (highest priority) |
+| Remove the filtered feed from `config.toml` | Filter reset to All |
 | `Ctrl+C` | Quits from any mode, including the help overlay, the Add Feed modal and the filter input |
 
 ---

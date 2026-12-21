@@ -2,6 +2,7 @@
 
 use anyhow::Result;
 use crossterm::event::{KeyCode, KeyModifiers};
+use ma_veille::models::SourceKind;
 use ma_veille::{
     app::{
         AddFeedField, AddFeedState, App, Focus, HIGHLIGHT_DURATION_MS, Palette, SidebarEntry,
@@ -65,6 +66,7 @@ async fn main() -> Result<()> {
 
     let theme = ThemeMode::from(config.app.theme.as_str());
     let mut app = App::new(config.app.show_read, theme);
+    app.configured_feeds = Some(configured_feed_names(&config));
 
     // Initial load
     reload_items(&db, &mut app);
@@ -90,6 +92,10 @@ async fn run_loop(
 
         match event {
             AppEvent::DbPoll => {
+                // Follows config.toml edits; mid-save, the last good list stays.
+                if let Some(names) = config::config_path().and_then(|p| reread_feed_names(&p)) {
+                    app.configured_feeds = Some(names);
+                }
                 reload_items(db, app);
                 // Close the add-feed modal once the daemon has picked up the new
                 // feed (signalled by the next DbPoll after a successful config write).
@@ -104,6 +110,23 @@ async fn run_loop(
         }
     }
     Ok(())
+}
+
+/// Every feed of the config, enabled or not: a disabled feed is paused, not removed.
+fn configured_feed_names(config: &Config) -> std::collections::HashSet<String> {
+    config.feeds.iter().map(|f| f.name.clone()).collect()
+}
+
+/// The feeds of config.toml as saved now, or `None` while it is being saved: an editor
+/// renames it away or truncates it before writing, and a missing, empty or unparsable
+/// file must not read as "no feed", which would hide every feed until the next poll.
+fn reread_feed_names(path: &std::path::Path) -> Option<std::collections::HashSet<String>> {
+    let text = std::fs::read_to_string(path).ok()?;
+    if text.trim().is_empty() {
+        return None;
+    }
+    let config: Config = toml::from_str(&text).ok()?;
+    Some(configured_feed_names(&config))
 }
 
 fn build_sidebar_entries(rss: &[String], builtins: &[String]) -> Vec<SidebarEntry> {
@@ -143,13 +166,26 @@ fn reload_items(db: &Db, app: &mut App) {
         Ok(counts) => app.source_counts = counts,
         Err(e) => app.status_message = Some(format!("Could not count items: {e}")),
     }
-    // Highlight sources that gained new items (skipped on first load)
+    // Highlight sources that gained new items (skipped on first load). Before hiding
+    // removed feeds: a feed added back to the config brings old items, not new ones.
     app.apply_highlights(newest_id);
+
+    // Feeds removed from config.toml are not shown; their items stay in the DB.
+    // Built-in sources (Homebrew) have no [[feeds]] entry and are always shown.
+    if let Some(configured) = &app.configured_feeds {
+        app.items
+            .retain(|i| i.kind != SourceKind::Rss || configured.contains(&i.source_name));
+    }
     // Expire old highlight entries
     app.highlight_sources
         .retain(|_, t| t.elapsed().as_millis() < HIGHLIGHT_DURATION_MS);
     match db.source_names_by_kind() {
-        Ok((rss, builtins)) => {
+        Ok((mut rss, builtins)) => {
+            if let Some(configured) = &app.configured_feeds {
+                rss.retain(|name| configured.contains(name));
+                app.source_counts
+                    .retain(|name, _| configured.contains(name) || builtins.contains(name));
+            }
             // The list is rebuilt in alphabetical order, so a new source can shift
             // the selected one: keep the cursor on the same entry, not the same row.
             let selected = app
@@ -164,6 +200,18 @@ fn reload_items(db: &Db, app: &mut App) {
                     .position(|e| sidebar_key(e) == key)
             }) {
                 app.sources_state.select(Some(i));
+            } else if let Some(i) = app.sources_state.selected() {
+                // The selected source is gone: stay on the same row, within the list.
+                app.sources_state
+                    .select(Some(i.min(app.sidebar_entries.len().saturating_sub(1))));
+            }
+            // A filter on a source no longer listed would show an empty list.
+            if app
+                .source_filter
+                .as_ref()
+                .is_some_and(|f| !rss.contains(f) && !builtins.contains(f))
+            {
+                app.source_filter = None;
             }
             app.rss_sources = rss;
             app.builtins = builtins;
@@ -483,7 +531,7 @@ fn handle_add_feed_input(key: crossterm::event::KeyEvent, app: &mut App) {
 mod tests {
     use super::*;
     use crossterm::event::{Event, KeyEvent};
-    use ma_veille::models::{Item, SourceKind};
+    use ma_veille::models::Item;
     use ratatui::backend::TestBackend;
 
     fn press(app: &mut App, db: &Db, code: KeyCode) -> bool {
@@ -1306,5 +1354,102 @@ mod tests {
             "{:?}",
             app.highlight_sources
         );
+    }
+
+    // ── feeds removed from config.toml (F14, option A) ───────────────────────
+
+    fn app_with_config(feeds: &[&str]) -> App {
+        let mut app = App::new(true, ThemeMode::Dark);
+        app.configured_feeds = Some(feeds.iter().map(|f| f.to_string()).collect());
+        app
+    }
+
+    // Regression: sources came from the DB only, so a feed removed from config.toml
+    // stayed in the sidebar, in All and in the counts for good.
+    #[test]
+    fn a_feed_removed_from_the_config_is_not_shown() {
+        let db = db_with_titles(&["kept"]); // source "A"
+        add_item(&db, "Gone", SourceKind::Rss);
+        let mut app = app_with_config(&["A"]);
+        reload_items(&db, &mut app);
+        let screen = render(&mut app);
+        assert!(
+            !screen.contains("Gone"),
+            "removed feed still listed:\n{screen}"
+        );
+        assert!(
+            screen.contains("All (1/1)"),
+            "removed feed still counted:\n{screen}"
+        );
+        assert!(app.items.iter().all(|i| i.source_name == "A"));
+    }
+
+    #[test]
+    fn built_in_sources_are_shown_whatever_the_config() {
+        let db = db_with_titles(&[]);
+        add_item(&db, "Homebrew", SourceKind::Brew);
+        let mut app = app_with_config(&[]);
+        reload_items(&db, &mut app);
+        assert!(render(&mut app).contains("Homebrew"));
+    }
+
+    #[test]
+    fn a_feed_added_back_to_the_config_shows_its_items_again() {
+        let db = db_with_titles(&["kept"]);
+        let mut app = app_with_config(&[]);
+        reload_items(&db, &mut app);
+        assert!(app.items.is_empty());
+        app.configured_feeds = Some(["A".to_string()].into_iter().collect());
+        reload_items(&db, &mut app);
+        assert_eq!(app.items.len(), 1, "the items stay in the DB and come back");
+        assert!(
+            app.highlight_sources.is_empty(),
+            "items already in the DB are not new"
+        );
+    }
+
+    #[test]
+    fn the_filter_on_a_feed_removed_from_the_config_is_cleared() {
+        let db = db_with_titles(&["kept"]);
+        add_item(&db, "Gone", SourceKind::Rss);
+        let mut app = app_with_config(&["A", "Gone"]);
+        reload_items(&db, &mut app);
+        app.source_filter = Some("Gone".to_string());
+        app.configured_feeds = Some(["A".to_string()].into_iter().collect());
+        reload_items(&db, &mut app);
+        assert_eq!(
+            app.source_filter, None,
+            "an empty list filtered on a hidden source"
+        );
+    }
+
+    #[test]
+    fn configured_feed_names_include_disabled_feeds() {
+        // A disabled feed is paused, not removed: its history stays visible.
+        let config: Config = toml::from_str(
+            "[[feeds]]\nname = \"On\"\nurl = \"u1\"\n\n[[feeds]]\nname = \"Off\"\nurl = \"u2\"\nenabled = false\n",
+        )
+        .unwrap();
+        let names = configured_feed_names(&config);
+        assert!(names.contains("On") && names.contains("Off"));
+    }
+
+    // Regression: while an editor saved config.toml (file renamed away, or truncated
+    // before being written), the reread found no feed, so every feed vanished from
+    // the TUI for a poll and a filter on one of them was reset to All.
+    #[test]
+    fn config_being_saved_keeps_the_last_feed_list() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        assert_eq!(reread_feed_names(&path), None, "missing file");
+        std::fs::write(&path, "").unwrap();
+        assert_eq!(reread_feed_names(&path), None, "empty file");
+        std::fs::write(&path, "[[feeds]]\nname = \"A\"\nurl = ").unwrap();
+        assert_eq!(reread_feed_names(&path), None, "half-written file");
+        std::fs::write(&path, "[[feeds]]\nname = \"A\"\nurl = \"u\"\n").unwrap();
+        assert_eq!(reread_feed_names(&path), Some(["A".to_string()].into()));
+        // A saved file with no feed left is a real removal, not a save in progress.
+        std::fs::write(&path, "[app]\ntheme = \"default\"\n").unwrap();
+        assert_eq!(reread_feed_names(&path), Some(Default::default()));
     }
 }

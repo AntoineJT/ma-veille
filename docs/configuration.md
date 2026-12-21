@@ -24,7 +24,7 @@ Repeat this section for each RSS/Atom feed.
 
 | Key | Type | Required | Description |
 |-----|------|----------|-------------|
-| `name` | string | yes | Display name shown in the sidebar |
+| `name` | string | yes | Display name shown in the sidebar. Items are stored under this name: renaming a feed starts a new source, and the old name's items are no longer shown |
 | `url` | string | yes | URL of the RSS or Atom feed |
 | `enabled` | boolean | `true` | Set to `false` to disable without removing |
 
@@ -57,7 +57,7 @@ re-read at runtime:
 
 | Change | Effect |
 |--------|--------|
-| `[[feeds]]` added, removed, or `enabled` toggled | Picked up automatically. Newly added feeds are polled immediately rather than waiting for the next interval. |
+| `[[feeds]]` added, removed, or `enabled` toggled | Picked up automatically. Newly added feeds are polled immediately rather than waiting for the next interval. A removed feed disappears from the TUI within 5 seconds; its items stay in the database. |
 | `poll_interval_secs` | Read once at daemon startup — restart the daemon. |
 | `brew.enabled` | Read once at daemon startup — restart the daemon. |
 | `show_read`, `theme` | Read by the TUI at startup — restart `ma-veille`; the daemon is not involved. |

@@ -187,6 +187,9 @@ pub struct App {
     pub source_counts: HashMap<String, (usize, usize)>,
     /// Sources excluded from the items list (session-only, highlight still applies)
     pub hidden_sources: HashSet<String>,
+    /// Names of the feeds in config.toml; RSS sources outside it are not shown (their
+    /// items stay in the DB). `None` shows every source, as before the config is read.
+    pub configured_feeds: Option<HashSet<String>>,
     pub show_help: bool,
     /// One-off explanation shown in the status bar until the next key press
     pub status_message: Option<String>,
@@ -286,6 +289,7 @@ impl App {
             last_seen_id: None,
             source_counts: HashMap::new(),
             hidden_sources: HashSet::new(),
+            configured_feeds: None,
             show_help: false,
             status_message: None,
             help_scroll: 0,

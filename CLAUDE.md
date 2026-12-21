@@ -31,6 +31,7 @@ When adding or modifying a user-visible feature, invoke the `/update-docs` skill
 ## Key non-obvious facts
 
 - Source filtering is applied in-memory in `filtered_items()` (`src/app.rs`), never at the DB query level. This keeps sidebar counts accurate for all sources simultaneously.
+- Feeds removed from `config.toml` are hidden in `reload_items` (`src/bin/tui.rs`, `App.configured_feeds`), never deleted from the DB: the daemon must not delete items, as a config typo would erase history.
 - `src/config.rs` uses `ProjectDirs::from("", "", "ma-veille")` for app-owned paths. `src/brew.rs` uses `BaseDirs::new().cache_dir()` for the Homebrew cache (read-only).
 - Homebrew JWS payloads are raw JSON, not base64url — parse with `serde_json::from_str` directly. Homebrew 7 replaced `formula.jws.json` / `cask.jws.json` with `api/internal/packages.<bottle_tag>.jws.json` (different schema: maps keyed by name, `stable_version`, structured `license`, tagged `stable_dependencies`). The legacy pair is kept as a fallback for Homebrew 6 — validate parser changes against the real cache, not just fixtures.
 - Highlight detection compares item ids with `App.last_seen_id`, never per-source counts (`u` and read items change those), and skips the first `reload_items` call (`last_seen_id` is `None` = startup, existing DB items are not "new").
