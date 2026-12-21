@@ -1,61 +1,86 @@
 # Architecture
 
+How ma-veille is put together, and why. This page names the files each part lives in, but
+no type or function, so that it stays true while the code moves; code-level pointers for
+contributors and agents are in [CLAUDE.md](../CLAUDE.md).
+
 ## Overview
 
-Two binaries sharing a common library (`src/lib.rs`):
+Two programs share one library (`src/lib.rs`):
 
-- **`ma-veille-daemon`** — background service. Watches Homebrew and polls RSS feeds. Writes to SQLite. Runs as a macOS launchd agent, registered by `brew services`.
-- **`ma-veille`** — ratatui terminal UI. Pure reader: polls SQLite every 5 seconds, writes only `read` status back.
+- **`ma-veille-daemon`** (`src/bin/daemon.rs`) — the background service. It watches
+  Homebrew, polls RSS feeds, and writes what it finds to a local database. `brew services`
+  starts it at login.
+- **`ma-veille`** (`src/bin/tui.rs`) — the terminal UI. It only reads the database, every
+  5 seconds, and writes back one thing: whether an item is read.
 
-Communication between the two is exclusively through the shared SQLite database. No IPC, no sockets.
+The two never talk to each other: the database is their only link. Either can be stopped,
+restarted or upgraded without the other noticing, and the UI shows whatever the daemon
+stored while it was closed.
 
 ```
-brew update        →  FSEvents on formula_names.txt  →  brew.rs  →  SQLite
-RSS feeds          →  periodic reqwest fetch          →  rss.rs   →  SQLite
-config.toml write  →  FSEvents on config.toml         →  daemon   →  rss.rs (immediate poll)
-                                                                         ↓
-                                                                  ma-veille
-                                                               (DbPoll every 5s)
+brew update        →  Homebrew's cache changes   →  daemon  →  database
+RSS feeds          →  polled at an interval      →  daemon  →  database
+config.toml saved  →  the daemon rereads it      →  daemon polls the feeds now
+                                                                ↓
+                                                     ma-veille (reads every 5 s)
 ```
 
 ## Daemon
 
-`src/bin/daemon.rs` spawns three concurrent tasks:
+The daemon runs three jobs side by side:
 
-- **RSS poller** (`src/rss.rs`): holds a shared `Arc<Mutex<Vec<FeedConfig>>>` and a `tokio::sync::Notify`. Polls all feeds at `poll_interval_secs`. The config watcher's `Notify` cuts the wait short, so a feed added to `config.toml` is polled at once, with all the others.
-- **Brew watcher** (`src/brew.rs`): uses `notify` (FSEvents on macOS) to watch `formula_names.txt` and `cask_names.txt` in `~/Library/Caches/Homebrew/api/`. On change, diffs against `.before.txt` to find new packages (a missing or empty `.before.txt` is no baseline, so nothing is reported, as Homebrew itself does; more than 1,000 new names at once means the two files do not match, and nothing is reported either), enriches them with metadata from the JWS cache, then inserts new items and refreshes the summary of every existing Homebrew item. Metadata comes from `internal/packages.<bottle_tag>.jws.json` (Homebrew ≥ 7: one payload with `formulae` and `casks` maps keyed by name; the license is a DSL rendered back to an SPDX expression; `:build`/`:test` dependencies are dropped). When that file is missing or unparseable it falls back to the legacy `formula.jws.json` / `cask.jws.json` arrays (Homebrew 6), still supported for now.
-- **Config watcher** (`src/bin/daemon.rs`): watches `config.toml` for modifications (FSEvents). On change, reloads the config, updates the shared `Arc<Mutex<feeds>>`, and calls `Notify::notify_one()` to wake the RSS poller immediately — bypassing the sleep interval.
+- **RSS poller** (`src/rss.rs`) — fetches every enabled feed, then waits for the poll
+  interval. Saving `config.toml` cuts the wait short, so a feed just added is fetched at
+  once, along with the others.
+- **Homebrew watcher** (`src/brew.rs`) — watches Homebrew's lists of package names in its
+  local cache, which `brew update` rewrites. When they change, it works out which packages
+  are new, describes them from the metadata Homebrew already downloaded (description,
+  version, license, homepage, dependencies), stores them, and refreshes the description of
+  every Homebrew item already stored. It reads nothing from the network. When the lists
+  are missing, or look nothing like the previous ones (more than 1,000 new names at once),
+  it reports nothing rather than flooding the list. Both Homebrew 7's cache format and,
+  for now, Homebrew 6's are read.
+- **Config watcher** (`src/bin/daemon.rs`, `src/config.rs`) — rereads `config.toml` when
+  it is saved and hands the new feed list to the RSS poller.
 
-The RSS poller and config watcher share state via `Arc<Mutex<Vec<FeedConfig>>>` + `Arc<Notify>`. The Brew watcher writes directly to SQLite with no shared state with the others.
+The jobs fail independently. Without a Homebrew cache the watcher stops, says so in the
+log, and RSS goes on. The RSS poller only stops on a fatal error; the daemon then exits
+with an error, so that `brew services` restarts it.
 
-The tasks fail independently. When the Brew watcher stops (no Homebrew cache, or one without its names files), the daemon logs it and RSS keeps running. When the RSS poller stops, which only a fatal error does, the daemon exits with status 1, so that launchd / `brew services` restarts it.
+## Terminal UI
 
-## TUI
+The UI (`src/bin/tui.rs`, its events in `src/events.rs`) reacts to three things: a key
+press, a 5-second timer that reloads from the database, and a faster tick that keeps the
+screen current (relative dates, highlights).
 
-`src/bin/tui.rs` runs a `tokio::main` event loop consuming a `tokio::sync::mpsc` channel:
+Its state rules — what a reload changes, what the sidebar lists, which item stays
+selected, how filters combine — live in the shared library (`src/app.rs`), apart from
+drawing (`src/ui.rs`) and from the terminal, so they can be tested on their own and could
+serve another front end.
 
-- **Input task** (OS thread): crossterm keyboard events → `AppEvent::Terminal`
-- **DbPoll timer** (tokio task): fires every 5s → `AppEvent::DbPoll`
-- **Tick timer** (tokio task): fires every 200ms → `AppEvent::Tick` for smooth rendering
+### Filtering
 
-`App` state (`src/app.rs`) holds all UI state. Source filtering is applied in-memory inside `filtered_items()` — all items are always loaded from the DB without a source filter, so sidebar counts remain accurate for all sources simultaneously.
+Every item is loaded on each reload, whatever the filter; filtering by source, by text and
+hiding sources happens in memory. That keeps each source's count in the sidebar right
+while the list shows only one of them. Source filters and hidden sources last for the
+session only.
 
-## Source filtering
+Feeds removed from `config.toml` disappear from the UI at the next reload, but their items
+stay in the database: a typo in the config must not erase history, and adding the feed
+back brings them back. While `config.toml` is missing or does not parse — an editor
+halfway through saving it — the UI keeps the last feed list it read.
 
-`App.source_filter: Option<String>` is applied in `filtered_items()`. Hidden sources (`App.hidden_sources: HashSet<String>`) are also filtered there. Both are session-only (not persisted).
+### New-item highlight
 
-Feeds removed from `config.toml` are dropped earlier, in `App::apply_reload` (`src/app.rs`), which takes what `Reload::read` got from the DB: `App.configured_feeds` holds the `[[feeds]]` names, reread from `config.toml` on every `DbPoll` (`reread_feed_names`: the last good set is kept while the file is missing, empty or does not parse — an editor saving it). RSS items, sidebar entries and `source_counts` outside it are removed from what the TUI holds, never from the DB; built-in sources are kept. `apply_highlights` runs before that, so a feed added back does not flash its old items as new. A `source_filter` on a source that is no longer listed is cleared.
+When a reload brings items the UI had not loaded before, their sources flash in the
+sidebar for a moment. "New" is decided from the order items were stored in, never from
+counts, which reading an item or showing read items also changes. Items already there at
+startup are not new.
 
-## Highlight detection
+## Data
 
-After each reload, the sources of the items whose id is above `App.last_seen_id` (the highest id loaded before) are marked in `App.highlight_sources: HashMap<String, Instant>`. Item ids come from `AUTOINCREMENT`, so they only grow and are never reused: a raised count from `u` or a read item meanwhile cannot fake or hide a new one. The sidebar displays them with a distinct color for `HIGHLIGHT_DURATION_MS` (1500ms). The first load is skipped (`last_seen_id` is `None` until then: startup, not new items).
-
-The sidebar's `(unread/total)` counts come from `Db::source_counts`, a `GROUP BY` over the whole table, not from the loaded items, which lack the read ones when they are hidden.
-
-## Database
-
-Single SQLite file at `~/Library/Application Support/ma-veille/ma-veille.db`.
-
-Schema: one `items` table with `guid` UNIQUE for deduplication. Two indexes: `read` and `fetched_at DESC`.
-
-Config and DB paths are resolved via `directories::ProjectDirs::from("", "", "ma-veille")`. The Homebrew cache path uses `directories::BaseDirs::new().cache_dir()`.
+One local database (`src/db.rs`) holds the items (`src/models.rs`), each with a unique key
+(a feed item's id, or the Homebrew package name and kind) so that nothing is stored twice.
+Configuration lives in `config.toml`. Both sit in the platform's application data
+directory; the Homebrew cache is only ever read.
