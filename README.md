@@ -44,8 +44,6 @@ No account, no cloud, no sync — everything stays on your machine.
 
 ## Install
 
-Installed 0.2.0 or earlier with `./setup.sh`? Follow [Moving from `setup.sh`](docs/installation.md#moving-from-setupsh) first, or two daemons will run.
-
 ```sh
 brew tap antoinejt/ma-veille
 brew trust --formula antoinejt/ma-veille/ma-veille
@@ -60,8 +58,7 @@ brew services start ma-veille
 ma-veille
 ```
 
-See [docs/installation.md](docs/installation.md) for the config file, logs, upgrades, and
-moving from the old `setup.sh` install.
+See [docs/installation.md](docs/installation.md) for the config file, logs and upgrades.
 
 ## Development
 
