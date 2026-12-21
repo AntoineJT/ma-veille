@@ -66,6 +66,13 @@ async fn main() -> Result<()> {
 
     let theme = ThemeMode::from(config.app.theme.as_str());
     let mut app = App::new(config.app.show_read, theme);
+    // Terminals with 24-bit color say so in COLORTERM; the others get the nearest
+    // of the 256 xterm colors, which RGB sequences would otherwise garble.
+    app.true_color = matches!(
+        std::env::var("COLORTERM").as_deref(),
+        Ok("truecolor" | "24bit")
+    );
+    app.palette = Palette::for_terminal(theme, app.true_color);
     app.configured_feeds = Some(configured_feed_names(&config));
 
     // Initial load
@@ -343,7 +350,7 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
         }
         KeyCode::Char('T') => {
             app.theme = app.theme.toggle();
-            app.palette = Palette::from(app.theme);
+            app.palette = Palette::for_terminal(app.theme, app.true_color);
         }
         KeyCode::Char('d') => {
             app.relative_dates = !app.relative_dates;
@@ -1520,5 +1527,64 @@ mod tests {
         // A saved file with no feed left is a real removal, not a save in progress.
         std::fs::write(&path, "[app]\ntheme = \"default\"\n").unwrap();
         assert_eq!(reread_feed_names(&path), Some(Default::default()));
+    }
+
+    // Regression: the screen kept the terminal's background and default text color,
+    // so a theme meant for a light background was drawn on a dark one, and the
+    // reverse. Every cell, popups included, now carries the theme's colors.
+    #[test]
+    fn every_theme_paints_every_cell_including_popups() {
+        use ratatui::style::Color;
+        let db = db_with_titles(&["one", "two"]);
+        for theme in [
+            ThemeMode::Dark,
+            ThemeMode::Light,
+            ThemeMode::Nineties,
+            ThemeMode::Neon,
+        ] {
+            for popup in ["none", "help", "add feed"] {
+                let mut app = App::new(true, theme);
+                reload_items(&db, &mut app);
+                match popup {
+                    "help" => app.show_help = true,
+                    "add feed" => {
+                        press(&mut app, &db, KeyCode::Char('+'));
+                    }
+                    _ => {}
+                }
+                let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
+                terminal.draw(|f| ui::draw(f, &mut app)).unwrap();
+                let inherited = terminal
+                    .backend()
+                    .buffer()
+                    .content()
+                    .iter()
+                    .filter(|c| c.bg == Color::Reset || c.fg == Color::Reset)
+                    .count();
+                assert_eq!(
+                    inherited, 0,
+                    "{theme:?}, {popup}: cells with the terminal's colors"
+                );
+            }
+        }
+    }
+
+    // Regression: an unfocused panel's title took the border's color, a pale gray
+    // on the light themes that was barely readable.
+    #[test]
+    fn unfocused_panel_titles_use_the_text_color() {
+        let db = db_with_titles(&["one"]);
+        for theme in [ThemeMode::Light, ThemeMode::Neon] {
+            let mut app = App::new(true, theme);
+            reload_items(&db, &mut app);
+            let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
+            terminal.draw(|f| ui::draw(f, &mut app)).unwrap();
+            let buffer = terminal.backend().buffer();
+            let row: Vec<String> = (0..100)
+                .map(|x| buffer[(x, 0)].symbol().to_string())
+                .collect();
+            let x = row.windows(6).position(|w| w.concat() == "Detail").unwrap() as u16;
+            assert_eq!(buffer[(x, 0)].fg, app.palette.fg, "{theme:?}");
+        }
     }
 }

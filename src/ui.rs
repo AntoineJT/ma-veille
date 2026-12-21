@@ -14,6 +14,7 @@ use crate::models::SourceKind;
 
 pub fn draw(f: &mut Frame, app: &mut App) {
     let area = f.area();
+    paint(f, app, area);
 
     // Outer vertical split: main area + status bar
     let vertical = Layout::default()
@@ -44,11 +45,28 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     }
 }
 
+/// Fills `area` with the theme's background and text color, which every widget drawn
+/// on top keeps unless it sets its own: the terminal's colors are never shown.
+fn paint(f: &mut Frame, app: &App, area: Rect) {
+    let base = Style::default().bg(app.palette.bg).fg(app.palette.fg);
+    f.render_widget(Block::default().style(base), area);
+}
+
+/// A focused panel's title takes the accent of its border; an unfocused one stays in
+/// the text color, the border being drawn in a color too faint for text.
+fn title_style(app: &App, pane: Focus) -> Style {
+    if app.focus == pane {
+        Style::default().fg(app.palette.focused_border)
+    } else {
+        Style::default().fg(app.palette.fg)
+    }
+}
+
 fn border_style(app: &App, pane: Focus) -> Style {
     if app.focus == pane {
         Style::default().fg(app.palette.focused_border)
     } else {
-        Style::default()
+        Style::default().fg(app.palette.border_fg)
     }
 }
 
@@ -56,7 +74,8 @@ fn draw_sources(f: &mut Frame, app: &mut App, area: Rect) {
     let block = Block::default()
         .title(" Sources ")
         .borders(Borders::ALL)
-        .border_style(border_style(app, Focus::Sources));
+        .border_style(border_style(app, Focus::Sources))
+        .title_style(title_style(app, Focus::Sources));
 
     // Counted by the database over every item: the loaded list lacks the read ones
     // when they are hidden.
@@ -157,7 +176,8 @@ fn draw_items(f: &mut Frame, app: &mut App, area: Rect) {
             " Items ".to_string()
         })
         .borders(Borders::ALL)
-        .border_style(border_style(app, Focus::Items));
+        .border_style(border_style(app, Focus::Items))
+        .title_style(title_style(app, Focus::Items));
 
     let unread_dot_color = app.palette.unread_dot;
     let read_fg = app.palette.read_fg;
@@ -224,7 +244,8 @@ fn draw_detail(f: &mut Frame, app: &mut App, area: Rect) {
     let block = Block::default()
         .title(" Detail ")
         .borders(Borders::ALL)
-        .border_style(border_style(app, Focus::Detail));
+        .border_style(border_style(app, Focus::Detail))
+        .title_style(title_style(app, Focus::Detail));
 
     let Some(item) = app.selected_item() else {
         f.render_widget(Paragraph::new("No item selected").block(block), area);
@@ -470,6 +491,7 @@ fn draw_help(f: &mut Frame, app: &mut App, area: Rect) {
     }
 
     f.render_widget(Clear, popup_area);
+    paint(f, app, popup_area);
     f.render_widget(
         Paragraph::new(Text::from(lines))
             .block(block)
@@ -564,6 +586,7 @@ fn draw_add_feed(f: &mut Frame, app: &App, area: Rect) {
         .border_style(Style::default().fg(app.palette.focused_border));
 
     f.render_widget(Clear, popup_area);
+    paint(f, app, popup_area);
     f.render_widget(Paragraph::new(Text::from(lines)).block(block), popup_area);
 }
 
