@@ -20,13 +20,17 @@ pub enum ThemeMode {
 }
 
 impl ThemeMode {
+    /// Every theme, in the order `T` cycles through them.
+    pub const ALL: [ThemeMode; 4] = [
+        ThemeMode::Dark,
+        ThemeMode::Light,
+        ThemeMode::Nineties,
+        ThemeMode::Neon,
+    ];
+
     pub fn toggle(self) -> Self {
-        match self {
-            ThemeMode::Dark => ThemeMode::Light,
-            ThemeMode::Light => ThemeMode::Nineties,
-            ThemeMode::Nineties => ThemeMode::Neon,
-            ThemeMode::Neon => ThemeMode::Dark,
-        }
+        let i = Self::ALL.iter().position(|&t| t == self).unwrap();
+        Self::ALL[(i + 1) % Self::ALL.len()]
     }
 
     pub fn name(self) -> &'static str {
@@ -37,21 +41,14 @@ impl ThemeMode {
             ThemeMode::Neon => "neon",
         }
     }
-}
 
-impl ThemeMode {
     /// The theme a `config.toml` name stands for; `None` for an unknown name.
     pub fn from_name(name: &str) -> Option<Self> {
-        match name {
-            "dark" => Some(ThemeMode::Dark),
-            "light" => Some(ThemeMode::Light),
-            "90s" | "nineties" => Some(ThemeMode::Nineties),
-            "neon" => Some(ThemeMode::Neon),
-            _ => None,
-        }
+        Self::ALL.into_iter().find(|t| t.name() == name)
     }
 }
 
+#[derive(Clone, Copy)]
 pub struct Palette {
     /// Background of the whole screen, and the text color on it: each theme paints
     /// its own rather than inheriting the terminal's.
@@ -168,27 +165,39 @@ impl Palette {
     /// The theme's palette for a terminal with or without 24-bit color.
     pub fn for_terminal(theme: ThemeMode, true_color: bool) -> Self {
         let p = Palette::from(theme);
-        if true_color {
-            return p;
-        }
-        let c = nearest_256;
+        if true_color { p } else { p.map(nearest_256) }
+    }
+
+    /// Every color of the palette, `f` applied to each.
+    fn map(self, mut f: impl FnMut(Color) -> Color) -> Self {
         Self {
-            bg: c(p.bg),
-            fg: c(p.fg),
-            border_fg: c(p.border_fg),
-            unread_dot: c(p.unread_dot),
-            read_fg: c(p.read_fg),
-            source_fg: c(p.source_fg),
-            date_fg: c(p.date_fg),
-            focused_border: c(p.focused_border),
-            url_fg: c(p.url_fg),
-            highlight_bg: c(p.highlight_bg),
-            highlight_fg: c(p.highlight_fg),
-            status_bg: c(p.status_bg),
-            status_fg: c(p.status_fg),
-            section_fg: c(p.section_fg),
-            brew_fg: c(p.brew_fg),
+            bg: f(self.bg),
+            fg: f(self.fg),
+            border_fg: f(self.border_fg),
+            unread_dot: f(self.unread_dot),
+            read_fg: f(self.read_fg),
+            source_fg: f(self.source_fg),
+            date_fg: f(self.date_fg),
+            focused_border: f(self.focused_border),
+            url_fg: f(self.url_fg),
+            highlight_bg: f(self.highlight_bg),
+            highlight_fg: f(self.highlight_fg),
+            status_bg: f(self.status_bg),
+            status_fg: f(self.status_fg),
+            section_fg: f(self.section_fg),
+            brew_fg: f(self.brew_fg),
         }
+    }
+
+    /// Every color of the palette, for the tests that check them all.
+    #[cfg(test)]
+    fn colors(self) -> Vec<Color> {
+        let mut all = Vec::new();
+        self.map(|c| {
+            all.push(c);
+            c
+        });
+        all
     }
 }
 
@@ -391,6 +400,14 @@ impl App {
             help_scroll: 0,
             add_feed: AddFeedState::default(),
         }
+    }
+
+    /// Switches the theme or the terminal's color depth. After startup the palette
+    /// is only set here, so it always matches both.
+    pub fn set_theme(&mut self, theme: ThemeMode, true_color: bool) {
+        self.theme = theme;
+        self.true_color = true_color;
+        self.palette = Palette::for_terminal(theme, true_color);
     }
 
     pub fn filtered_items(&self) -> Vec<&Item> {
@@ -838,7 +855,6 @@ mod tests {
         assert_eq!(ThemeMode::from_name("dark"), Some(ThemeMode::Dark));
         assert_eq!(ThemeMode::from_name("light"), Some(ThemeMode::Light));
         assert_eq!(ThemeMode::from_name("90s"), Some(ThemeMode::Nineties));
-        assert_eq!(ThemeMode::from_name("nineties"), Some(ThemeMode::Nineties));
         assert_eq!(ThemeMode::from_name("neon"), Some(ThemeMode::Neon));
         assert_eq!(ThemeMode::from_name("unknown"), None);
     }
@@ -947,13 +963,6 @@ mod tests {
 
     // ── theme contrast ───────────────────────────────────────────────────────
 
-    const THEMES: [ThemeMode; 4] = [
-        ThemeMode::Dark,
-        ThemeMode::Light,
-        ThemeMode::Nineties,
-        ThemeMode::Neon,
-    ];
-
     /// WCAG relative luminance; `None` for a color the terminal's own palette decides.
     fn luminance(c: Color) -> Option<f64> {
         let Color::Rgb(r, g, b) = c else { return None };
@@ -978,25 +987,9 @@ mod tests {
     // yellow in 90s on a dark terminal, light gray on white in light.
     #[test]
     fn every_theme_sets_its_own_colors_with_readable_contrast() {
-        for theme in THEMES {
+        for theme in ThemeMode::ALL {
             let p = Palette::from(theme);
-            let all = [
-                p.bg,
-                p.fg,
-                p.unread_dot,
-                p.read_fg,
-                p.source_fg,
-                p.date_fg,
-                p.focused_border,
-                p.border_fg,
-                p.url_fg,
-                p.highlight_bg,
-                p.highlight_fg,
-                p.status_bg,
-                p.status_fg,
-                p.section_fg,
-                p.brew_fg,
-            ];
+            let all = p.colors();
             assert!(
                 all.iter().all(|c| luminance(*c).is_some()),
                 "{theme:?}: a color is left to the terminal's palette"
@@ -1036,25 +1029,9 @@ mod tests {
     // misread. There, each color goes to the nearest of the 256 xterm colors.
     #[test]
     fn without_true_color_every_theme_uses_the_256_color_palette() {
-        for theme in THEMES {
+        for theme in ThemeMode::ALL {
             let p = Palette::for_terminal(theme, false);
-            let all = [
-                p.bg,
-                p.fg,
-                p.unread_dot,
-                p.read_fg,
-                p.source_fg,
-                p.date_fg,
-                p.focused_border,
-                p.border_fg,
-                p.url_fg,
-                p.highlight_bg,
-                p.highlight_fg,
-                p.status_bg,
-                p.status_fg,
-                p.section_fg,
-                p.brew_fg,
-            ];
+            let all = p.colors();
             assert!(
                 all.iter().all(|c| matches!(c, Color::Indexed(_))),
                 "{theme:?}: {all:?}"

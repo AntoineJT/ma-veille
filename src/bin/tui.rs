@@ -4,10 +4,7 @@ use anyhow::Result;
 use crossterm::event::{KeyCode, KeyModifiers};
 use ma_veille::models::SourceKind;
 use ma_veille::{
-    app::{
-        AddFeedField, AddFeedState, App, Focus, HIGHLIGHT_DURATION_MS, Palette, SidebarEntry,
-        ThemeMode,
-    },
+    app::{AddFeedField, AddFeedState, App, Focus, HIGHLIGHT_DURATION_MS, SidebarEntry, ThemeMode},
     config::{self, Config},
     db::Db,
     events::{AppEvent, spawn_input_task},
@@ -69,11 +66,11 @@ async fn main() -> Result<()> {
     app.status_message = theme_warning;
     // Terminals with 24-bit color say so in COLORTERM; the others get the nearest
     // of the 256 xterm colors, which RGB sequences would otherwise garble.
-    app.true_color = matches!(
+    let true_color = matches!(
         std::env::var("COLORTERM").as_deref(),
         Ok("truecolor" | "24bit")
     );
-    app.palette = Palette::for_terminal(theme, app.true_color);
+    app.set_theme(theme, true_color);
     app.configured_feeds = Some(configured_feed_names(&config));
 
     // Initial load
@@ -120,7 +117,6 @@ async fn run_loop(
     Ok(())
 }
 
-/// Every feed of the config, enabled or not: a disabled feed is paused, not removed.
 /// The theme named in config.toml, or dark with a message for the status bar when
 /// the name is unknown: a typo must not pass for a choice.
 fn configured_theme(name: &str) -> (ThemeMode, Option<String>) {
@@ -129,12 +125,14 @@ fn configured_theme(name: &str) -> (ThemeMode, Option<String>) {
         None => (
             ThemeMode::Dark,
             Some(format!(
-                "Unknown theme \"{name}\" in config.toml, using dark (dark | light | 90s | neon)"
+                "Unknown theme \"{name}\" in config.toml, using dark ({})",
+                ThemeMode::ALL.map(ThemeMode::name).join(" | ")
             )),
         ),
     }
 }
 
+/// Every feed of the config, enabled or not: a disabled feed is paused, not removed.
 fn configured_feed_names(config: &Config) -> std::collections::HashSet<String> {
     config.feeds.iter().map(|f| f.name.clone()).collect()
 }
@@ -362,8 +360,7 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
             reload_items(db, app);
         }
         KeyCode::Char('T') => {
-            app.theme = app.theme.toggle();
-            app.palette = Palette::for_terminal(app.theme, app.true_color);
+            app.set_theme(app.theme.toggle(), app.true_color);
         }
         KeyCode::Char('d') => {
             app.relative_dates = !app.relative_dates;
@@ -1549,12 +1546,7 @@ mod tests {
     fn every_theme_paints_every_cell_including_popups() {
         use ratatui::style::Color;
         let db = db_with_titles(&["one", "two"]);
-        for theme in [
-            ThemeMode::Dark,
-            ThemeMode::Light,
-            ThemeMode::Nineties,
-            ThemeMode::Neon,
-        ] {
+        for theme in ThemeMode::ALL {
             for popup in ["none", "help", "add feed"] {
                 let mut app = App::new(true, theme);
                 reload_items(&db, &mut app);
