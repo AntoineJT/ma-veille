@@ -162,6 +162,15 @@ pub enum Focus {
     Detail,
 }
 
+/// The Detail panel's summary as last converted to text, with what it was converted
+/// from: the panel is drawn several times a second, and an HTML summary of 40 KB takes
+/// milliseconds to lay out.
+pub struct RenderedSummary {
+    pub summary: String,
+    pub width: usize,
+    pub text: String,
+}
+
 pub struct App {
     pub items: Vec<Item>,
     pub rss_sources: Vec<String>,
@@ -183,6 +192,8 @@ pub struct App {
     /// Highest item id loaded so far; `None` until the first load. Ids only grow, so an
     /// item above it is new, whatever the read filter or the counts did meanwhile.
     pub last_seen_id: Option<i64>,
+    /// Cache of the selected item's summary text, see [`RenderedSummary`].
+    pub rendered_summary: std::cell::RefCell<Option<RenderedSummary>>,
     /// Per source: (unread, total) over the whole database, for the sidebar
     pub source_counts: HashMap<String, (usize, usize)>,
     /// Sources excluded from the items list (session-only, highlight still applies)
@@ -287,6 +298,7 @@ impl App {
             relative_dates: true,
             highlight_sources: HashMap::new(),
             last_seen_id: None,
+            rendered_summary: std::cell::RefCell::new(None),
             source_counts: HashMap::new(),
             hidden_sources: HashSet::new(),
             configured_feeds: None,

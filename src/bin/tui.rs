@@ -885,7 +885,10 @@ mod tests {
     /// An in-memory DB holding one item whose summary is `lines` numbered lines.
     fn db_with_long_summary(lines: usize) -> Db {
         let db = Db::open_in_memory().unwrap();
-        let summary: Vec<String> = (1..=lines).map(|i| format!("summary line {i}")).collect();
+        // RSS summaries are HTML: a line break is <br>, a bare newline is a space.
+        let summary: Vec<String> = (1..=lines)
+            .map(|i| format!("summary line {i}<br>"))
+            .collect();
         db.insert_item_if_new(&Item {
             id: 0,
             guid: "long".to_string(),
@@ -907,6 +910,35 @@ mod tests {
         press(&mut app, db, KeyCode::Tab); // Items → Detail
         assert_eq!(app.focus, Focus::Detail);
         app
+    }
+
+    fn screen(app: &mut App) -> String {
+        let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
+        terminal.draw(|f| ui::draw(f, app)).unwrap();
+        terminal
+            .backend()
+            .buffer()
+            .content()
+            .iter()
+            .map(|c| c.symbol())
+            .collect()
+    }
+
+    // Regression: the selected summary went through html2text on every frame (at
+    // least five a second, idle), milliseconds each for a 40 KB issue with tables.
+    #[test]
+    fn summary_text_is_converted_once_per_summary_and_width() {
+        let db = db_with_long_summary(3);
+        let mut app = loaded_app(&db);
+        screen(&mut app);
+        if let Some(cached) = app.rendered_summary.borrow_mut().as_mut() {
+            cached.text = "REUSED-TEXT".to_string();
+        }
+        assert!(screen(&mut app).contains("REUSED-TEXT"), "converted again");
+
+        // A summary the daemon refreshed under the same id is converted anew.
+        app.items[0].summary = Some("<p>fresh text</p>".to_string());
+        assert!(screen(&mut app).contains("fresh text"));
     }
 
     // Regression: j in the Detail panel raised detail_scroll with no upper
@@ -1432,6 +1464,43 @@ mod tests {
         .unwrap();
         let names = configured_feed_names(&config);
         assert!(names.contains("On") && names.contains("Off"));
+    }
+
+    // ── feed text reaching the terminal ──────────────────────────────────────
+
+    // Titles and links are stored as the feed sent them; what keeps an escape
+    // sequence (ESC, BEL, the 8-bit CSI) in a title off the terminal is ratatui,
+    // which drops graphemes holding a control character when it builds spans and
+    // writes the buffer. This guards that assumption across ratatui upgrades.
+    #[test]
+    fn feed_titles_and_links_carry_no_control_characters_to_the_screen() {
+        let db = Db::open_in_memory().unwrap();
+        db.insert_item_if_new(&Item {
+            id: 0,
+            guid: "evil".to_string(),
+            source_name: "A".to_string(),
+            title: "Evil \u{1b}]52;c;Zm9v\u{7} title \u{9b}31m".to_string(),
+            url: Some("https://example.com/\u{1b}[2J".to_string()),
+            summary: None,
+            published_at: None,
+            fetched_at: chrono::Utc::now(),
+            read: false,
+            kind: SourceKind::Rss,
+        })
+        .unwrap();
+        let mut app = loaded_app(&db);
+        let mut terminal = Terminal::new(TestBackend::new(120, 30)).unwrap();
+        terminal.draw(|f| ui::draw(f, &mut app)).unwrap();
+        let cells: String = terminal
+            .backend()
+            .buffer()
+            .content()
+            .iter()
+            .map(|c| c.symbol())
+            .collect();
+        let bad: Vec<char> = cells.chars().filter(|c| c.is_control()).collect();
+        assert!(bad.is_empty(), "control characters on screen: {bad:?}");
+        assert!(cells.contains("Evil"), "the title is still shown");
     }
 
     // Regression: while an editor saved config.toml (file renamed away, or truncated

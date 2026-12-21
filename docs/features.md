@@ -76,7 +76,9 @@ Shows full metadata for the selected item: title, source type (RSS / Homebrew), 
 
 For Homebrew items, the summary contains: description, version, license (formulas only), homepage, and dependencies (formulas only).
 
-For RSS items, the summary is the item's `<description>` field stripped of HTML. Some feeds (e.g. the official HN RSS) provide very little content in that field.
+For RSS items, the summary is the item's `<description>` field converted from HTML to plain text: paragraphs, line breaks and list items keep their own lines, entities such as `&amp;` show as their character, and links show their text only (the item's own URL is in the panel header). Some feeds (e.g. the official HN RSS) provide very little content in that field.
+
+Summaries never carry control characters: feed text cannot send escape sequences to the terminal.
 
 ---
 

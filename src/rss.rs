@@ -12,8 +12,13 @@ use tokio::sync::Notify;
 use crate::config::FeedConfig;
 use crate::db::Db;
 use crate::models::{Item, SourceKind};
+use feed_rs::model::FeedType;
 
-fn feed_item_to_item(entry: &feed_rs::model::Entry, feed_name: &str) -> Item {
+fn feed_item_to_item(entry: &feed_rs::model::Entry, feed_type: &FeedType, feed_name: &str) -> Item {
+    // feed-rs says text/plain for what is plain text in Atom (`type="text"`) and JSON
+    // Feed (`summary`, `content_text`), but also for every RSS 1.0 description, which
+    // holds HTML in practice: only the first two are escaped.
+    let typed = matches!(feed_type, FeedType::Atom | FeedType::JSON);
     let now = Utc::now();
     let title = entry
         .title
@@ -26,8 +31,17 @@ fn feed_item_to_item(entry: &feed_rs::model::Entry, feed_name: &str) -> Item {
     let summary = entry
         .summary
         .as_ref()
-        .map(|s| s.content.clone())
-        .or_else(|| entry.content.as_ref().and_then(|c| c.body.clone()));
+        .map(|s| {
+            as_html(
+                &s.content,
+                typed && s.content_type.ty() == "text" && s.content_type.subty() == "plain",
+            )
+        })
+        .or_else(|| {
+            let c = entry.content.as_ref()?;
+            let plain = typed && c.content_type.ty() == "text" && c.content_type.subty() == "plain";
+            Some(as_html(c.body.as_deref()?, plain))
+        });
 
     let published_at = entry
         .published
@@ -48,6 +62,19 @@ fn feed_item_to_item(entry: &feed_rs::model::Entry, feed_name: &str) -> Item {
     }
 }
 
+/// Summaries are stored and shown as HTML. A plain-text one (Atom `type="text"`, the
+/// default there, or JSON Feed `summary` and `content_text`) is escaped and its line breaks kept, so
+/// it reads as written rather than as a single line with its `<…>` taken for tags.
+fn as_html(text: &str, plain: bool) -> String {
+    if !plain {
+        return text.to_string();
+    }
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('\n', "<br>")
+}
+
 pub async fn poll_once(feed: &FeedConfig, client: &Client) -> Result<Vec<Item>> {
     let bytes = client
         .get(&feed.url)
@@ -62,7 +89,7 @@ pub async fn poll_once(feed: &FeedConfig, client: &Client) -> Result<Vec<Item>> 
     let items = feed_data
         .entries
         .iter()
-        .map(|e| feed_item_to_item(e, &feed.name))
+        .map(|e| feed_item_to_item(e, &feed_data.feed_type, &feed.name))
         .collect();
 
     Ok(items)
@@ -263,5 +290,54 @@ mod tests {
         ];
         let mut known: HashSet<String> = current.iter().map(|f| f.url.clone()).collect();
         assert!(take_new_feeds(&current, &mut known).is_empty());
+    }
+
+    fn entries(feed: &str) -> Vec<Item> {
+        let parsed = feed_rs::parser::parse(feed.as_bytes()).unwrap();
+        parsed
+            .entries
+            .iter()
+            .map(|e| feed_item_to_item(e, &parsed.feed_type, "F"))
+            .collect()
+    }
+
+    // Regression: summaries are shown as HTML since 0.3.0, so a plain-text summary
+    // (Atom type="text", the default) lost its line breaks, and text that looks like
+    // a tag (`Vec<T>`) vanished.
+    #[test]
+    fn plain_text_summary_is_stored_as_html_that_shows_it_as_written() {
+        let items = entries(
+            r#"<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>F</title><id>f</id><updated>2026-12-01T00:00:00Z</updated>
+            <entry><id>e1</id><title>t</title><updated>2026-12-01T00:00:00Z</updated>
+            <summary type="text">Changes:
+- Vec&lt;T&gt; &amp; co
+- fix B</summary></entry>
+            <entry><id>e2</id><title>t</title><updated>2026-12-01T00:00:00Z</updated>
+            <summary type="html">&lt;p&gt;kept &lt;b&gt;as&lt;/b&gt; html&lt;/p&gt;</summary></entry></feed>"#,
+        );
+        assert_eq!(
+            items[0].summary.as_deref(),
+            Some("Changes:<br>- Vec&lt;T&gt; &amp; co<br>- fix B")
+        );
+        assert_eq!(
+            items[1].summary.as_deref(),
+            Some("<p>kept <b>as</b> html</p>")
+        );
+    }
+
+    // Regression: feed-rs types every RSS 1.0 <description> as text/plain, though
+    // these feeds put HTML there; escaping it showed the tags as text.
+    #[test]
+    fn rss1_description_is_kept_as_html() {
+        let items = entries(
+            r#"<?xml version="1.0"?><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/">
+            <channel rdf:about="f"><title>F</title><link>https://f</link><description>d</description></channel>
+            <item rdf:about="https://f/1"><title>t</title><link>https://f/1</link>
+            <description>&lt;p&gt;Hello &lt;b&gt;world&lt;/b&gt;&lt;/p&gt;</description></item></rdf:RDF>"#,
+        );
+        assert_eq!(
+            items[0].summary.as_deref(),
+            Some("<p>Hello <b>world</b></p>")
+        );
     }
 }
