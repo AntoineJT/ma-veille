@@ -11,13 +11,25 @@ Installed ma-veille 0.2.0 or earlier with `./setup.sh`? Do the steps in [Moving 
 
 ```sh
 brew tap antoinejt/ma-veille
+brew trust --formula antoinejt/ma-veille/ma-veille
 brew install ma-veille
 brew services start ma-veille
 ```
 
-The formula builds both binaries from source (Homebrew installs Rust for the build), puts `ma-veille` and `ma-veille-daemon` on your `PATH`, and `brew services` registers the daemon as a launchd agent that starts at login.
+Homebrew loads formulae from a tap outside its own only once you trust them: `brew trust` trusts this formula alone, not the whole tap. The formula builds both binaries from source (Homebrew installs Rust for the build), puts `ma-veille` and `ma-veille-daemon` on your `PATH`, and `brew services` registers the daemon as a launchd agent that starts at login.
 
 To install the latest commit of `main` instead of the latest release, use `brew install --HEAD ma-veille`.
+
+### With a Brewfile
+
+If you manage Homebrew with a `Brewfile` and `brew bundle`, add:
+
+```ruby
+tap "antoinejt/ma-veille"
+brew "antoinejt/ma-veille/ma-veille", trusted: true, restart_service: :changed
+```
+
+`trusted: true` does what `brew trust` does above. It needs the formula's full name, with its tap: on `brew "ma-veille"` it is ignored without a warning, and the install fails as untrusted. To keep the short name, trust the tap instead, which trusts every formula in it: `tap "antoinejt/ma-veille", trusted: true`. `restart_service: :changed` starts the daemon when `brew bundle` installs ma-veille, and restarts it when an upgrade changes it, so the new version runs. Add `start_service: true` as well to have `brew bundle` start it again whenever it finds it stopped.
 
 ## Configure
 

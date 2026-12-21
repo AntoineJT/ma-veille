@@ -48,11 +48,12 @@ Installed 0.2.0 or earlier with `./setup.sh`? Follow [Moving from `setup.sh`](do
 
 ```sh
 brew tap antoinejt/ma-veille
+brew trust --formula antoinejt/ma-veille/ma-veille
 brew install ma-veille
 brew services start ma-veille
 ```
 
-The formula builds from source, puts `ma-veille` and `ma-veille-daemon` on your `PATH`, and
+`brew trust` lets Homebrew load this formula, which comes from a tap outside its own. The formula builds from source, puts `ma-veille` and `ma-veille-daemon` on your `PATH`, and
 `brew services` runs the daemon at login. Then run:
 
 ```sh
