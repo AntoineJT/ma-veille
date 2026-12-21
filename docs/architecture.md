@@ -18,12 +18,29 @@ The two never talk to each other: the database is their only link. Either can be
 restarted or upgraded without the other noticing, and the UI shows whatever the daemon
 stored while it was closed.
 
-```
-brew update        →  Homebrew's cache changes   →  daemon  →  database
-RSS feeds          →  polled at an interval      →  daemon  →  database
-config.toml saved  →  the daemon rereads it      →  daemon polls the feeds now
-                                                                ↓
-                                                     ma-veille (reads every 5 s)
+```mermaid
+flowchart LR
+    you(["You"])
+    feeds["RSS / Atom feeds"]
+    brew[("Homebrew's local cache")]
+    config["config.toml"]
+
+    subgraph mv["ma-veille"]
+        daemon["ma-veille-daemon<br/>background service"]
+        db[("Local database")]
+        tui["ma-veille<br/>terminal UI"]
+    end
+
+    feeds -->|"fetched at the poll interval"| daemon
+    brew -->|"watched, rewritten by brew update"| daemon
+    config -->|"reread when saved"| daemon
+    config -->|"feed list, at each reload"| tui
+    daemon -->|"new items, descriptions"| db
+    db -->|"read every 5 s"| tui
+    tui -->|"read / unread"| db
+    you -->|"keys"| tui
+    you -.->|"brew update, edits"| brew
+    you -.-> config
 ```
 
 ## Daemon
