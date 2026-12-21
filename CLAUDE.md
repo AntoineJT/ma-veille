@@ -11,7 +11,10 @@ cargo check                          # fast type-check without linking
 cargo test                           # run all tests
 cargo run --bin ma-veille-daemon     # run the background daemon
 cargo run --bin ma-veille            # run the TUI
+cargo run --example screenshots      # redraw the README screenshots (-- --check: compare only)
 ```
+
+After a change to what the TUI draws (layout, panels, themes), redraw the screenshots and look at them before committing: the release gate fails while they are stale.
 
 Config is read from `~/Library/Application Support/ma-veille/config.toml`. Copy `config.toml` (gitignored) from the repo root there when testing locally. The DB is created automatically at `~/Library/Application Support/ma-veille/ma-veille.db`.
 

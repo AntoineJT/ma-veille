@@ -3,6 +3,8 @@
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
+use chrono::{DateTime, Utc};
+
 use ratatui::style::Color;
 use ratatui::widgets::{ListState, TableState};
 
@@ -324,6 +326,9 @@ pub struct App {
     pub source_filter: Option<String>,
     pub show_read: bool,
     pub relative_dates: bool,
+    /// The time relative dates count from; `None`, the clock. Fixed by the README
+    /// screenshots, so they read "2h ago" whatever the day they are drawn.
+    pub fixed_now: Option<DateTime<Utc>>,
     pub filter_text: String,
     pub filtering: bool,
     pub focus: Focus,
@@ -443,6 +448,7 @@ impl App {
             palette,
             true_color: true,
             relative_dates: true,
+            fixed_now: None,
             highlight_sources: HashMap::new(),
             last_seen_id: None,
             rendered_summary: std::cell::RefCell::new(None),
@@ -499,6 +505,11 @@ impl App {
     }
 
     /// Toggle the hidden state of a source by name.
+    /// The time relative dates count from.
+    pub fn now(&self) -> DateTime<Utc> {
+        self.fixed_now.unwrap_or_else(Utc::now)
+    }
+
     /// Hides or shows `source`. Hiding the source the list is filtered on drops the
     /// filter, which would otherwise show an empty list.
     pub fn toggle_hidden(&mut self, source: &str) {

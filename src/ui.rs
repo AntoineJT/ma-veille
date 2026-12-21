@@ -207,7 +207,7 @@ fn draw_items(f: &mut Frame, app: &mut App, area: Rect) {
                 } else {
                     source_fg
                 };
-                let date = format_date(item.fetched_at, app.relative_dates);
+                let date = format_date(item.fetched_at, app.relative_dates, app.now());
                 Row::new(vec![
                     Cell::from(Span::styled(dot, dot_style)),
                     Cell::from(Span::styled(item.title.clone(), title_style)),
@@ -590,12 +590,16 @@ fn draw_add_feed(f: &mut Frame, app: &App, area: Rect) {
     f.render_widget(Paragraph::new(Text::from(lines)).block(block), popup_area);
 }
 
-/// Format a UTC datetime as relative ("2h ago") or absolute ("2026-06-10").
-pub fn format_date(dt: chrono::DateTime<Utc>, relative: bool) -> String {
+/// Format a UTC datetime as relative to `now` ("2h ago") or absolute ("2026-06-10").
+pub fn format_date(
+    dt: chrono::DateTime<Utc>,
+    relative: bool,
+    now: chrono::DateTime<Utc>,
+) -> String {
     if !relative {
         return dt.with_timezone(&Local).format("%Y-%m-%d").to_string();
     }
-    let secs = Utc::now().signed_duration_since(dt).num_seconds().max(0);
+    let secs = now.signed_duration_since(dt).num_seconds().max(0);
     match secs {
         s if s < 60 => "just now".to_string(),
         s if s < 3_600 => format!("{}m ago", s / 60),
@@ -718,7 +722,7 @@ mod tests {
 
     #[test]
     fn format_date_absolute_is_yyyy_mm_dd() {
-        let s = format_date(Utc::now(), false);
+        let s = format_date(Utc::now(), false, Utc::now());
         assert_eq!(s.len(), 10);
         assert!(s.chars().nth(4) == Some('-'));
         assert!(s.chars().nth(7) == Some('-'));
@@ -726,38 +730,44 @@ mod tests {
 
     #[test]
     fn format_date_just_now() {
-        let dt = Utc::now() - Duration::seconds(30);
-        assert_eq!(format_date(dt, true), "just now");
+        let now = Utc::now();
+        let dt = now - Duration::seconds(30);
+        assert_eq!(format_date(dt, true, now), "just now");
     }
 
     #[test]
     fn format_date_minutes_ago() {
-        let dt = Utc::now() - Duration::minutes(45);
-        assert_eq!(format_date(dt, true), "45m ago");
+        let now = Utc::now();
+        let dt = now - Duration::minutes(45);
+        assert_eq!(format_date(dt, true, now), "45m ago");
     }
 
     #[test]
     fn format_date_hours_ago() {
-        let dt = Utc::now() - Duration::hours(3);
-        assert_eq!(format_date(dt, true), "3h ago");
+        let now = Utc::now();
+        let dt = now - Duration::hours(3);
+        assert_eq!(format_date(dt, true, now), "3h ago");
     }
 
     #[test]
     fn format_date_yesterday() {
-        let dt = Utc::now() - Duration::hours(25);
-        assert_eq!(format_date(dt, true), "yesterday");
+        let now = Utc::now();
+        let dt = now - Duration::hours(25);
+        assert_eq!(format_date(dt, true, now), "yesterday");
     }
 
     #[test]
     fn format_date_days_ago() {
-        let dt = Utc::now() - Duration::days(5);
-        assert_eq!(format_date(dt, true), "5d ago");
+        let now = Utc::now();
+        let dt = now - Duration::days(5);
+        assert_eq!(format_date(dt, true, now), "5d ago");
     }
 
     #[test]
     fn format_date_old_falls_back_to_absolute() {
-        let dt = Utc::now() - Duration::days(10);
-        let s = format_date(dt, true);
+        let now = Utc::now();
+        let dt = now - Duration::days(10);
+        let s = format_date(dt, true, now);
         // Should fall back to YYYY-MM-DD for dates older than a week
         assert_eq!(s.len(), 10);
     }

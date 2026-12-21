@@ -2,8 +2,9 @@
 # Pre-release gate for ma-veille. Read-only on the working tree: every check runs in a
 # temporary detached worktree, removed at the end. Checks: (1) each commit since REF —
 # cargo fmt --check, clippy (an error, or a warning REF did not have, fails), cargo test;
-# (2) cargo deny check; (3) THIRD-PARTY-NOTICES.md against Cargo.lock; (4) the ignored
-# real_homebrew_cache test; (5) the run-app end-to-end test.
+# (2) cargo deny check; (3) THIRD-PARTY-NOTICES.md against Cargo.lock; (4) the README
+# screenshots against what the TUI draws; (5) the ignored real_homebrew_cache test; (6) the
+# run-app end-to-end test.
 #
 # Usage: release-check.sh [--from REF] [--skip-app]
 #   --from      first commit excluded from the per-commit gate (default: the latest v* tag)
@@ -107,7 +108,16 @@ else
     report KO "THIRD-PARTY-NOTICES.md is stale: cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md"
 fi
 
-# 4. The Homebrew assumptions hold against this machine's real cache.
+# 4. The README screenshots still show what the TUI draws.
+if [ ! -f "$wt/examples/screenshots.rs" ]; then
+    report OK "README screenshots: no generator on this branch yet"
+elif (cd "$wt" && cargo run --quiet --example screenshots -- --check >"$tmp/shots.log" 2>&1); then
+    report OK "README screenshots match the TUI"
+else
+    report KO "README screenshots are stale — $(grep -m1 '^stale' "$tmp/shots.log"): cargo run --example screenshots"
+fi
+
+# 5. The Homebrew assumptions hold against this machine's real cache.
 if [ -d "$HOME/Library/Caches/Homebrew/api" ]; then
     if (cd "$wt" && cargo test --quiet --lib -- --ignored real_homebrew_cache >"$tmp/brew.log" 2>&1) \
         && grep -q 'test result: ok. [1-9]' "$tmp/brew.log"; then
@@ -122,7 +132,7 @@ else
     report KO "no Homebrew cache on this machine: the real-cache test cannot run"
 fi
 
-# 5. The app, end to end.
+# 6. The app, end to end.
 #    The run-app script beside this skill, not the checked-out commit's: the gate is the
 #    same whatever commit it runs on. Its work directory goes away with $tmp.
 if [ "$skip_app" -eq 0 ] && [ ! -x "$app_test" ]; then

@@ -2,9 +2,8 @@
 
 use chrono::{DateTime, Utc};
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum SourceKind {
-    #[default]
     Rss,
     Brew,
 }
@@ -29,9 +28,7 @@ impl std::str::FromStr for SourceKind {
     }
 }
 
-/// `Default` gives an unread RSS item with no id, url, summary or date, fetched at
-/// the Unix epoch: a base for tests, which name only the fields that matter to them.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct Item {
     pub id: i64,
     /// Dedup key: feed item id, or "brew:formula:NAME" / "brew:cask:NAME"

@@ -1,6 +1,6 @@
 ---
 name: release
-description: Prepare a ma-veille release — gate every commit since the last tag, check dependencies, notices, the real Homebrew cache and the app end to end, bump the version, tag it, then update the Homebrew tap's formula. Use when asked to « prépare la release », « sors la 0.3.0 », « on peut releaser ? », « bump la version », or to check that main is releasable. Not for publishing the Homebrew tap alone before a tag exists.
+description: Prepare a ma-veille release — gate every commit since the last tag, check dependencies, notices, the README screenshots, the real Homebrew cache and the app end to end, bump the version, tag it, then update the Homebrew tap's formula. Use when asked to « prépare la release », « sors la 0.3.0 », « on peut releaser ? », « bump la version », or to check that main is releasable. Not for publishing the Homebrew tap alone before a tag exists.
 ---
 
 A release is a version-bump commit plus an annotated `vX.Y.Z` tag on `main`, then the formula
