@@ -3,7 +3,7 @@
 # ma-veille
 
 A personal tech-watch aggregator for the terminal. It collects updates from RSS/Atom
-feeds and from Homebrew, stores them in a local SQLite database, and lets you browse
+feeds and from Homebrew, keeps them on your machine, and lets you browse
 them in a keyboard-driven TUI.
 
 No account, no cloud, no sync — everything stays on your machine.
@@ -26,7 +26,7 @@ No account, no cloud, no sync — everything stays on your machine.
 - **Add a feed without leaving the TUI** — `+` opens a modal, writes the entry to
   `config.toml`, and the daemon picks it up immediately instead of waiting for the next
   poll.
-- **Read tracking** — unread by default, `r` toggles, persisted in SQLite.
+- **Read tracking** — unread by default, `r` toggles, remembered across sessions.
 - **Filtering** — by source (`Enter`), by text (`/`), or unread-only (`u`).
 - **New-item highlights** — sources that just received items flash in the sidebar.
 - **Four themes** — `dark`, `light`, `90s`, `neon`, switchable at runtime with `T`. Each
