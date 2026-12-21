@@ -2,8 +2,12 @@
 name = "ma-veille"
 version = "0.3.0"
 edition = "2024"
+description = "Terminal dashboard for RSS/Atom feeds and new Homebrew packages"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/AntoineJT/ma-veille"
+readme = "README.md"
+keywords = ["rss", "atom", "homebrew", "tui", "feed-reader"]
+categories = ["command-line-utilities"]
 
 [[bin]]
 name = "ma-veille-daemon"
