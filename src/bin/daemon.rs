@@ -18,11 +18,7 @@ async fn main() -> Result<()> {
 
     eprintln!("[daemon] Starting ma-veille daemon");
 
-    let initial_feeds = config
-        .enabled_feeds()
-        .into_iter()
-        .cloned()
-        .collect::<Vec<_>>();
+    let initial_feeds = config.enabled_feeds();
     let poll_interval = config
         .app
         .poll_interval_secs
@@ -99,9 +95,7 @@ async fn main() -> Result<()> {
                     {
                         match Config::load() {
                             Ok(new_cfg) => {
-                                let new_feeds: Vec<_> =
-                                    new_cfg.enabled_feeds().into_iter().cloned().collect();
-                                *feeds_cfg.lock().unwrap() = new_feeds;
+                                *feeds_cfg.lock().unwrap() = new_cfg.enabled_feeds();
                                 notify_cfg.notify_one();
                             }
                             Err(e) => eprintln!("[config] Failed to reload: {}", e),

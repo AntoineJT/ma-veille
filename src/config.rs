@@ -5,23 +5,21 @@ use directories::ProjectDirs;
 use serde::Deserialize;
 use std::path::PathBuf;
 
-#[derive(Debug, Deserialize)]
+/// A missing key, or a missing section, takes its value from the `Default` impls
+/// below, the one place each default is written.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
 pub struct Config {
-    #[serde(default)]
     pub app: AppConfig,
-    #[serde(default)]
     pub brew: BrewConfig,
-    #[serde(default)]
     pub feeds: Vec<FeedConfig>,
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(default)]
 pub struct AppConfig {
-    #[serde(default = "default_poll_interval")]
     pub poll_interval_secs: u64,
-    #[serde(default)]
     pub show_read: bool,
-    #[serde(default = "default_theme")]
     pub theme: String,
 }
 
@@ -29,27 +27,19 @@ pub struct AppConfig {
 /// request every few seconds — and 0 made the daemon fetch in a tight loop.
 pub const MIN_POLL_INTERVAL_SECS: u64 = 60;
 
-fn default_poll_interval() -> u64 {
-    300
-}
-
-fn default_theme() -> String {
-    "dark".to_string()
-}
-
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
-            poll_interval_secs: default_poll_interval(),
+            poll_interval_secs: 300,
             show_read: false,
-            theme: default_theme(),
+            theme: "dark".to_string(),
         }
     }
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(default)]
 pub struct BrewConfig {
-    #[serde(default = "default_true")]
     pub enabled: bool,
 }
 
@@ -75,19 +65,15 @@ impl Config {
     pub fn load() -> Result<Self> {
         let path = config_path().context("Could not determine config directory")?;
         if !path.exists() {
-            return Ok(Self {
-                app: AppConfig::default(),
-                brew: BrewConfig::default(),
-                feeds: vec![],
-            });
+            return Ok(Self::default());
         }
         let content = std::fs::read_to_string(&path)
             .with_context(|| format!("Failed to read config file: {}", path.display()))?;
         toml::from_str(&content).context("Failed to parse config file")
     }
 
-    pub fn enabled_feeds(&self) -> Vec<&FeedConfig> {
-        self.feeds.iter().filter(|f| f.enabled).collect()
+    pub fn enabled_feeds(&self) -> Vec<FeedConfig> {
+        self.feeds.iter().filter(|f| f.enabled).cloned().collect()
     }
 }
 
