@@ -132,7 +132,12 @@ pub async fn run_rss_task(
         .build()?;
     let interval = Duration::from_secs(interval_secs);
     loop {
-        let current_feeds = feeds.lock().unwrap().clone();
+        // A panic while the config watcher held the lock leaves a whole list behind:
+        // poll it rather than stop every feed.
+        let current_feeds = feeds
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
 
         // Every feed, those just added to config.toml included: the config watcher's
         // notify ends the sleep below, so a new feed is polled at once.
