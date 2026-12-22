@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The docs name files and functions so a reader can find them: a rename that
+//! forgets the docs fails here instead of leaving them pointing at nothing.
+
+use std::path::Path;
+
+/// The Markdown files whose references are checked.
+fn docs(root: &Path) -> Vec<(String, String)> {
+    let mut files = vec!["CLAUDE.md".to_string(), "README.md".to_string()];
+    let mut in_docs: Vec<String> = std::fs::read_dir(root.join("docs"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "md"))
+        .map(|p| format!("docs/{}", p.file_name().unwrap().to_string_lossy()))
+        .collect();
+    in_docs.sort();
+    files.extend(in_docs);
+    files
+        .into_iter()
+        .map(|f| {
+            let text = std::fs::read_to_string(root.join(&f)).unwrap();
+            (f, text)
+        })
+        .collect()
+}
+
+const ROOTS: &[&str] = &[
+    "src/",
+    "tests/",
+    "examples/",
+    "docs/",
+    ".github/",
+    ".claude/",
+];
+
+/// Repository paths cited in `text`: words starting with one of `ROOTS`, without
+/// trailing punctuation. A glob or a placeholder (`*`, `<…>`) is not a path.
+fn cited_paths(text: &str) -> Vec<String> {
+    let mut paths = Vec::new();
+    for word in text.split(|c: char| c.is_whitespace() || "`()[]\"'".contains(c)) {
+        let Some(at) = ROOTS.iter().filter_map(|r| word.find(r)).min() else {
+            continue;
+        };
+        // `ma-veille/src/…` or `https://…/docs/…` is not a path of this repository.
+        if at > 0 {
+            continue;
+        }
+        let path = word.trim_end_matches(['.', ',', ':', ';']);
+        if !path.contains(['*', '<', '{']) {
+            paths.push(path.to_string());
+        }
+    }
+    paths
+}
+
+/// Functions and fields cited in backticks as `Type::name`, `Type.name` or `name()`.
+fn cited_names(text: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    for (i, quoted) in text.split('`').enumerate() {
+        if i % 2 == 0 || quoted.contains(char::is_whitespace) {
+            continue;
+        }
+        let (body, call) = match quoted.strip_suffix("()") {
+            Some(body) => (body, true),
+            None => (quoted, false),
+        };
+        let member = match body.rsplit_once("::").or_else(|| body.rsplit_once('.')) {
+            Some((owner, member)) if owner.starts_with(char::is_uppercase) => member,
+            _ if call => body,
+            _ => continue,
+        };
+        let is_name = member.starts_with(|c: char| c.is_ascii_lowercase() || c == '_')
+            && member
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_');
+        // `Cargo.toml`, `Cargo.lock`: a file, not a field.
+        let is_extension = ["toml", "lock", "md", "rs", "json", "yml", "sh"].contains(&member);
+        if is_name && !is_extension {
+            names.push(member.to_string());
+        }
+    }
+    names
+}
+
+fn sources(dir: &Path, out: &mut String) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            sources(&path, out);
+        } else if path.extension().is_some_and(|e| e == "rs") {
+            out.push_str(&std::fs::read_to_string(&path).unwrap());
+        }
+    }
+}
+
+/// Whether `name` is declared in `code` as a function or a struct field.
+fn declares(code: &str, name: &str) -> bool {
+    let ends_word = |rest: &str| rest.starts_with(|c: char| !(c.is_alphanumeric() || c == '_'));
+    code.match_indices(&format!("fn {name}"))
+        .any(|(i, m)| ends_word(&code[i + m.len()..]))
+        || code.lines().any(|l| {
+            let l = l.trim_start().trim_start_matches("pub ");
+            l.strip_prefix(name)
+                .is_some_and(|rest| rest.starts_with(':'))
+        })
+}
+
+#[test]
+fn every_path_the_docs_cite_exists() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut missing = Vec::new();
+    for (file, text) in docs(root) {
+        for path in cited_paths(&text) {
+            if !root.join(&path).exists() {
+                missing.push(format!("{file}: {path}"));
+            }
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "paths that do not exist:\n{}",
+        missing.join("\n")
+    );
+}
+
+#[test]
+fn every_function_and_field_the_docs_cite_exists() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut code = String::new();
+    sources(&root.join("src"), &mut code);
+    let mut missing = Vec::new();
+    for (file, text) in docs(root) {
+        for name in cited_names(&text) {
+            if !declares(&code, &name) {
+                missing.push(format!("{file}: {name}"));
+            }
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "names declared nowhere in src/:\n{}",
+        missing.join("\n")
+    );
+}
+
+// ── probes ───────────────────────────────────────────────────────────────────
+
+#[test]
+fn paths_are_read_out_of_prose_and_links() {
+    let text = "In `src/tui/app.rs`, see [docs](docs/features.md). Also src/lib.rs, \
+                not ma-veille/src/x.rs, nor `docs/*.svg` or https://x.org/docs/y.";
+    assert_eq!(
+        cited_paths(text),
+        vec!["src/tui/app.rs", "docs/features.md", "src/lib.rs"]
+    );
+}
+
+#[test]
+fn names_are_read_out_of_backticks() {
+    let text = "`App::apply_reload`, `App.configured_feeds`, `filtered_items()`, \
+                `Cargo.toml`, `Reload`, `cargo test`, `main()`";
+    assert_eq!(
+        cited_names(text),
+        vec!["apply_reload", "configured_feeds", "filtered_items", "main"]
+    );
+}
+
+#[test]
+fn a_name_must_be_declared_whole() {
+    let code = "pub fn now_or_never() {}\n    pub last_seen_id: Option<i64>,\nfn run() {}";
+    assert!(!declares(code, "now"));
+    assert!(declares(code, "last_seen_id"));
+    assert!(declares(code, "run"));
+}
