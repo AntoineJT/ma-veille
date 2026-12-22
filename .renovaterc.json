@@ -1,0 +1,83 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "minimumReleaseAge": "7 days",
+  "schedule": [
+    "before 9am on Monday"
+  ],
+  "prConcurrentLimit": 10,
+  "prHourlyLimit": 0,
+  "separateMultipleMajor": true,
+  "platformAutomerge": true,
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": [
+      "before 9am on Monday"
+    ],
+    "description": "Weekly, in the Monday slot: small diffs, and transitive fixes within a week. The slot is repeated here, since Renovate's own default for lock file maintenance would win over the global one. No release age here: Renovate cannot date a whole-lockfile refresh and would leave its stability-days check pending forever. So it is never automerged: a version published hours before could reach main before any malware advisory exists, the 7 days being what keeps those out elsewhere",
+    "minimumReleaseAge": null,
+    "automerge": false
+  },
+  "customManagers": [
+    {
+      "description": "commitlint, run with npx by the commits job and pinned in the workflow: this Rust project has no package.json",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/ci\\.yml$/"
+      ],
+      "matchStrings": [
+        "COMMITLINT_[A-Z]+: \"(?<depName>@commitlint/[a-z-]+)@(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "npm"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "GitHub's own actions stay on their tags, as .github/zizmor.yml requires: helpers:pinGitHubActionDigests would otherwise pin them by hash like the third-party ones",
+      "matchDepTypes": [
+        "action"
+      ],
+      "matchPackageNames": [
+        "actions/*",
+        "github/*"
+      ],
+      "pinDigests": false
+    },
+    {
+      "description": "Automerge dev-dependency updates (minor and patch): the tests are the gate. Majors stay manual for review",
+      "matchManagers": [
+        "cargo"
+      ],
+      "matchDepTypes": [
+        "dev-dependencies"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "commitlint's CLI and its conventional config are released at the same version: one pull request for both",
+      "matchPackageNames": [
+        "@commitlint/cli",
+        "@commitlint/config-conventional"
+      ],
+      "groupName": "commitlint"
+    },
+    {
+      "description": "cargo-deny and cargo-about stay manual: a new cargo-deny can change the schema of deny.toml, and a new cargo-about the notices it writes, which the local release check must then produce the same",
+      "matchManagers": [
+        "mise"
+      ],
+      "matchPackageNames": [
+        "cargo-deny",
+        "github:EmbarkStudios/cargo-about"
+      ],
+      "automerge": false
+    }
+  ]
+}
