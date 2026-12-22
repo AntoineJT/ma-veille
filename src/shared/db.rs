@@ -7,7 +7,7 @@ use rusqlite::{Connection, params};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use crate::models::{Item, brew_guid};
+use crate::shared::models::{Item, brew_guid};
 
 pub struct Db {
     conn: Connection,
@@ -227,7 +227,7 @@ impl Db {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::{Item, SourceKind};
+    use crate::shared::models::{Item, SourceKind};
     use chrono::Utc;
 
     fn item(guid: &str, source: &str, kind: SourceKind) -> Item {

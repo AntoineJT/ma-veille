@@ -2,10 +2,12 @@
 
 use anyhow::Result;
 use crossterm::event::{KeyCode, KeyModifiers};
-use ma_veille::{
-    app::{AddFeedField, AddFeedState, App, Focus, Reload, ThemeMode},
+use ma_veille::shared::{
     config::{self, Config},
     db::Db,
+};
+use ma_veille::tui::{
+    app::{AddFeedField, AddFeedState, App, Focus, Reload, ThemeMode},
     events::{AppEvent, spawn_input_task},
     ui,
 };
@@ -414,9 +416,9 @@ fn handle_add_feed_input(key: crossterm::event::KeyEvent, app: &mut App) {
 mod tests {
     use super::*;
     use crossterm::event::{Event, KeyEvent};
-    use ma_veille::app::SidebarEntry;
-    use ma_veille::models::Item;
-    use ma_veille::models::SourceKind;
+    use ma_veille::shared::models::Item;
+    use ma_veille::shared::models::SourceKind;
+    use ma_veille::tui::app::SidebarEntry;
     use ratatui::backend::TestBackend;
 
     fn press(app: &mut App, db: &Db, code: KeyCode) -> bool {

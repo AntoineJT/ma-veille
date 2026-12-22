@@ -6,7 +6,11 @@ contributors and agents are in [CLAUDE.md](../CLAUDE.md).
 
 ## Overview
 
-Two programs share one library (`src/lib.rs`):
+Two programs share one library (`src/lib.rs`), in three parts: what both use
+(`src/shared/`), the daemon's sources (`src/daemon/`) and the terminal UI (`src/tui/`).
+Neither of the last two imports the other, and `src/shared/` imports neither.
+
+The two programs:
 
 - **`ma-veille-daemon`** (`src/bin/daemon.rs`) — the background service. It watches
   Homebrew, polls RSS feeds, and writes what it finds to a local database. `brew services`
@@ -47,19 +51,19 @@ flowchart LR
 
 The daemon runs three jobs side by side:
 
-- **RSS poller** (`src/rss.rs`) — fetches every enabled feed, then waits for the poll
-  interval. Saving `config.toml` cuts the wait short, so a feed just added is fetched at
-  once, along with the others.
-- **Homebrew watcher** (`src/brew.rs`) — watches Homebrew's lists of package names in its
-  local cache, which `brew update` rewrites. When they change, it works out which packages
-  are new, describes them from the metadata Homebrew already downloaded (description,
-  version, license, homepage, dependencies), stores them, and refreshes the description of
-  every Homebrew item already stored. It reads nothing from the network. When the lists
-  are missing, or look nothing like the previous ones (more than 1,000 new names at once),
-  it reports nothing rather than flooding the list. Both Homebrew 7's cache format and,
-  for now, Homebrew 6's are read.
-- **Config watcher** (`src/bin/daemon.rs`, `src/config.rs`) — rereads `config.toml` when
-  it is saved and hands the new feed list to the RSS poller.
+- **RSS poller** (`src/daemon/rss.rs`) — fetches every enabled feed, then waits for the
+  poll interval. Saving `config.toml` cuts the wait short, so a feed just added is fetched
+  at once, along with the others.
+- **Homebrew watcher** (`src/daemon/brew.rs`) — watches Homebrew's lists of package names
+  in its local cache, which `brew update` rewrites. When they change, it works out which
+  packages are new, describes them from the metadata Homebrew already downloaded
+  (description, version, license, homepage, dependencies), stores them, and refreshes the
+  description of every Homebrew item already stored. It reads nothing from the network.
+  When the lists are missing, or look nothing like the previous ones (more than 1,000 new
+  names at once), it reports nothing rather than flooding the list. Both Homebrew 7's
+  cache format and, for now, Homebrew 6's are read.
+- **Config watcher** (`src/bin/daemon.rs`, `src/shared/config.rs`) — rereads `config.toml`
+  when it is saved and hands the new feed list to the RSS poller.
 
 From `brew update` to the screen:
 
@@ -91,14 +95,14 @@ with an error, so that `brew services` restarts it.
 
 ## Terminal UI
 
-The UI (`src/bin/tui.rs`, its events in `src/events.rs`) reacts to three things: a key
+The UI (`src/bin/tui.rs`, its events in `src/tui/events.rs`) reacts to three things: a key
 press, a 5-second timer that reloads from the database, and a faster tick that keeps the
 screen current (relative dates, highlights).
 
 Its state rules — what a reload changes, what the sidebar lists, which item stays
-selected, how filters combine — live in the shared library (`src/app.rs`), apart from
-drawing (`src/ui.rs`) and from the terminal, so they can be tested on their own and could
-serve another front end.
+selected, how filters combine — live in the shared library (`src/tui/app.rs`), apart from
+drawing (`src/tui/ui.rs`) and from the terminal, so they can be tested on their own and
+could serve another front end.
 
 ### Filtering
 
@@ -121,7 +125,7 @@ startup are not new.
 
 ## Data
 
-One local database (`src/db.rs`) holds the items (`src/models.rs`), each with a unique key
-(a feed item's id, or the Homebrew package name and kind) so that nothing is stored twice.
-Configuration lives in `config.toml`. Both sit in the platform's application data
-directory; the Homebrew cache is only ever read.
+One local database (`src/shared/db.rs`) holds the items (`src/shared/models.rs`), each
+with a unique key (a feed item's id, or the Homebrew package name and kind) so that
+nothing is stored twice. Configuration lives in `config.toml`. Both sit in the platform's
+application data directory; the Homebrew cache is only ever read.

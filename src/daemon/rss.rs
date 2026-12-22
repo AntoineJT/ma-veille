@@ -8,9 +8,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::Notify;
 
-use crate::config::FeedConfig;
-use crate::db::Db;
-use crate::models::{Item, SourceKind};
+use crate::shared::config::FeedConfig;
+use crate::shared::db::Db;
+use crate::shared::models::{Item, SourceKind};
 use feed_rs::model::FeedType;
 
 fn feed_item_to_item(entry: &feed_rs::model::Entry, feed_type: &FeedType, feed_name: &str) -> Item {
