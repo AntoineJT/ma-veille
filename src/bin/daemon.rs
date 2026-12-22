@@ -95,7 +95,12 @@ async fn main() -> Result<()> {
                     {
                         match Config::load() {
                             Ok(new_cfg) => {
-                                *feeds_cfg.lock().unwrap() = new_cfg.enabled_feeds();
+                                // A panic while the RSS task held the lock left a whole
+                                // list: replace it rather than stop watching the config.
+                                *feeds_cfg
+                                    .lock()
+                                    .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                                    new_cfg.enabled_feeds();
                                 notify_cfg.notify_one();
                             }
                             Err(e) => eprintln!("[config] Failed to reload: {}", e),

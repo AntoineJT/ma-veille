@@ -13,11 +13,9 @@ use std::time::Duration;
 use crate::db::Db;
 use crate::models::{Item, SourceKind, brew_guid};
 
-pub fn brew_cache_dir() -> PathBuf {
-    BaseDirs::new()
-        .expect("Could not determine system cache directory")
-        .cache_dir()
-        .join("Homebrew/api")
+/// Homebrew's API cache, or `None` when the system gives this user no home directory.
+pub fn brew_cache_dir() -> Option<PathBuf> {
+    BaseDirs::new().map(|dirs| dirs.cache_dir().join("Homebrew/api"))
 }
 
 // ── JWS metadata parsing ──────────────────────────────────────────────────────
@@ -424,7 +422,10 @@ fn handle_update(cache_dir: &Path, db: &Db) -> Result<()> {
 }
 
 pub fn run_brew_watcher(db: Db) -> Result<()> {
-    let cache_dir = brew_cache_dir();
+    let Some(cache_dir) = brew_cache_dir() else {
+        eprintln!("[brew] No cache directory for this user: Homebrew is not watched");
+        return Ok(());
+    };
     let formula_path = cache_dir.join("formula_names.txt");
     let cask_path = cache_dir.join("cask_names.txt");
 
