@@ -14,7 +14,9 @@ cargo run --bin ma-veille            # run the TUI
 cargo run --example screenshots      # redraw the README screenshots (-- --check: compare only)
 ```
 
-After a change to what the TUI draws (layout, panels, themes), redraw the screenshots and look at them before committing: the release gate fails while they are stale.
+After a change to what the TUI draws (layout, panels, themes), redraw the screenshots and look at them before committing: the CI and the release gate fail while they are stale.
+
+The CI (`.github/workflows/ci.yml`) runs fmt, clippy `-D warnings`, the tests and the screenshot check in one macOS job (`rust`: macOS runners are few and slow to start), and on Linux `cargo deny` and the notices, an osv-scanner pass on `Cargo.lock` for malicious packages and, on pull requests, commitlint on each commit (conventional commits, `commitlint.config.mjs`) with a preview of the release notes. A pushed `vX.Y.Z` tag publishes the GitHub Release, its notes written by git-cliff (`cliff.toml`) from the commits since the previous tag. Tool versions are pinned in `.mise.toml`, third-party actions by hash (GitHub's own by tag, `.github/zizmor.yml`); Renovate (`.renovaterc.json`) moves both after 7 days. The release gate (`.claude/skills/release/scripts/release-check.sh`) keeps what the CI cannot run: every commit gated on its own, the real Homebrew cache and the app end to end.
 
 Config is read from `~/Library/Application Support/ma-veille/config.toml`. Copy `config.toml` (gitignored) from the repo root there when testing locally. The DB is created automatically at `~/Library/Application Support/ma-veille/ma-veille.db`.
 

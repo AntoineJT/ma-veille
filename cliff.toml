@@ -1,0 +1,68 @@
+# git-cliff — the release notes of a GitHub Release, and their preview on a
+# pull request (.github/workflows/ci.yml). The workflow passes the range: the
+# commits since the previous tag, or those a pull request adds. Every tag is
+# ignored here, so the range always comes out as one section.
+#
+# Reference: https://git-cliff.org/docs/configuration
+
+[changelog]
+header = ""
+# The `<!-- n -->` prefix of a group only orders the groups; striptags drops it.
+body = """
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+{% for commit in commits %}
+- {% if commit.scope %}**{{ commit.scope }}**: {% endif %}\
+{{ commit.message | split(pat="\n") | first | trim | upper_first }} \
+([`{{ commit.id | truncate(length=7, end="") }}`](https://github.com/AntoineJT/ma-veille/commit/{{ commit.id }}))\
+{% endfor %}
+{% endfor %}
+"""
+footer = ""
+trim = true
+
+[git]
+conventional_commits = true
+# A commit that is not conventional keeps a line, under "Other".
+filter_unconventional = false
+split_commits = false
+protect_breaking_commits = true
+filter_commits = false
+ignore_tags = ".*"
+topo_order = false
+sort_commits = "oldest"
+
+# A commit message is untrusted text that ends up in a public release: an
+# `@name` would notify that GitHub user. GitHub takes any `@` after a non-word
+# character as a mention (space, quote, bracket, slash…), and none inside a code
+# span. So each such `@name` goes into backticks, except one already in a code
+# span: backticks there would close the span early and expose it. git-cliff's
+# regex has no lookbehind and cannot skip code spans, so perl does it (on the
+# runner's image). An e-mail address, `@` after a word character, is left alone.
+commit_preprocessors = [
+  { pattern = '(?s).*', replace_command = '''perl -pe 's/(`[^`]*`)|(?<![\w`])(@[A-Za-z0-9][\w-]*(?:\/[\w.-]+)?)/defined $1 ? $1 : "`$2`"/ge' ''' },
+]
+
+# First match wins. Dependency updates (Renovate) get their own group, below
+# the code changes, whatever their type, and before the breaking-change check:
+# their body quotes the upstream release notes, "BREAKING CHANGE" included.
+commit_parsers = [
+  { message = "^Merge ", skip = true },
+  { message = '^[a-z]+\(deps\)', group = "<!-- 90 -->Dependencies" },
+  # `type!:` or a `BREAKING CHANGE:` footer, which git-cliff reads apart from the body.
+  { field = "breaking", pattern = "true", group = "<!-- 00 -->Breaking changes" },
+  { message = "^feat", group = "<!-- 10 -->New" },
+  { message = "^fix", group = "<!-- 20 -->Fixed" },
+  { message = "^perf", group = "<!-- 30 -->Performance" },
+  { message = "^refactor", group = "<!-- 40 -->Refactoring" },
+  { message = "^docs", group = "<!-- 50 -->Documentation" },
+  { message = "^test", group = "<!-- 60 -->Tests" },
+  # A `chore(ci)` touches the pipeline as much as a `ci:` does.
+  { message = '^(build|ci|chore\(ci\))', group = "<!-- 70 -->Build and CI" },
+  # The version bump of a release says nothing the release does not.
+  { message = '^chore\(release\)', skip = true },
+  { message = "^(chore|style)", group = "<!-- 80 -->Maintenance" },
+  # GitHub's revert button writes `Revert "<title>"`, not `revert:`.
+  { message = '^(revert|Revert ")', group = "<!-- 85 -->Reverted" },
+  { message = ".*", group = "<!-- 99 -->Other" },
+]

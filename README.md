@@ -78,6 +78,10 @@ cargo run --example screenshots            # redraw docs/assets/screenshots/*.sv
 cargo run --example screenshots -- --check # do they still match the TUI?
 ```
 
+The CI checks every pull request on macOS: format, clippy, tests, screenshots, licenses and
+advisories. Commit subjects follow [Conventional Commits](https://www.conventionalcommits.org):
+each one becomes a line of the release notes.
+
 ## Configuration
 
 `~/Library/Application Support/ma-veille/config.toml` — copy `config.toml.example` to get
