@@ -299,17 +299,15 @@ fn draw_detail(f: &mut Frame, app: &mut App, area: Rect) {
     if let Some(summary) = &item.summary {
         let width = area.width.saturating_sub(2) as usize;
         let mut cache = app.rendered_summary.borrow_mut();
-        let fresh = cache
-            .as_ref()
-            .is_some_and(|c| c.width == width && c.summary == *summary);
-        if !fresh {
-            *cache = Some(RenderedSummary {
+        let rendered = match cache.take() {
+            Some(c) if c.width == width && c.summary == *summary => c,
+            _ => RenderedSummary {
                 summary: summary.clone(),
                 width,
                 text: summary_text(summary, &item.kind, width),
-            });
-        }
-        let plain = &cache.as_ref().expect("just filled").text;
+            },
+        };
+        let plain = &cache.insert(rendered).text;
         for l in plain.lines() {
             lines.push(Line::from(l.to_string()));
         }

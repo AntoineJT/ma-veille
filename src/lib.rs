@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// No unsafe code in the library: Cargo.toml denies it, this forbids allowing it here.
+#![forbid(unsafe_code)]
+
 pub mod app;
 pub mod brew;
 pub mod config;

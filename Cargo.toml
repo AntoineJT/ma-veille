@@ -43,3 +43,21 @@ tempfile = "3"
 lto           = true   # dead-code elimination across crates
 strip         = true   # remove symbols and debug info
 codegen-units = 1      # single CGU lets LTO work harder
+
+# Checked by `cargo clippy --all-targets -- -D warnings`, locally and in CI.
+# An exception names its reason: #[expect(lint, reason = "…")].
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+# A panic in the daemon stops the feeds; one in the TUI leaves the user's
+# terminal to restore. Tests may unwrap (clippy.toml).
+unwrap_used = "deny"
+expect_used = "deny"
+# The TUI owns stdout: a print there breaks the screen. Logs go to stderr.
+print_stdout = "deny"
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"

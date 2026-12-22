@@ -32,8 +32,11 @@ impl ThemeMode {
     ];
 
     pub fn toggle(self) -> Self {
-        let i = Self::ALL.iter().position(|&t| t == self).unwrap();
-        Self::ALL[(i + 1) % Self::ALL.len()]
+        let next = Self::ALL
+            .iter()
+            .position(|&t| t == self)
+            .map_or(0, |i| i + 1);
+        Self::ALL[next % Self::ALL.len()]
     }
 
     pub fn name(self) -> &'static str {
@@ -217,7 +220,7 @@ pub fn nearest_256(c: Color) -> Color {
     let level = |v: u8| {
         (0..6)
             .min_by_key(|&i| (LEVELS[i] as i32 - v as i32).abs())
-            .unwrap()
+            .unwrap_or_default()
     };
     let (ri, gi, bi) = (level(r), level(g), level(b));
     let cube = (LEVELS[ri], LEVELS[gi], LEVELS[bi]);

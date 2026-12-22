@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#![expect(
+    clippy::unwrap_used,
+    clippy::print_stdout,
+    reason = "a developer tool: a failure is a panic with its message, and it prints the files it writes"
+)]
+
 //! Draws the README screenshots, one SVG per theme, from the TUI's own render buffer
 //! and sample data, so no one's own feeds end up in the README.
 //!
@@ -28,9 +34,13 @@ const WIDTH: u16 = 140;
 const HEIGHT: u16 = 20;
 
 fn main() {
-    // Absolute dates (older items, the Detail header) are formatted in local time. SAFETY: set before any other thread
-    // exists and before anything reads the environment.
-    unsafe { std::env::set_var("TZ", "UTC") };
+    // Absolute dates (older items, the Detail header) are formatted in local time.
+    // SAFETY: set before any other thread exists and before anything reads the
+    // environment.
+    #[expect(unsafe_code, reason = "set_var is unsafe since Rust 2024; see SAFETY")]
+    unsafe {
+        std::env::set_var("TZ", "UTC")
+    };
 
     let check = match std::env::args().nth(1).as_deref() {
         None => false,
