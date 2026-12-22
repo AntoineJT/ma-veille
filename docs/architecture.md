@@ -101,8 +101,8 @@ screen current (relative dates, highlights).
 
 Its state rules — what a reload changes, what the sidebar lists, which item stays
 selected, how filters combine — live in the shared library (`src/tui/app.rs`), apart from
-drawing (`src/tui/ui.rs`) and from the terminal, so they can be tested on their own and
-could serve another front end.
+drawing (`src/tui/ui.rs`), from the themes' colors (`src/tui/theme.rs`) and from the
+terminal, so they can be tested on their own and could serve another front end.
 
 ### Filtering
 

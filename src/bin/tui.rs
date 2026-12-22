@@ -7,8 +7,9 @@ use ma_veille::shared::{
     db::Db,
 };
 use ma_veille::tui::{
-    app::{AddFeedField, AddFeedState, App, Focus, Reload, ThemeMode},
+    app::{AddFeedField, AddFeedState, App, Focus, Reload},
     events::{AppEvent, spawn_input_task},
+    theme::ThemeMode,
     ui,
 };
 use ratatui::{Terminal, backend::CrosstermBackend};
