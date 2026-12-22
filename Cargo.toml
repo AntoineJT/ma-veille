@@ -54,7 +54,8 @@ unsafe_code = "deny"
 # terminal to restore. Tests may unwrap (clippy.toml).
 unwrap_used = "deny"
 expect_used = "deny"
-# The TUI owns stdout: a print there breaks the screen. Logs go to stderr.
+# The TUI owns the terminal: a print breaks its screen, on stderr too (eprint! in
+# the TUI is refused by tests/architecture.rs). The daemon logs to stderr.
 print_stdout = "deny"
 dbg_macro = "deny"
 todo = "deny"

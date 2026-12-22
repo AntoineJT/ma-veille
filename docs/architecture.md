@@ -8,7 +8,8 @@ contributors and agents are in [CLAUDE.md](../CLAUDE.md).
 
 Two programs share one library (`src/lib.rs`), in three parts: what both use
 (`src/shared/`), the daemon's sources (`src/daemon/`) and the terminal UI (`src/tui/`).
-Neither of the last two imports the other, and `src/shared/` imports neither.
+Neither of the last two imports the other, and `src/shared/` imports neither;
+`tests/architecture.rs` checks it, along with where each third-party crate may be used.
 
 The two programs:
 

@@ -35,6 +35,8 @@ When adding or modifying a user-visible feature, invoke the `/update-docs` skill
 
 ## Key non-obvious facts
 
+- The library has three parts: `src/shared/` (both programs), `src/daemon/`, `src/tui/`. `tests/architecture.rs` refuses an import across them, a third-party crate outside its place (`CRATES`: a new dependency needs one) a clock read in the TUI outside `App::now` and an `eprint!` in the TUI (its stderr is the screen: errors go to the status bar). `Cargo.toml`'s `[lints]` deny unwrap/expect, stdout prints and unsafe code outside tests: an exception is an `#[expect(…, reason = "…")]`.
+
 - The TUI's state rules (reload, sidebar, filters, read state, highlights) live in `App` (`src/tui/app.rs`), with plain-data inputs — `Reload` rather than a `Db`, indices rather than ratatui types — so they are tested without a database or a terminal, and a GUI could reuse them. `src/bin/tui.rs` only does I/O and maps keys to `App` methods.
 - Source filtering is applied in-memory in `filtered_items()` (`src/tui/app.rs`), never at the DB query level. This keeps sidebar counts accurate for all sources simultaneously.
 - Feeds removed from `config.toml` are hidden in `App::apply_reload` (`src/tui/app.rs`, `App.configured_feeds`), never deleted from the DB: the daemon must not delete items, as a config typo would erase history.
