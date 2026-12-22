@@ -35,9 +35,7 @@ the minor, fixes only the patch.
 ```bash
 # version = "X.Y.Z" in Cargo.toml, then let cargo refresh Cargo.lock
 cargo check --quiet
-# the notices name ma-veille's own version: stale ones would fail the next gate
-cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
-git status --short   # exactly Cargo.toml, Cargo.lock, THIRD-PARTY-NOTICES.md
+git status --short   # exactly Cargo.toml and Cargo.lock: the notices name no version
 git commit -am "chore(release): X.Y.Z" --trailer "Co-Authored-By: …"   # as the session's attribution says
 git tag -a vX.Y.Z -m "ma-veille X.Y.Z" -m "$(git log --format='- %s' <last tag>..HEAD~1)"
 ```
