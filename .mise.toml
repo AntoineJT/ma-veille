@@ -1,0 +1,14 @@
+# Tools the CI installs with mise, at these exact versions. Renovate moves the
+# pins, after its 7-day release age (.renovaterc.json). Rust itself is not
+# here: the CI uses the runner's stable toolchain, and the release check the
+# local one.
+[tools]
+git-cliff = "2.14.2"
+osv-scanner = "2.7.1"
+cargo-deny = "0.20.2"
+"github:EmbarkStudios/cargo-about" = "0.9.2"
+
+[settings]
+# Same delay as Renovate. It only holds back fuzzy versions (`mise use
+# tool@latest`, `mise up`): the exact pins above are moved by Renovate alone.
+minimum_release_age = "7d"

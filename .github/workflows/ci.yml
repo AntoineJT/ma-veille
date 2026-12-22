@@ -1,0 +1,278 @@
+name: CI & Release
+
+on:
+  push:
+    branches: ["main"]
+    # `v*` would also match `vtest` or `vendor-freeze`: a release run only
+    # starts for something version-shaped.
+    tags: ["v[0-9]*"]
+  pull_request:
+  # Lets a release be re-run from its tag once the cause of a failure is fixed,
+  # without moving the tag.
+  workflow_dispatch:
+
+# Every job declares the permissions it needs; a job that forgets gets none,
+# rather than the repository's default token scope.
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A superseded branch run is worth cancelling; a release is not.
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # What depends on the platform: the build, the lints, the tests and the
+  # screenshots, in one job. macOS only for now, the one platform ma-veille
+  # ships on; each other OS will come with its own branch. One job rather than
+  # four: a free account runs few macOS jobs at once, and they start slowly, so
+  # several of them queue for longer than they run. A named image rather than
+  # `macos-latest`, so that a new macOS reaches the CI through a change of this
+  # file. The runner's stable Rust is used: a lint that a newer clippy adds
+  # shows up here first.
+  rust:
+    runs-on: macos-26
+    permissions: &read-only
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # zizmor flags a cache in a workflow that also publishes. A run reads
+      # only the caches of its own ref and of main, and the release jobs
+      # restore none: what they publish is text written by git-cliff.
+      - name: Cache the Cargo registry and the build
+        uses: actions/cache@v6 # zizmor: ignore[cache-poisoning]
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-${{ github.job }}-
+      - name: Check the format
+        run: cargo fmt --check
+      - name: Run clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Run the tests
+        run: cargo test --locked
+      # The README screenshots are drawn from the TUI itself: a change to what
+      # the TUI draws must come with them redrawn (cargo run --example screenshots).
+      - name: Check that the screenshots match the TUI
+        run: cargo run --locked --example screenshots -- --check
+
+  # The jobs below give the same result on any OS, so they run on Linux, whose
+  # runners start at once: cargo deny checks every platform's dependencies,
+  # cargo-about those of the macOS targets set in about.toml, osv-scanner reads
+  # Cargo.lock, and the rest only reads the history.
+
+  # Licenses, bans, sources and known vulnerabilities (deny.toml), and the
+  # third-party notices shipped with the binaries, which name every crate of
+  # Cargo.lock: a dependency change must regenerate them.
+  supply-chain:
+    runs-on: ubuntu-26.04
+    permissions: *read-only
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up cargo-deny and cargo-about
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: cargo-deny github:EmbarkStudios/cargo-about
+          cache: false
+      - name: Check the dependencies
+        run: cargo deny check
+      - name: Check that the third-party notices are up to date
+        run: |
+          cargo about generate THIRD-PARTY-NOTICES.md.hbs -o "$RUNNER_TEMP/notices.md"
+          if ! cmp -s THIRD-PARTY-NOTICES.md "$RUNNER_TEMP/notices.md"; then
+            echo "::error::THIRD-PARTY-NOTICES.md is stale: cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md"
+            exit 1
+          fi
+
+  # Checks every version in Cargo.lock against OSV's malicious-packages
+  # advisories (`MAL-…`): versions published to do harm, a hijacked account or
+  # a typosquat, that the 7-day release age of Renovate did not keep out, or
+  # that a lockfile maintenance pull request (no release age) brings in. Known
+  # vulnerabilities are cargo deny's (supply-chain job), and are not printed here.
+  malware:
+    runs-on: ubuntu-26.04
+    permissions: *read-only
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up osv-scanner
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: osv-scanner
+          cache: false
+      # Exit status 1 only means something was found; anything above is a scan
+      # that did not complete, and must not pass for a clean one. A malicious
+      # version may come back under another id (a GHSA) with its `MAL-` id
+      # among the aliases: both are matched. An empty config overrides an
+      # osv-scanner.toml next to the lockfile, whose ignore entries would hide
+      # a malicious version.
+      - name: Check the lockfile for malicious packages
+        run: |
+          config=$(mktemp)
+          status=0
+          osv-scanner scan source --config "$config" --lockfile Cargo.lock --format json --output-file osv.json || status=$?
+          if [ "$status" -gt 1 ]; then
+            echo "::error::osv-scanner failed with status $status"
+            exit 1
+          fi
+          # The filter below reads past missing fields (`?`): a report whose
+          # shape changed would match nothing and pass. A new osv-scanner is
+          # merged on this job's word, so a report it cannot read fails.
+          if ! jq -e '(.results | type) == "array" and all(.results[];
+              (.packages | type) == "array" and all(.packages[];
+                (.package.name | type) == "string"
+                and (.vulnerabilities | type) == "array"))' osv.json > /dev/null; then
+            echo "::error::osv-scanner's report does not have the expected shape"
+            exit 1
+          fi
+          malicious=$(jq -r '[.results[]?.packages[]? | .package as $p
+            | .vulnerabilities[]? | .id, .aliases[]? | select(startswith("MAL-"))
+            | "\($p.name)@\($p.version): \(.)"] | unique[]' osv.json)
+          if [ -n "$malicious" ]; then
+            echo "::error::Malicious package versions in Cargo.lock"
+            echo "$malicious"
+            exit 1
+          fi
+
+  # Each commit becomes a line of the release notes (cliff.toml), so its
+  # subject follows the conventional commits (commitlint.config.mjs). The
+  # commits are those the merge adds: between the merge commit's parents.
+  commits:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    permissions: *read-only
+    env:
+      # Pinned here rather than in a package.json, which this Rust project has
+      # none of; Renovate moves them (.renovaterc.json).
+      COMMITLINT_CLI: "@commitlint/cli@21.3.0"
+      COMMITLINT_CONFIG: "@commitlint/config-conventional@21.3.0"
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check the commit messages
+        run: npx --yes -p "$COMMITLINT_CLI" -p "$COMMITLINT_CONFIG" commitlint --from HEAD^1 --to HEAD^2 --verbose
+
+  # The lines a pull request will add to the next release notes, in the job's
+  # summary: a fix hidden in a chore shows there before the merge. Only
+  # git-cliff runs, with the pull request's own cliff.toml.
+  changelog-preview:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    permissions: *read-only
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Set up git-cliff
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: git-cliff
+          cache: false
+      - name: Preview the release notes
+        run: |
+          # Not piped: a failure of git-cliff must fail the step.
+          lines=$(git cliff --config cliff.toml -- HEAD^1..HEAD^2)
+          printf '### Release notes preview\n\nThe lines this pull request adds to the next release notes:\n%s\n' \
+            "${lines:-_None._}" >> "$GITHUB_STEP_SUMMARY"
+
+  # The notes of a release: the commits since the previous tag, grouped by
+  # git-cliff. Kept apart from the job that writes the release, so that no
+  # code of the repository runs in a job holding a token that can write to it.
+  release-notes:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [rust, supply-chain, malware]
+    runs-on: ubuntu-26.04
+    permissions: *read-only
+
+    steps:
+      # The whole history and the tags: the range starts at the previous tag.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # The formula builds the tag's sources: a tag whose version differs from
+      # Cargo.toml's would ship binaries that report another version.
+      - name: Check that the tag matches the crate version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(awk -F'"' '/^\[package\]/ {p = 1; next} /^\[/ {p = 0} p && /^version = / {print $2; exit}' Cargo.toml)
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::Tag $TAG but version ${version:-?} in Cargo.toml"
+            exit 1
+          fi
+      - name: Set up git-cliff
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: git-cliff
+          cache: false
+      - name: Write the release notes
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          # A stable release's notes start at the previous stable one, so they
+          # list what its release candidates shipped too.
+          exclude=''
+          case "$TAG" in *-*) ;; *) exclude='v*-*' ;; esac
+          previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' ${exclude:+--exclude "$exclude"} "$TAG^" 2>/dev/null) || previous=''
+          if [ -n "$previous" ]; then
+            echo "Release notes for $previous..$TAG"
+            git cliff --config cliff.toml -- "$previous..$TAG" > release-notes.md
+          else
+            # The first tag: everything up to it. git-cliff takes a lone revision
+            # only as a hash, so no range: the checkout is at the tag.
+            echo "Release notes for everything up to $TAG"
+            git cliff --config cliff.toml > release-notes.md
+          fi
+          test -s release-notes.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-notes
+          path: release-notes.md
+          retention-days: 1
+
+  # Creates the release of the tag, or replaces its notes when it exists: a
+  # re-run from the tag. `--verify-tag` makes gh fail rather than create a tag.
+  # A tag with a `-` is a prerelease.
+  release:
+    needs: release-notes
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write # creates the release, or edits its notes
+
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-notes
+      - name: Create or update the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file release-notes.md
+          else
+            prerelease=()
+            [[ "$TAG" == *-* ]] && prerelease=(--prerelease)
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "$TAG" --notes-file release-notes.md "${prerelease[@]}"
+          fi

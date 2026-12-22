@@ -43,7 +43,10 @@ git tag -a vX.Y.Z -m "ma-veille X.Y.Z" -m "$(git log --format='- %s' <last tag>.
 ```
 
 Run `cargo test` once more on that commit. Then give the user, to run themselves:
-`git push origin main vX.Y.Z`.
+`git push origin main vX.Y.Z`. The pushed tag runs the CI, whose last jobs publish the GitHub
+Release with notes git-cliff writes from the commits since the previous tag (`cliff.toml`):
+preview them before the push with `git cliff --config cliff.toml -- <last tag>..HEAD`, and say
+that the release appears once the CI is green.
 
 ## 4. Homebrew tap
 

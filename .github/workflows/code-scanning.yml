@@ -1,0 +1,35 @@
+name: Code scanning
+
+# Static analysis of the workflows, whose findings go to the Security tab
+# (code scanning), visible only to collaborators with write access, rather than
+# to the public job log.
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  # The weekly run catches what the online audits learn in the meantime.
+  schedule:
+    - cron: "33 4 * * 1"
+
+# Every job declares the permissions it needs; a job that forgets gets none,
+# rather than the repository's default token scope.
+permissions: {}
+
+jobs:
+  # Template injection, credentials left behind by checkout, unpinned or
+  # known-vulnerable actions, impostor commits… Rules are tuned in
+  # .github/zizmor.yml. It runs on every change rather than only on workflow
+  # ones: the run takes seconds.
+  zizmor:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      security-events: write # uploads the findings to code scanning
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Run zizmor
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
