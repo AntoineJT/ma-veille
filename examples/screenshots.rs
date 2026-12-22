@@ -22,10 +22,10 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use chrono::{TimeZone, Utc};
-use ma_veille::app::{App, Reload, ThemeMode};
-use ma_veille::db::Db;
-use ma_veille::models::{Item, SourceKind};
-use ma_veille::ui;
+use ma_veille::shared::db::Db;
+use ma_veille::shared::models::{Item, SourceKind};
+use ma_veille::tui::app::{App, Reload, ThemeMode};
+use ma_veille::tui::ui;
 use ratatui::buffer::Buffer;
 use ratatui::style::{Color, Modifier};
 use ratatui::{Terminal, backend::TestBackend};

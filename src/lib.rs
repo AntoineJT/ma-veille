@@ -3,14 +3,12 @@
 // No unsafe code in the library: Cargo.toml denies it, this forbids allowing it here.
 #![forbid(unsafe_code)]
 
-pub mod app;
-pub mod brew;
-pub mod config;
-pub mod db;
-pub mod events;
-pub mod models;
-pub mod rss;
-pub mod ui;
+// What both programs use: the data model, the config file and the database.
+pub mod shared;
+// The background service's sources: the Homebrew watcher and the RSS poller.
+pub mod daemon;
+// The terminal UI: its state, its themes, its drawing and its input events.
+pub mod tui;
 
 /// Whether the command line asks for the version (`--version` or `-V`).
 ///

@@ -8,8 +8,8 @@ use chrono::{DateTime, Utc};
 use ratatui::style::Color;
 use ratatui::widgets::{ListState, TableState};
 
-use crate::db::Db;
-use crate::models::{Item, SourceKind};
+use crate::shared::db::Db;
+use crate::shared::models::{Item, SourceKind};
 
 /// How long a sidebar source stays highlighted after receiving new items (ms).
 pub const HIGHLIGHT_DURATION_MS: u128 = 1500;
@@ -729,7 +729,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::{Item, SourceKind};
+    use crate::shared::models::{Item, SourceKind};
     use chrono::Utc;
 
     fn item(id: i64, source: &str, title: &str, read: bool) -> Item {

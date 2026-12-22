@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Duration;
 
-use crate::db::Db;
-use crate::models::{Item, SourceKind, brew_guid};
+use crate::shared::db::Db;
+use crate::shared::models::{Item, SourceKind, brew_guid};
 
 /// Homebrew's API cache, or `None` when the system gives this user no home directory.
 pub fn brew_cache_dir() -> Option<PathBuf> {
@@ -574,7 +574,7 @@ mod tests {
                 .unwrap()
                 .contains("formulae.brew.sh/formula/uv")
         );
-        assert_eq!(items[0].kind, crate::models::SourceKind::Brew);
+        assert_eq!(items[0].kind, crate::shared::models::SourceKind::Brew);
     }
 
     #[test]

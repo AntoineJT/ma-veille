@@ -9,8 +9,10 @@ use ratatui::{
     widgets::{Block, Borders, Cell, Clear, List, ListItem, Paragraph, Row, Table, Wrap},
 };
 
-use crate::app::{AddFeedField, App, Focus, HIGHLIGHT_DURATION_MS, RenderedSummary, SidebarEntry};
-use crate::models::SourceKind;
+use crate::shared::models::SourceKind;
+use crate::tui::app::{
+    AddFeedField, App, Focus, HIGHLIGHT_DURATION_MS, RenderedSummary, SidebarEntry,
+};
 
 pub fn draw(f: &mut Frame, app: &mut App) {
     let area = f.area();
