@@ -2,9 +2,9 @@
 
 use super::*;
 use crossterm::event::{Event, KeyEvent};
-use ma_veille::shared::models::Item;
-use ma_veille::shared::models::SourceKind;
-use ma_veille::tui::app::SidebarEntry;
+use ma_veille_core::models::Item;
+use ma_veille_core::models::SourceKind;
+use ma_veille_tui::app::SidebarEntry;
 use ratatui::backend::TestBackend;
 
 fn press(app: &mut App, db: &Db, code: KeyCode) -> bool {

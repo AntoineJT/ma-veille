@@ -33,7 +33,7 @@ the minor, fixes only the patch.
 ## 3. Bump and tag
 
 ```bash
-# version = "X.Y.Z" in Cargo.toml, then let cargo refresh Cargo.lock
+# version = "X.Y.Z" under [workspace.package] in Cargo.toml, then let cargo refresh Cargo.lock
 cargo check --quiet
 git status --short   # exactly Cargo.toml and Cargo.lock: the notices name no version
 git commit -am "chore(release): X.Y.Z" --trailer "Co-Authored-By: …"   # as the session's attribution says

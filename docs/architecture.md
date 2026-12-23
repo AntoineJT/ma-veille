@@ -6,17 +6,17 @@ contributors and agents are in [CLAUDE.md](../CLAUDE.md).
 
 ## Overview
 
-Two programs share one library (`src/lib.rs`), in three parts: what both use
-(`src/shared/`), the daemon's sources (`src/daemon/`) and the terminal UI (`src/tui/`).
-Neither of the last two imports the other, and `src/shared/` imports neither;
-`tests/architecture.rs` checks it, along with where each third-party crate may be used.
+A workspace of three crates: what both programs use (`crates/core/`), the daemon
+(`crates/daemon/`) and the terminal UI (`crates/tui/`). Neither program depends on the
+other, and each lists only the third-party crates its job needs, so the compiler holds
+the boundaries: the TUI cannot go on the network, the daemon cannot draw.
 
 The two programs:
 
-- **`ma-veille-daemon`** (`src/bin/daemon.rs`) — the background service. It watches
+- **`ma-veille-daemon`** (`crates/daemon/src/main.rs`) — the background service. It watches
   Homebrew, polls RSS feeds, and writes what it finds to a local database. `brew services`
   starts it at login.
-- **`ma-veille`** (`src/bin/tui.rs`) — the terminal UI. It only reads the database, every
+- **`ma-veille`** (`crates/tui/src/main.rs`) — the terminal UI. It only reads the database, every
   5 seconds, and writes back one thing: whether an item is read.
 
 The two never talk to each other: the database is their only link. Either can be stopped,
@@ -52,10 +52,10 @@ flowchart LR
 
 The daemon runs three jobs side by side:
 
-- **RSS poller** (`src/daemon/rss.rs`) — fetches every enabled feed, then waits for the
+- **RSS poller** (`crates/daemon/src/rss.rs`) — fetches every enabled feed, then waits for the
   poll interval. Saving `config.toml` cuts the wait short, so a feed just added is fetched
   at once, along with the others.
-- **Homebrew watcher** (`src/daemon/brew.rs`) — watches Homebrew's lists of package names
+- **Homebrew watcher** (`crates/daemon/src/brew.rs`) — watches Homebrew's lists of package names
   in its local cache, which `brew update` rewrites. When they change, it works out which
   packages are new, describes them from the metadata Homebrew already downloaded
   (description, version, license, homepage, dependencies), stores them, and refreshes the
@@ -63,7 +63,7 @@ The daemon runs three jobs side by side:
   When the lists are missing, or look nothing like the previous ones (more than 1,000 new
   names at once), it reports nothing rather than flooding the list. Both Homebrew 7's
   cache format and, for now, Homebrew 6's are read.
-- **Config watcher** (`src/bin/daemon.rs`, `src/shared/config.rs`) — rereads `config.toml`
+- **Config watcher** (`crates/daemon/src/main.rs`, `crates/core/src/config.rs`) — rereads `config.toml`
   when it is saved and hands the new feed list to the RSS poller.
 
 From `brew update` to the screen:
@@ -96,13 +96,13 @@ with an error, so that `brew services` restarts it.
 
 ## Terminal UI
 
-The UI (`src/bin/tui.rs`, its events in `src/tui/events.rs`) reacts to three things: a key
+The UI (`crates/tui/src/main.rs`, its events in `crates/tui/src/events.rs`) reacts to three things: a key
 press, a 5-second timer that reloads from the database, and a faster tick that keeps the
 screen current (relative dates, highlights).
 
 Its state rules — what a reload changes, what the sidebar lists, which item stays
-selected, how filters combine — live in the shared library (`src/tui/app.rs`), apart from
-drawing (`src/tui/ui.rs`), from the themes' colors (`src/tui/theme.rs`) and from the
+selected, how filters combine — live in the TUI's library (`crates/tui/src/app.rs`), apart from
+drawing (`crates/tui/src/ui.rs`), from the themes' colors (`crates/tui/src/theme.rs`) and from the
 terminal, so they can be tested on their own and could serve another front end.
 
 ### Filtering
@@ -126,7 +126,7 @@ startup are not new.
 
 ## Data
 
-One local database (`src/shared/db.rs`) holds the items (`src/shared/models.rs`), each
+One local database (`crates/core/src/db.rs`) holds the items (`crates/core/src/models.rs`), each
 with a unique key (a feed item's id, or the Homebrew package name and kind) so that
 nothing is stored twice. Configuration lives in `config.toml`. Both sit in the platform's
 application data directory; the Homebrew cache is only ever read.

@@ -1,0 +1,8 @@
+# Clippy reads the nearest file only: the first two lines repeat the root's.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+
+disallowed-methods = [
+    { path = "chrono::Utc::now", reason = "the TUI reads the time through App::now, which the screenshots fix" },
+    { path = "chrono::Local::now", reason = "the TUI reads the time through App::now, which the screenshots fix" },
+]

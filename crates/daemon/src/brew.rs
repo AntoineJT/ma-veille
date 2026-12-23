@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Duration;
 
-use crate::shared::db::Db;
-use crate::shared::models::{Item, SourceKind, brew_guid};
+use ma_veille_core::db::Db;
+use ma_veille_core::models::{Item, SourceKind, brew_guid};
 
 /// Homebrew's API cache, or `None` when the system gives this user no home directory.
 pub fn brew_cache_dir() -> Option<PathBuf> {

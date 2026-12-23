@@ -1,12 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// The screen is stderr too: errors go to the status bar.
+#![deny(clippy::print_stderr)]
+#![cfg_attr(
+    test,
+    expect(clippy::disallowed_methods, reason = "tests build items dated now")
+)]
+
 use anyhow::Result;
 use crossterm::event::{KeyCode, KeyModifiers};
-use ma_veille::shared::{
+use ma_veille_core::{
     config::{self, Config},
     db::Db,
 };
-use ma_veille::tui::{
+use ma_veille_tui::{
     app::{AddFeedField, AddFeedState, App, Focus, Reload},
     events::{AppEvent, spawn_input_task},
     theme::ThemeMode,
@@ -19,7 +26,7 @@ use tokio::sync::mpsc;
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    if ma_veille::version_requested(std::env::args()) {
+    if ma_veille_core::version_requested(std::env::args()) {
         #[expect(clippy::print_stdout, reason = "--version answers on stdout")]
         {
             println!("ma-veille {}", env!("CARGO_PKG_VERSION"));
@@ -414,5 +421,5 @@ fn handle_add_feed_input(key: crossterm::event::KeyEvent, app: &mut App) {
 }
 
 #[cfg(test)]
-#[path = "tui_tests.rs"]
+#[path = "main_tests.rs"]
 mod tests;

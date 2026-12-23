@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::*;
-use crate::shared::models::{Item, SourceKind};
+use crate::models::{Item, SourceKind};
 use chrono::Utc;
 
 fn item(guid: &str, source: &str, kind: SourceKind) -> Item {

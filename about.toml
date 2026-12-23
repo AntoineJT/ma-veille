@@ -7,6 +7,9 @@ targets = [
     "x86_64-apple-darwin",
 ]
 
+# ma-veille's own crates (publish = false) are not third parties: COPYING has their license.
+private = { ignore = true }
+
 # Licenses accepted for third-party dependencies.
 # Order matters: for crates offering a choice (e.g. "MIT OR Apache-2.0"),
 # cargo-about picks the first match in this list.
@@ -22,5 +25,9 @@ accepted = [
 ]
 
 # Crate-specific configuration.
-[ma-veille]
+[ma-veille-core]
+accepted = ["GPL-3.0-or-later"]
+[ma-veille-daemon]
+accepted = ["GPL-3.0-or-later"]
+[ma-veille-tui]
 accepted = ["GPL-3.0-or-later"]

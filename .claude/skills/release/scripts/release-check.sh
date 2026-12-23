@@ -109,7 +109,7 @@ else
 fi
 
 # 4. The README screenshots still show what the TUI draws.
-if [ ! -f "$wt/examples/screenshots.rs" ]; then
+if ! git -C "$wt" ls-files | grep -q 'examples/screenshots\.rs$'; then
     report OK "README screenshots: no generator on this branch yet"
 elif (cd "$wt" && cargo run --quiet --example screenshots -- --check >"$tmp/shots.log" 2>&1); then
     report OK "README screenshots match the TUI"
@@ -119,11 +119,11 @@ fi
 
 # 5. The Homebrew assumptions hold against this machine's real cache.
 if [ -d "$HOME/Library/Caches/Homebrew/api" ]; then
-    if (cd "$wt" && cargo test --quiet --lib -- --ignored real_homebrew_cache >"$tmp/brew.log" 2>&1) \
+    if (cd "$wt" && cargo test --quiet -- --ignored real_homebrew_cache >"$tmp/brew.log" 2>&1) \
         && grep -q 'test result: ok. [1-9]' "$tmp/brew.log"; then
         report OK "real Homebrew cache test"
     elif grep -q 'test result: ok. 0 passed' "$tmp/brew.log" \
-        && ! git -C "$wt" grep -q real_homebrew_cache -- src; then
+        && ! git -C "$wt" grep -q real_homebrew_cache -- '*.rs'; then
         report OK "real Homebrew cache test: not on this branch yet"
     else
         report KO "real Homebrew cache test — see: cargo test -- --ignored real_homebrew_cache"

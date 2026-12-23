@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+mod brew;
+mod rss;
+
 use anyhow::Result;
-use ma_veille::daemon::{brew, rss};
-use ma_veille::shared::{config::Config, db::Db};
+use ma_veille_core::{config::Config, db::Db};
 use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
@@ -10,7 +12,7 @@ use tokio::sync::Notify;
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    if ma_veille::version_requested(std::env::args()) {
+    if ma_veille_core::version_requested(std::env::args()) {
         #[expect(clippy::print_stdout, reason = "--version answers on stdout")]
         {
             println!("ma-veille-daemon {}", env!("CARGO_PKG_VERSION"));
@@ -26,7 +28,7 @@ async fn main() -> Result<()> {
     let poll_interval = config
         .app
         .poll_interval_secs
-        .max(ma_veille::shared::config::MIN_POLL_INTERVAL_SECS);
+        .max(ma_veille_core::config::MIN_POLL_INTERVAL_SECS);
     if poll_interval != config.app.poll_interval_secs {
         eprintln!(
             "[daemon] poll_interval_secs = {} is below the minimum; using {}",
@@ -57,7 +59,7 @@ async fn main() -> Result<()> {
     };
 
     // Watch config.toml: reload feed list and wake the RSS task immediately.
-    let _config_handle = if let Some(config_path) = ma_veille::shared::config::config_path() {
+    let _config_handle = if let Some(config_path) = ma_veille_core::config::config_path() {
         let feeds_cfg = Arc::clone(&feeds);
         let notify_cfg = Arc::clone(&notify);
         Some(tokio::task::spawn_blocking(move || {

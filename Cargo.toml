@@ -1,27 +1,17 @@
-[package]
-name = "ma-veille"
+[workspace]
+members = ["crates/*"]
+resolver = "3"
+
+[workspace.package]
 version = "0.4.0"
 edition = "2024"
 # The oldest Rust the dependencies build with (notify-types), checked with 1.91.
 rust-version = "1.91"
-description = "Terminal dashboard for RSS/Atom feeds and new Homebrew packages"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/AntoineJT/ma-veille"
-readme = "README.md"
-keywords = ["rss", "atom", "homebrew", "tui", "feed-reader"]
-categories = ["command-line-utilities"]
-# Only the two below: cargo would also build src/bin/tui_tests.rs, which holds tests.
-autobins = false
 
-[[bin]]
-name = "ma-veille-daemon"
-path = "src/bin/daemon.rs"
-
-[[bin]]
-name = "ma-veille"
-path = "src/bin/tui.rs"
-
-[dependencies]
+[workspace.dependencies]
+ma-veille-core = { path = "crates/core" }
 anyhow = "1.0.102"
 chrono = { version = "0.4.45", features = ["serde"] }
 crossterm = { version = "0.29.0", features = ["event-stream"] }
@@ -39,8 +29,6 @@ serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.150"
 tokio = { version = "1.52.3", features = ["full"] }
 toml = "1.1.2"
-
-[dev-dependencies]
 tempfile = "3"
 
 [profile.release]
@@ -50,16 +38,16 @@ codegen-units = 1      # single CGU lets LTO work harder
 
 # Checked by `cargo clippy --all-targets -- -D warnings`, locally and in CI.
 # An exception names its reason: #[expect(lint, reason = "…")].
-[lints.rust]
+[workspace.lints.rust]
 unsafe_code = "deny"
 
-[lints.clippy]
+[workspace.lints.clippy]
 # A panic in the daemon stops the feeds; one in the TUI leaves the user's
 # terminal to restore. Tests may unwrap (clippy.toml).
 unwrap_used = "deny"
 expect_used = "deny"
-# The TUI owns the terminal: a print breaks its screen, on stderr too (eprint! in
-# the TUI is refused by tests/architecture.rs). The daemon logs to stderr.
+# The TUI owns the terminal: a print breaks its screen, on stderr too (print_stderr,
+# denied in crates/tui alone). The daemon logs to stderr.
 print_stdout = "deny"
 dbg_macro = "deny"
 todo = "deny"

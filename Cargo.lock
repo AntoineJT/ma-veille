@@ -1199,22 +1199,46 @@ dependencies = [
 ]
 
 [[package]]
-name = "ma-veille"
+name = "ma-veille-core"
+version = "0.4.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "directories",
+ "rusqlite",
+ "serde",
+ "tempfile",
+ "toml",
+]
+
+[[package]]
+name = "ma-veille-daemon"
+version = "0.4.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "directories",
+ "feed-rs",
+ "ma-veille-core",
+ "notify",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "ma-veille-tui"
 version = "0.4.0"
 dependencies = [
  "anyhow",
  "chrono",
  "crossterm",
- "directories",
- "feed-rs",
  "html2text",
- "notify",
+ "ma-veille-core",
  "open",
  "ratatui",
- "reqwest",
- "rusqlite",
- "serde",
- "serde_json",
  "tempfile",
  "tokio",
  "toml",

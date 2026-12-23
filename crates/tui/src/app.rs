@@ -7,9 +7,9 @@ use chrono::{DateTime, Utc};
 
 use ratatui::widgets::{ListState, TableState};
 
-use crate::shared::db::Db;
-use crate::shared::models::{Item, SourceKind};
-use crate::tui::theme::{Palette, ThemeMode};
+use crate::theme::{Palette, ThemeMode};
+use ma_veille_core::db::Db;
+use ma_veille_core::models::{Item, SourceKind};
 
 /// How long a sidebar source stays highlighted after receiving new items (ms).
 pub const HIGHLIGHT_DURATION_MS: u128 = 1500;
@@ -278,6 +278,10 @@ impl App {
     /// Toggle the hidden state of a source by name.
     /// The time relative dates count from.
     pub fn now(&self) -> DateTime<Utc> {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the one place that reads the clock"
+        )]
         self.fixed_now.unwrap_or_else(Utc::now)
     }
 

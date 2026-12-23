@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::*;
-use crate::shared::models::{Item, SourceKind};
 use chrono::Utc;
+use ma_veille_core::models::{Item, SourceKind};
 
 fn item(id: i64, source: &str, title: &str, read: bool) -> Item {
     Item {

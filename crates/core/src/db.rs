@@ -7,7 +7,7 @@ use rusqlite::{Connection, params};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use crate::shared::models::{Item, brew_guid};
+use crate::models::{Item, brew_guid};
 
 pub struct Db {
     conn: Connection,

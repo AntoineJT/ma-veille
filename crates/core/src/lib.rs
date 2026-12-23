@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// No unsafe code in the library: Cargo.toml denies it, this forbids allowing it here.
+//! What both programs use: the data model, the config file and the database.
+
 #![forbid(unsafe_code)]
 
-// What both programs use: the data model, the config file and the database.
-pub mod shared;
-// The background service's sources: the Homebrew watcher and the RSS poller.
-pub mod daemon;
-// The terminal UI: its state, its themes, its drawing and its input events.
-pub mod tui;
+pub mod config;
+pub mod db;
+pub mod models;
 
 /// Whether the command line asks for the version (`--version` or `-V`).
 ///

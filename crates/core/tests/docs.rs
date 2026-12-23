@@ -3,6 +3,8 @@
 //! The docs name files and functions so a reader can find them: a rename that
 //! forgets the docs fails here instead of leaving them pointing at nothing.
 
+#![expect(clippy::unwrap_used, reason = "a panic here is a failed test")]
+
 use std::path::Path;
 
 /// The Markdown files whose references are checked.
@@ -25,14 +27,7 @@ fn docs(root: &Path) -> Vec<(String, String)> {
         .collect()
 }
 
-const ROOTS: &[&str] = &[
-    "src/",
-    "tests/",
-    "examples/",
-    "docs/",
-    ".github/",
-    ".claude/",
-];
+const ROOTS: &[&str] = &["crates/", "docs/", ".github/", ".claude/"];
 
 /// Repository paths cited in `text`: words starting with one of `ROOTS`, without
 /// trailing punctuation. A glob or a placeholder (`*`, `<…>`) is not a path.
@@ -108,7 +103,7 @@ fn declares(code: &str, name: &str) -> bool {
 
 #[test]
 fn every_path_the_docs_cite_exists() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
     let mut missing = Vec::new();
     for (file, text) in docs(root) {
         for path in cited_paths(&text) {
@@ -126,9 +121,9 @@ fn every_path_the_docs_cite_exists() {
 
 #[test]
 fn every_function_and_field_the_docs_cite_exists() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
     let mut code = String::new();
-    sources(&root.join("src"), &mut code);
+    sources(&root.join("crates"), &mut code);
     let mut missing = Vec::new();
     for (file, text) in docs(root) {
         for name in cited_names(&text) {
@@ -139,7 +134,7 @@ fn every_function_and_field_the_docs_cite_exists() {
     }
     assert!(
         missing.is_empty(),
-        "names declared nowhere in src/:\n{}",
+        "names declared nowhere in crates/:\n{}",
         missing.join("\n")
     );
 }
@@ -148,11 +143,15 @@ fn every_function_and_field_the_docs_cite_exists() {
 
 #[test]
 fn paths_are_read_out_of_prose_and_links() {
-    let text = "In `src/tui/app.rs`, see [docs](docs/features.md). Also src/lib.rs, \
-                not ma-veille/src/x.rs, nor `docs/*.svg` or https://x.org/docs/y.";
+    let text = "In `crates/tui/src/app.rs`, see [docs](docs/features.md). Also crates/tui/src/lib.rs, \
+                not ma-veille/crates/x.rs, nor `docs/*.svg` or https://x.org/docs/y.";
     assert_eq!(
         cited_paths(text),
-        vec!["src/tui/app.rs", "docs/features.md", "src/lib.rs"]
+        vec![
+            "crates/tui/src/app.rs",
+            "docs/features.md",
+            "crates/tui/src/lib.rs"
+        ]
     );
 }
 

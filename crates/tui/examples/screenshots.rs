@@ -22,11 +22,11 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use chrono::{TimeZone, Utc};
-use ma_veille::shared::db::Db;
-use ma_veille::shared::models::{Item, SourceKind};
-use ma_veille::tui::app::{App, Reload};
-use ma_veille::tui::theme::ThemeMode;
-use ma_veille::tui::ui;
+use ma_veille_core::db::Db;
+use ma_veille_core::models::{Item, SourceKind};
+use ma_veille_tui::app::{App, Reload};
+use ma_veille_tui::theme::ThemeMode;
+use ma_veille_tui::ui;
 use ratatui::buffer::Buffer;
 use ratatui::style::{Color, Modifier};
 use ratatui::{Terminal, backend::TestBackend};
@@ -52,7 +52,7 @@ fn main() {
         }
     };
 
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/assets/screenshots");
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/assets/screenshots");
     let db = sample_db();
     let mut stale = Vec::new();
     for theme in ThemeMode::ALL {

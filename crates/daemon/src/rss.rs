@@ -8,10 +8,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::Notify;
 
-use crate::shared::config::FeedConfig;
-use crate::shared::db::Db;
-use crate::shared::models::{Item, SourceKind};
 use feed_rs::model::FeedType;
+use ma_veille_core::config::FeedConfig;
+use ma_veille_core::db::Db;
+use ma_veille_core::models::{Item, SourceKind};
 
 fn feed_item_to_item(entry: &feed_rs::model::Entry, feed_type: &FeedType, feed_name: &str) -> Item {
     // feed-rs says text/plain for what is plain text in Atom (`type="text"`) and JSON

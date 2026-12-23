@@ -225,7 +225,7 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          version=$(awk -F'"' '/^\[package\]/ {p = 1; next} /^\[/ {p = 0} p && /^version = / {print $2; exit}' Cargo.toml)
+          version=$(awk -F'"' '/^\[workspace\.package\]/ {p = 1; next} /^\[/ {p = 0} p && /^version = / {print $2; exit}' Cargo.toml)
           if [ "v$version" != "$TAG" ]; then
             echo "::error::Tag $TAG but version ${version:-?} in Cargo.toml"
             exit 1

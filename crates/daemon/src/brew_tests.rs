@@ -107,7 +107,7 @@ fn make_brew_items_formula() {
             .unwrap()
             .contains("formulae.brew.sh/formula/uv")
     );
-    assert_eq!(items[0].kind, crate::shared::models::SourceKind::Brew);
+    assert_eq!(items[0].kind, ma_veille_core::models::SourceKind::Brew);
 }
 
 #[test]

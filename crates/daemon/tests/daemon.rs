@@ -6,6 +6,12 @@
 //! `directories` resolves the config, database and Homebrew cache underneath it and
 //! nothing touches the developer's own data.
 
+#![expect(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "a panic here is a failed test"
+)]
+
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 use std::path::Path;
