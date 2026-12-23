@@ -111,14 +111,23 @@ fn forbidden_modules(file: &str) -> &'static [(&'static str, &'static str)] {
     }
 }
 
-/// Everything that breaks a rule in `file` (a path from the repository root).
+/// The module whose unit tests `file` holds: `src/tui/app.rs` for `src/tui/app_tests.rs`.
+fn tested_module(file: &str) -> Option<String> {
+    let module = file.strip_suffix("_tests.rs")?;
+    Some(format!("{module}.rs"))
+}
+
+/// Everything that breaks a rule in `file` (a path from the repository root). A
+/// module's unit tests keep to its imports and crates, not to the rules of what runs.
 fn violations(file: &str, source: &str, dependencies: &[String]) -> Vec<String> {
+    let tested = tested_module(file);
+    let module = tested.as_deref().unwrap_or(file);
     let code = strip_comments(source);
     let mut found = Vec::new();
 
-    for (module, why) in forbidden_modules(file) {
-        if contains_path(&code, module) {
-            found.push(format!("{file}: names {module}: {why}"));
+    for (import, why) in forbidden_modules(module) {
+        if contains_path(&code, import) {
+            found.push(format!("{file}: names {import}: {why}"));
         }
     }
     // A grouped import would hide the module behind a brace from the rule above.
@@ -141,13 +150,24 @@ fn violations(file: &str, source: &str, dependencies: &[String]) -> Vec<String> 
         };
         let used = contains_path(&code, &format!("{dependency}::"))
             || code.contains(&format!("use {dependency};"));
-        if used && !allowed.iter().any(|prefix| file.starts_with(prefix)) {
+        if used && !allowed.iter().any(|prefix| module.starts_with(prefix)) {
             found.push(format!("{file}: uses {dependency}: {why}"));
         }
     }
 
+    // A *_tests.rs escapes the rules below and the coverage: only tests may be in one.
+    let shipped = without_test_items(&code);
+    if ["mod tests;", "_tests;", "_tests.rs\""]
+        .iter()
+        .any(|declaration| shipped.contains(declaration))
+    {
+        found.push(format!(
+            "{file}: a tests module without #[cfg(test)]: its file would ship unchecked"
+        ));
+    }
+
     let in_tui = file.starts_with("src/tui") || file == "src/bin/tui.rs";
-    if in_tui {
+    if in_tui && tested.is_none() {
         let production = without_test_items(&code);
         if file != "src/tui/app.rs" {
             for clock in ["Utc::now", "Local::now"] {
@@ -440,6 +460,28 @@ fn the_tui_reads_the_clock_only_through_app_now() {
         .is_empty()
     );
     assert!(probe("src/daemon/rss.rs", "let now = Utc::now();").is_empty());
+}
+
+#[test]
+fn unit_test_files_keep_to_their_module_s_imports_only() {
+    let clock = "fn f() { Utc::now(); eprintln!(); }";
+    assert!(probe("src/tui/ui_tests.rs", clock).is_empty());
+    assert!(probe("src/bin/tui_tests.rs", clock).is_empty());
+    let db = "use rusqlite::Connection;";
+    assert!(probe("src/shared/db_tests.rs", db).is_empty());
+    assert_eq!(probe("src/tui/app_tests.rs", db).len(), 1);
+    let daemon = "use ma_veille::daemon::rss;";
+    assert_eq!(probe("src/bin/tui_tests.rs", daemon).len(), 1);
+}
+
+#[test]
+fn a_tests_module_outside_cfg_test_is_refused() {
+    assert_eq!(probe("src/shared/db.rs", "mod tests;").len(), 1);
+    assert!(probe("src/shared/db.rs", "#[cfg(test)]\nmod tests;").is_empty());
+    assert_eq!(probe("src/shared/db.rs", "pub mod db_tests;").len(), 1);
+    let with_path = "#[path = \"tui_tests.rs\"]\nmod t;";
+    assert_eq!(probe("src/bin/tui.rs", with_path).len(), 1);
+    assert!(probe("src/bin/tui.rs", &format!("#[cfg(test)]\n{with_path}")).is_empty());
 }
 
 #[test]

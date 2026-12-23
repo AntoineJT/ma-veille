@@ -14,7 +14,7 @@ Fix the bug described in $ARGUMENTS, or the bug implied by the current context i
 2. **State the root cause** — one sentence with `file:line`, then the mechanism: why the minimal reproduction reaches that line, and why the cases that do not reproduce do not. A cause that does not explain the negative cases is not the cause.
 
 3. **Write the regression test(s) first** — this step is mandatory and must not be skipped.
-   - Write each test at the lowest layer that reproduces the bug faithfully: a unit test in the affected file's `#[cfg(test)] mod tests` when the cause is observable in the logic; an end-to-end test in `tests/` (see `tests/daemon.rs`) when the bug only exists in the running binary.
+   - Write each test at the lowest layer that reproduces the bug faithfully: a unit test in the affected module's `<module>_tests.rs` when the cause is observable in the logic; an end-to-end test in `tests/` (see `tests/daemon.rs`) when the bug only exists in the running binary.
    - Run them: they must fail, for the bug's reason (read the assertion message). A test that fails because of a typo or a missing fixture, or that passes before the fix, proves nothing.
    - Once a test has failed for the bug's reason, it stays as it is until it passes: no major change to it, and no change at all without a justification given in the report (e.g. a signature the fix had to change). Never weaken an assertion or drop a case to get to green.
    - Each test name must clearly state what behaviour is being asserted, not what was broken (e.g. `next_source_skips_trailing_header`, not `test_bug_fix`).
