@@ -36,6 +36,17 @@ No account, no cloud, no sync — everything stays on your machine.
 |---|---|---|
 | ![light theme](docs/assets/screenshots/ma-veille-light.svg) | ![90s theme](docs/assets/screenshots/ma-veille-90s.svg) | ![neon theme](docs/assets/screenshots/ma-veille-neon.svg) |
 
+## Supported systems
+
+| System | Status |
+|---|---|
+| **macOS** | Supported |
+| **Linux** | Experimental |
+| **Windows** | Not supported (planned) |
+
+On Linux, the automated tests pass, but there is no package, and nothing starts the daemon at
+login.
+
 ## Requirements
 
 - macOS — the Homebrew watcher uses FSEvents, and paths live under `~/Library`
