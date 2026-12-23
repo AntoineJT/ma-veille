@@ -8,6 +8,8 @@ repository = "https://github.com/AntoineJT/ma-veille"
 readme = "README.md"
 keywords = ["rss", "atom", "homebrew", "tui", "feed-reader"]
 categories = ["command-line-utilities"]
+# Only the two below: cargo would also build src/bin/tui_tests.rs, which holds tests.
+autobins = false
 
 [[bin]]
 name = "ma-veille-daemon"
