@@ -1,0 +1,99 @@
+name: SonarQube Cloud
+
+# Analysis by SonarQube Cloud (sonarcloud.io/project/overview?id=AntoineJT_ma-veille)
+# with what its automatic analysis cannot import: the test coverage and the
+# clippy findings. Automatic analysis must stay off in the project's settings
+# (Administration > Analysis Method): the two cannot run on one project.
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+# Every job declares the permissions it needs; a job that forgets gets none,
+# rather than the repository's default token scope.
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # Two jobs, so that SONAR_TOKEN never shares a machine with the code it
+  # analyses: building and testing runs the dependencies' build scripts, and a
+  # Renovate pull request, whose branch is in this repository, gets secrets.
+  reports:
+    # A pull request from a fork gets no secrets, so no SONAR_TOKEN: it is
+    # analysed once merged, on main.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork == false
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Cache the Cargo registry and the build
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ runner.os }}-sonar-${{ hashFiles('Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-sonar-
+      - name: Set up cargo-llvm-cov
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: github:taiki-e/cargo-llvm-cov
+          cache: false
+      # The daemon's end-to-end tests run the real binaries: cargo-llvm-cov
+      # builds them instrumented too, so what they exercise counts.
+      - name: Measure the test coverage
+        run: |
+          rustup component add llvm-tools-preview
+          cargo llvm-cov --locked --lcov --output-path lcov.info
+      # Imported as they are: the rust-linux job (ci.yml) is what fails on them.
+      - name: Write the clippy findings
+        run: cargo clippy --locked --all-targets --message-format=json > clippy.json
+      - name: Hand the reports over to the analysis
+        uses: actions/upload-artifact@v7
+        with:
+          name: sonar-reports
+          path: |
+            lcov.info
+            clippy.json
+          if-no-files-found: error
+          retention-days: 1
+
+  # Builds and runs nothing of the repository: it reads the sources and the reports.
+  sonar:
+    needs: reports
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    # Holds SONAR_TOKEN, for main and pull requests only. Nothing is deployed,
+    # so no deployment is recorded on the pull request.
+    environment:
+      name: sonarcloud
+      deployment: false
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The blame dates each line, which tells new code from old.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch the reports
+        uses: actions/download-artifact@v8
+        with:
+          name: sonar-reports
+      - name: Analyse
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
