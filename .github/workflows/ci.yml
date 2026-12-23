@@ -25,19 +25,22 @@ env:
 
 jobs:
   # What depends on the platform: the build, the lints, the tests and the
-  # screenshots, in one job. macOS only for now, the one platform ma-veille
-  # ships on; each other OS will come with its own branch. One job rather than
-  # four: a free account runs few macOS jobs at once, and they start slowly, so
-  # several of them queue for longer than they run. A named image rather than
-  # `macos-latest`, so that a new macOS reaches the CI through a change of this
-  # file. The runner's stable Rust is used: a lint that a newer clippy adds
-  # shows up here first.
+  # screenshots, in one job per OS. A named image rather than `-latest`, so
+  # that a new OS version reaches the CI through a change of this file. The
+  # runner's stable Rust is used: a lint that a newer clippy adds shows up
+  # here first.
+  #
+  # macOS is the one platform ma-veille ships on, but GitHub's free macOS arm64
+  # runners are short: a job may wait, then be cancelled unstarted ("not
+  # acquired by Runner … even after multiple attempts"). So the check a pull
+  # request must pass is rust-linux, and rust (macOS) is required only by the
+  # release. One macOS job rather than four, so that it waits once.
   rust:
     runs-on: macos-26
     permissions: &read-only
       contents: read
 
-    steps:
+    steps: &rust-steps
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -64,6 +67,13 @@ jobs:
       # the TUI draws must come with them redrawn (cargo run --example screenshots).
       - name: Check that the screenshots match the TUI
         run: cargo run --locked --example screenshots -- --check
+
+  # The same steps on Linux, whose runners start at once: what a pull request
+  # must pass. The code builds there; the cache key carries the OS.
+  rust-linux:
+    runs-on: ubuntu-26.04
+    permissions: *read-only
+    steps: *rust-steps
 
   # The jobs below give the same result on any OS, so they run on Linux, whose
   # runners start at once: cargo deny checks every platform's dependencies,
@@ -199,7 +209,7 @@ jobs:
   # code of the repository runs in a job holding a token that can write to it.
   release-notes:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [rust, supply-chain, malware]
+    needs: [rust, rust-linux, supply-chain, malware]
     runs-on: ubuntu-26.04
     permissions: *read-only
 
