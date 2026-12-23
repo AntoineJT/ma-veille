@@ -1,6 +1,10 @@
 # generated binaries & debug symbols
 /target
 
+# reports the SonarQube Cloud workflow writes before its scan
+lcov.info
+clippy.json
+
 # ma-veille's own configuration file
 config.toml
 
