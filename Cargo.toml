@@ -2,6 +2,8 @@
 name = "ma-veille"
 version = "0.4.0"
 edition = "2024"
+# The oldest Rust the dependencies build with (notify-types), checked with 1.91.
+rust-version = "1.91"
 description = "Terminal dashboard for RSS/Atom feeds and new Homebrew packages"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/AntoineJT/ma-veille"
