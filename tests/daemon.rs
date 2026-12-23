@@ -88,23 +88,42 @@ impl Drop for Daemon {
     }
 }
 
+/// Where the daemon looks for its config under `home`: `directories`' convention for
+/// the OS, which `start_daemon` keeps from being moved elsewhere by `XDG_*`.
+fn config_dir(home: &Path) -> std::path::PathBuf {
+    if cfg!(target_os = "macos") {
+        home.join("Library/Application Support/ma-veille")
+    } else {
+        home.join(".config/ma-veille")
+    }
+}
+
+/// Homebrew's API cache under `home`, as `directories` finds it.
+fn brew_api_dir(home: &Path) -> std::path::PathBuf {
+    if cfg!(target_os = "macos") {
+        home.join("Library/Caches/Homebrew/api")
+    } else {
+        home.join(".cache/Homebrew/api")
+    }
+}
+
 /// Creates an isolated `HOME` containing `config.toml` with the given body.
 fn home_with_config(config: &str) -> tempfile::TempDir {
     let home = tempfile::tempdir().expect("temp home");
-    let config_dir = home.path().join("Library/Application Support/ma-veille");
+    let config_dir = config_dir(home.path());
     std::fs::create_dir_all(&config_dir).unwrap();
     std::fs::write(config_dir.join("config.toml"), config).unwrap();
     home
 }
 
 fn config_file(home: &Path) -> std::path::PathBuf {
-    home.join("Library/Application Support/ma-veille/config.toml")
+    config_dir(home).join("config.toml")
 }
 
 /// Creates the Homebrew cache layout the brew watcher expects, with empty package
 /// lists so nothing is reported as new.
 fn fake_brew_cache(home: &Path) {
-    let api = home.join("Library/Caches/Homebrew/api");
+    let api = brew_api_dir(home);
     std::fs::create_dir_all(&api).unwrap();
     std::fs::write(api.join("formula_names.txt"), "").unwrap();
     std::fs::write(api.join("cask_names.txt"), "").unwrap();
@@ -114,6 +133,11 @@ fn start_daemon(home: &Path) -> Daemon {
     Daemon(
         Command::new(env!("CARGO_BIN_EXE_ma-veille-daemon"))
             .env("HOME", home)
+            // On Linux these would place the config, the database and the cache
+            // outside the temporary HOME (a CI runner sets XDG_CONFIG_HOME).
+            .env_remove("XDG_CONFIG_HOME")
+            .env_remove("XDG_DATA_HOME")
+            .env_remove("XDG_CACHE_HOME")
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
             .spawn()
@@ -239,7 +263,7 @@ fn daemon_ignores_other_files_next_to_a_config_created_after_start() {
     // Canonical, as a real HOME is: FSEvents reports /private/var/… for the temp dir's
     // /var/… path, and a directory watched through the symlink would see no event.
     let home = tmp.path().canonicalize().unwrap();
-    let config_dir = home.join("Library/Application Support/ma-veille");
+    let config_dir = config_dir(&home);
     std::fs::create_dir_all(&config_dir).unwrap();
     // Without a config file the brew watcher is on, and it needs Homebrew's cache.
     fake_brew_cache(&home);
@@ -290,7 +314,7 @@ fn daemon_reloads_a_symlinked_config() {
     let (port, fetched) = spawn_feed_server();
     let tmp = tempfile::tempdir().expect("temp home");
     let home = tmp.path().canonicalize().unwrap();
-    let config_dir = home.join("Library/Application Support/ma-veille");
+    let config_dir = config_dir(&home);
     std::fs::create_dir_all(&config_dir).unwrap();
     let target = home.join("dotfiles-ma-veille.toml");
     std::fs::write(
@@ -329,7 +353,7 @@ fn rss_keeps_polling_after_the_brew_watcher_stops() {
     let (port, fetched) = spawn_feed_server();
     let home = home_with_config("[app]\npoll_interval_secs = 3600\n\n[brew]\nenabled = true\n");
     // The cache directory exists but holds no names files: the watcher cannot start.
-    std::fs::create_dir_all(home.path().join("Library/Caches/Homebrew/api")).unwrap();
+    std::fs::create_dir_all(brew_api_dir(home.path())).unwrap();
 
     let mut daemon = start_daemon(home.path());
     let brew_stopped = daemon.watch_stderr_for("[brew] Fatal");
