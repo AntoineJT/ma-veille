@@ -26,9 +26,12 @@ jobs:
   # analyses: building and testing runs the dependencies' build scripts, and a
   # Renovate pull request, whose branch is in this repository, gets secrets.
   reports:
-    # A pull request from a fork gets no secrets, so no SONAR_TOKEN: it is
-    # analysed once merged, on main.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork == false
+    # Only in this repository: a fork has no SONAR_TOKEN, whether through its
+    # pull request here, analysed once merged, or a push to its own main.
+    if: >-
+      github.repository == 'AntoineJT/ma-veille' &&
+      (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-26.04
     permissions:
       contents: read
@@ -52,12 +55,13 @@ jobs:
         with:
           install_args: github:taiki-e/cargo-llvm-cov
           cache: false
-      # The daemon's end-to-end tests run the real binaries: cargo-llvm-cov
-      # builds them instrumented too, so what they exercise counts.
+      # The daemon's end-to-end tests run the real binary, instrumented too, and
+      # kill it: without the continuous mode, which writes the counters as they
+      # change rather than at exit, what they exercise would read 0 %.
       - name: Measure the test coverage
         run: |
           rustup component add llvm-tools-preview
-          cargo llvm-cov --locked --lcov --output-path lcov.info
+          cargo llvm-cov --locked --continuous-mode --lcov --output-path lcov.info
       # Imported as they are: the rust-linux job (ci.yml) is what fails on them.
       - name: Write the clippy findings
         run: cargo clippy --locked --all-targets --message-format=json > clippy.json
