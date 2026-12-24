@@ -19,14 +19,14 @@
 # 2 when the test could not run (usage, binaries, pyte, feed server).
 set -euo pipefail
 # The app's paths here are macOS's; elsewhere XDG paths could reach the user's own files.
-[ "$(uname)" = Darwin ] || { echo "app-test.sh runs on macOS only" >&2; exit 2; }
-need() { [ $# -ge 2 ] || { echo "$1 needs a value" >&2; exit 2; }; }
+[[ "$(uname)" = Darwin ]] || { echo "app-test.sh runs on macOS only" >&2; exit 2; }
+need() { [[ $# -ge 2 ]] || { echo "$1 needs a value" >&2; exit 2; }; }
 
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(git -C "$here" rev-parse --show-toplevel)
 bin="" db="" work=""
 scenarios=()
-while [ $# -gt 0 ]; do
+while [[ $# -gt 0 ]]; do
     case "$1" in
         --bin) need "$@"; bin=$2; shift 2 ;;
         --db) need "$@"; db=$2; shift 2 ;;
@@ -35,25 +35,25 @@ while [ $# -gt 0 ]; do
         *) echo "unknown argument: $1" >&2; exit 2 ;;
     esac
 done
-[ ${#scenarios[@]} -eq 0 ] && scenarios=(upgrade fresh)
-if [ -n "$db" ] && [ ! -f "$db" ]; then echo "no database at --db $db" >&2; exit 2; fi
+[[ ${#scenarios[@]} -eq 0 ]] && scenarios=(upgrade fresh)
+if [[ -n "$db" ]] && [[ ! -f "$db" ]]; then echo "no database at --db $db" >&2; exit 2; fi
 db=${db:-"$HOME/Library/Application Support/ma-veille/ma-veille.db"}
 work=${work:-$(mktemp -d "${TMPDIR:-/tmp}/ma-veille-app-test.XXXXXX")}
 mkdir -p "$work"
-if [ -n "$(ls -A "$work")" ] && [ ! -f "$work/.ma-veille-app-test" ]; then
+if [[ -n "$(ls -A "$work")" ]] && [[ ! -f "$work/.ma-veille-app-test" ]]; then
     echo "--work $work is not empty and was not made by app-test.sh: give an empty directory" >&2
     exit 2
 fi
 touch "$work/.ma-veille-app-test"
 
-if [ -z "$bin" ]; then
+if [[ -z "$bin" ]]; then
     (cd "$repo" && cargo build --release --quiet) || exit 2
     # Where cargo put them: CARGO_TARGET_DIR, or build.target-dir, or target/.
     bin="$(cd "$repo" && cargo metadata --no-deps --format-version 1 \
         | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')/release"
 fi
 for b in ma-veille ma-veille-daemon; do
-    if [ ! -x "$bin/$b" ]; then echo "no executable $bin/$b: build it or fix --bin" >&2; exit 2; fi
+    if [[ ! -x "$bin/$b" ]]; then echo "no executable $bin/$b: build it or fix --bin" >&2; exit 2; fi
 done
 
 # pyte, a terminal emulator, reads the TUI's screen. Kept in a venv under $work.
@@ -82,7 +82,7 @@ drive=""
 # drive.py turns SIGTERM into a clean exit that stops the TUI and the daemon. Every
 # command is guarded: under set -e, one failing would end the trap before the server.
 cleanup() {
-    if [ -n "$drive" ]; then kill -TERM "$drive" 2>/dev/null || true; wait "$drive" 2>/dev/null || true; fi
+    if [[ -n "$drive" ]]; then kill -TERM "$drive" 2>/dev/null || true; wait "$drive" 2>/dev/null || true; fi
     kill "$server" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -97,7 +97,7 @@ seed_brew() { # $1: HOME
     local api="$1/Library/Caches/Homebrew/api" kind
     mkdir -p "$api"
     for kind in formula cask; do
-        if [ -s "$real_api/${kind}_names.txt" ]; then
+        if [[ -s "$real_api/${kind}_names.txt" ]]; then
             cp "$real_api/${kind}_names.txt" "$api/"
         else
             seq -f "$kind-%g" 3000 > "$api/${kind}_names.txt"
@@ -112,9 +112,9 @@ for scenario in "${scenarios[@]}"; do
     rm -rf "$home"
     seed_brew "$home"
     app="$home/Library/Application Support/ma-veille"
-    if [ "$scenario" = upgrade ]; then
+    if [[ "$scenario" = upgrade ]]; then
         mkdir -p "$app"
-        if [ -f "$db" ]; then
+        if [[ -f "$db" ]]; then
             # .backup takes a quoted path: back up to a name with no quote, then move it.
             snap=$(mktemp "${TMPDIR:-/tmp}/ma-veille-db.XXXXXX")
             sqlite3 -readonly "$db" ".backup '$snap'" \

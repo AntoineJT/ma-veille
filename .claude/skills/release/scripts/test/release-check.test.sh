@@ -12,7 +12,7 @@ expect() { # $1 name, $2 wanted exit, $3 text the stderr must hold, then the com
     local name=$1 want=$2 text=$3; shift 3
     local out code
     out=$("$@" 2>&1); code=$?
-    if [ "$code" -eq "$want" ] && { [ -z "$text" ] || printf '%s' "$out" | grep -qF -- "$text"; }; then
+    if [[ "$code" -eq "$want" ]] && { [[ -z "$text" ]] || printf '%s' "$out" | grep -qF -- "$text"; }; then
         echo "ok   $name"
     else
         echo "FAIL $name — exit $code, output: $out"; fail=1
@@ -52,7 +52,7 @@ fi
 # That crate has neither the screenshots tool nor the test on the real Homebrew cache: a
 # check whose target was moved or renamed must fail, not pass as "not on this branch yet".
 names=("README screenshots")
-if [ -d "$HOME/Library/Caches/Homebrew/api" ]; then names+=("real Homebrew cache test")
+if [[ -d "$HOME/Library/Caches/Homebrew/api" ]]; then names+=("real Homebrew cache test")
 else echo "skip missing real-cache test: no Homebrew cache here"; fi
 for name in "${names[@]}"; do
     if printf '%s' "$out" | grep -q "^KO .*$name"; then
