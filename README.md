@@ -2,6 +2,8 @@
 
 [![Latest release](https://img.shields.io/github/v/release/AntoineJT/ma-veille)](https://github.com/AntoineJT/ma-veille/releases)
 [![SonarQube Cloud quality gate](https://sonarcloud.io/api/project_badges/measure?project=AntoineJT_ma-veille&metric=alert_status)](https://sonarcloud.io/summary/overall?id=AntoineJT_ma-veille)
+[![Test coverage](https://sonarcloud.io/api/project_badges/measure?project=AntoineJT_ma-veille&metric=coverage)](https://sonarcloud.io/component_measures?id=AntoineJT_ma-veille&metric=coverage)
+[![Rust 1.91 or later](https://img.shields.io/badge/rust-1.91%2B-orange)](Cargo.toml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](COPYING)
 
 Follow your RSS feeds and the new Homebrew packages from your terminal. A small program
