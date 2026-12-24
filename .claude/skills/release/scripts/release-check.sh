@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Pre-release gate for ma-veille. Read-only on the working tree: every check runs in a
 # temporary detached worktree, removed at the end. Checks: (1) each commit since REF —
-# cargo fmt --check, clippy (an error, or a warning REF did not have, fails), cargo test;
+# cargo fmt --check, clippy (an error, or a warning REF did not have, fails), cargo test, and
+# a Cargo.lock that cargo leaves as it is;
 # (2) cargo deny check; (3) THIRD-PARTY-NOTICES.md against Cargo.lock; (4) the README
 # screenshots against what the TUI draws; (5) the ignored real_homebrew_cache test; (6) the
 # run-app end-to-end test.
@@ -29,12 +30,14 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
     echo "the working tree has uncommitted changes: commit or set them aside first" >&2
     exit 2
 fi
+# Fixed now: a commit made during the run must not slip into the checks unseen.
+head=$(git rev-parse HEAD) || exit 2
 from=${from:-$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null)} || true
 if [ -z "$from" ]; then echo "no v* tag: pass --from REF" >&2; exit 2; fi
 if ! git rev-parse -q --verify "$from^{commit}" >/dev/null; then
     echo "unknown ref: $from" >&2; exit 2
 fi
-if lr=$(git rev-list --left-right --count HEAD...origin/main 2>/dev/null); then
+if lr=$(git rev-list --left-right --count "$head...origin/main" 2>/dev/null); then
     echo "HEAD vs origin/main: ahead ${lr%%[[:space:]]*}, behind ${lr##*[[:space:]]} (as last fetched)"
 else
     echo "HEAD vs origin/main: unknown (no origin/main)"
@@ -51,7 +54,7 @@ report() { # $1: OK|KO, $2: text
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/ma-veille-release.XXXXXX")
 wt="$tmp/tree"
-git worktree add --quiet --detach "$wt" HEAD || exit 2
+git worktree add --quiet --detach "$wt" "$head" || exit 2
 trap 'git -C "$repo" worktree remove --force "$wt" >/dev/null 2>&1; rm -rf "$tmp"' EXIT
 export CARGO_TARGET_DIR="$repo/target/release-check"
 
@@ -65,15 +68,17 @@ clippy_run() {
     printf '%s\n' "$out" | grep -c '^warning' || true
     [ "$code" -eq 0 ] || echo error
 }
-git -C "$wt" checkout --quiet --detach "$from"
+# --force: cargo rewrites a stale Cargo.lock, and that change would abort the next checkout.
+go_to() { git -C "$wt" checkout --force --quiet --detach "$1"; }
+go_to "$from" || exit 2
 base_warnings=$(cd "$wt" && clippy_run | head -1)
-commits=$(git rev-list --reverse "$from..HEAD")
+commits=$(git rev-list --reverse "$from..$head")
 if ! cargo clippy --version >/dev/null 2>&1; then
     echo "clippy is not installed: rustup component add clippy" >&2; exit 2
 fi
 for c in $commits; do
-    git -C "$wt" checkout --quiet --detach "$c"
     subject=$(git log -1 --format='%h %s' "$c" | cut -c1-60)
+    go_to "$c" || { report KO "$subject — cannot be checked out"; continue; }
     problems=()
     (cd "$wt" && cargo fmt --check >/dev/null 2>&1) || problems+=("fmt")
     clippy=$(cd "$wt" && clippy_run)
@@ -81,13 +86,16 @@ for c in $commits; do
     printf '%s\n' "$clippy" | grep -qx error && problems+=("clippy error")
     [ "$w" -gt "$base_warnings" ] && problems+=("clippy +$((w - base_warnings)) warning(s)")
     (cd "$wt" && cargo test --quiet >/dev/null 2>&1) || problems+=("tests")
+    git -C "$wt" diff --quiet -- Cargo.lock || problems+=("stale Cargo.lock")
     if [ ${#problems[@]} -eq 0 ]; then report OK "$subject"; else report KO "$subject — ${problems[*]}"; fi
 done
 
 gated=$(printf '%s\n' $commits | grep -c . || true)
-if [ "$gated" -eq 0 ] && [ "$(git rev-parse HEAD)" != "$(git rev-parse "$from^{commit}")" ]; then
+if [ "$gated" -eq 0 ] && [ "$head" != "$(git rev-parse "$from^{commit}")" ]; then
     report KO "no commit between $from and HEAD: is $from ahead of HEAD?"
 fi
+
+go_to "$head" || exit 2
 
 # 2. Dependencies: advisories, licences, bans, sources.
 if ! command -v cargo-deny >/dev/null; then
@@ -109,12 +117,12 @@ else
 fi
 
 # 4. The README screenshots still show what the TUI draws.
-if ! git -C "$wt" ls-files | grep -q '^xtask/src/screenshots\.rs$'; then
-    report OK "README screenshots: no generator on this branch yet"
-elif (cd "$wt" && cargo xtask screenshots --check >"$tmp/shots.log" 2>&1); then
+if (cd "$wt" && cargo xtask screenshots --check >"$tmp/shots.log" 2>&1); then
     report OK "README screenshots match the TUI"
 else
-    report KO "README screenshots are stale — $(grep -m1 '^stale' "$tmp/shots.log"): cargo xtask screenshots"
+    # The stale file; else the reason the check could not run.
+    why=$(grep -m1 '^stale' "$tmp/shots.log")
+    report KO "README screenshots — ${why:-$(grep -m1 '^error' "$tmp/shots.log")}; see: cargo xtask screenshots --check"
 fi
 
 # 5. The Homebrew assumptions hold against this machine's real cache.
@@ -122,9 +130,6 @@ if [ -d "$HOME/Library/Caches/Homebrew/api" ]; then
     if (cd "$wt" && cargo test --quiet -- --ignored real_homebrew_cache >"$tmp/brew.log" 2>&1) \
         && grep -q 'test result: ok. [1-9]' "$tmp/brew.log"; then
         report OK "real Homebrew cache test"
-    elif grep -q 'test result: ok. 0 passed' "$tmp/brew.log" \
-        && ! git -C "$wt" grep -q real_homebrew_cache -- '*.rs'; then
-        report OK "real Homebrew cache test: not on this branch yet"
     else
         report KO "real Homebrew cache test — see: cargo test -- --ignored real_homebrew_cache"
     fi
