@@ -6,6 +6,7 @@ mod rss;
 use anyhow::Result;
 use ma_veille_core::{config::Config, db::Db};
 use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
+use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use tokio::sync::Notify;
@@ -71,33 +72,31 @@ async fn main() -> Result<()> {
                     return;
                 }
             };
-            // Watch the parent dir so we also detect file creation
-            let watching_dir = !config_path.exists();
-            let watch_target = if watching_dir {
-                config_path.parent().unwrap_or(&config_path).to_path_buf()
-            } else {
-                config_path.clone()
-            };
-            if let Err(e) = watcher.watch(&watch_target, RecursiveMode::NonRecursive) {
-                eprintln!("[config] Failed to watch: {}", e);
+            // Directories rather than the file, which may not exist yet, and which an editor
+            // may replace: on Linux a watch follows the old file, not its name.
+            let watched = config_files(&config_path);
+            let mut watching = false;
+            for dir in watched.iter().filter_map(|file| file.parent()) {
+                match watcher.watch(dir, RecursiveMode::NonRecursive) {
+                    Ok(()) => watching = true,
+                    Err(e) => eprintln!("[config] Failed to watch {}: {}", dir.display(), e),
+                }
+            }
+            if !watching {
                 return;
             }
             eprintln!("[config] Watching for config changes");
             for event_result in rx {
                 match event_result {
-                    // Without config.toml at startup the whole directory is watched, and
-                    // the database lives there too: only events about config.toml count,
-                    // or every database write would wake the poller into fetching every
-                    // feed. Matched by name, as FSEvents may report a canonical path.
-                    // A watched file needs no filter — and must not get one: a symlinked
-                    // config.toml reports its edits under the target's name.
+                    // On macOS the database lives beside config.toml: only events about the
+                    // config count, or every database write would wake the poller into
+                    // fetching every feed. Matched by name, as FSEvents may report a
+                    // canonical path.
                     Ok(event)
                         if matches!(event.kind, EventKind::Modify(_) | EventKind::Create(_))
-                            && (!watching_dir
-                                || event
-                                    .paths
-                                    .iter()
-                                    .any(|p| p.file_name() == config_path.file_name())) =>
+                            && event.paths.iter().any(|changed| {
+                                watched.iter().any(|w| w.file_name() == changed.file_name())
+                            }) =>
                     {
                         match Config::load() {
                             Ok(new_cfg) => {
@@ -149,4 +148,22 @@ async fn main() -> Result<()> {
     let _ = rss_handle.await;
     eprintln!("[daemon] RSS poller stopped; exiting so the service manager restarts it");
     std::process::exit(1);
+}
+
+/// The files whose changes are changes of the config: `config.toml`, in its directory, which
+/// is created when missing so that it can be watched, and the file it links to, if any (a
+/// dotfiles setup), as an edit there is not reported at the link.
+fn config_files(config_path: &Path) -> Vec<PathBuf> {
+    if let Some(dir) = config_path.parent()
+        && let Err(e) = std::fs::create_dir_all(dir)
+    {
+        eprintln!("[config] Failed to create {}: {}", dir.display(), e);
+    }
+    let mut files = vec![config_path.to_path_buf()];
+    if config_path.is_symlink()
+        && let Ok(target) = config_path.canonicalize()
+    {
+        files.push(target);
+    }
+    files
 }

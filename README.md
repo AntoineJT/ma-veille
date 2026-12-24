@@ -34,7 +34,7 @@ Then run `ma-veille`, and press `+` to add your first feed, for example
 | System | Status |
 |---|---|
 | **macOS** | Supported |
-| **Linux** | Experimental: the automated tests pass, but you [build it yourself](#development), start the background program yourself, and restart it after adding or changing a feed |
+| **Linux** | Experimental: the automated tests pass, but you [build it](#development) and start the background program yourself |
 | **Windows** | Not supported (planned) |
 
 ## Features
@@ -82,7 +82,7 @@ url     = "https://this-week-in-rust.org/rss.xml"
 enabled = true
 ```
 
-On macOS, changes to the feeds show within seconds. [Configuration](docs/configuration.md) lists every
+Changes to the feeds show within seconds. [Configuration](docs/configuration.md) lists every
 setting.
 
 ## How it works

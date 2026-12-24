@@ -349,6 +349,77 @@ fn daemon_reloads_a_symlinked_config() {
         .expect("daemon never fetched a feed added to a symlinked config.toml");
 }
 
+/// Regression: on Linux the config has a directory of its own, which nothing creates before
+/// the first feed is added. The daemon failed to watch it and gave up, so that feed was
+/// never fetched.
+#[test]
+fn daemon_polls_a_feed_added_when_the_config_directory_did_not_exist() {
+    let (port, fetched) = spawn_feed_server();
+    let home = tempfile::tempdir().expect("temp home");
+
+    let mut daemon = start_daemon(home.path());
+    daemon
+        .watch_stderr_for("Watching for config changes")
+        .recv_timeout(STARTUP_TIMEOUT)
+        .expect("daemon never watched its config");
+
+    std::fs::create_dir_all(config_dir(home.path())).unwrap();
+    std::fs::write(config_file(home.path()), feed_entry(port)).unwrap();
+    fetched
+        .recv_timeout(FETCH_TIMEOUT)
+        .expect("daemon never fetched a feed added on a fresh install");
+}
+
+/// Saves `text` as many editors do: in a new file, then moved over `path`.
+fn save_by_replacing(path: &Path, text: &str) {
+    let new = path.with_extension("new");
+    std::fs::write(&new, text).unwrap();
+    std::fs::rename(&new, path).unwrap();
+}
+
+/// Adds a feed to `file` twice, replacing the file each time, and expects each to be fetched.
+/// `file` is what the daemon started from `home` reads, directly or through a symlink.
+fn assert_every_replacement_is_seen(home: &Path, file: &Path) {
+    let mut daemon = start_daemon(home);
+    daemon
+        .watch_stderr_for("Watching for config changes")
+        .recv_timeout(STARTUP_TIMEOUT)
+        .expect("daemon never watched its config");
+
+    let mut text = std::fs::read_to_string(file).unwrap();
+    for save in ["first", "second"] {
+        let (port, fetched) = spawn_feed_server();
+        text.push_str(&feed_entry(port));
+        save_by_replacing(file, &text);
+        fetched
+            .recv_timeout(FETCH_TIMEOUT)
+            .unwrap_or_else(|_| panic!("the {save} save of the config was not seen"));
+    }
+}
+
+const NO_FEED: &str = "[app]\npoll_interval_secs = 3600\n\n[brew]\nenabled = false\n";
+
+/// Regression: on Linux a watched file is followed, not its name: once an editor had
+/// replaced `config.toml`, the daemon watched the deleted one and saw no later change.
+#[test]
+fn daemon_sees_every_save_that_replaces_the_config() {
+    let home = home_with_config(NO_FEED);
+    assert_every_replacement_is_seen(home.path(), &config_file(home.path()));
+}
+
+/// The same, when the file replaced is the one a symlinked `config.toml` points to.
+#[test]
+fn daemon_sees_every_save_that_replaces_a_symlinked_config() {
+    let home = tempfile::tempdir().expect("temp home");
+    let dotfiles = home.path().join("dotfiles");
+    std::fs::create_dir_all(&dotfiles).unwrap();
+    std::fs::create_dir_all(config_dir(home.path())).unwrap();
+    let target = dotfiles.join("ma-veille.toml");
+    std::fs::write(&target, NO_FEED).unwrap();
+    std::os::unix::fs::symlink(&target, config_file(home.path())).unwrap();
+    assert_every_replacement_is_seen(home.path(), &target);
+}
+
 /// Regression: the daemon awaited the RSS poller and the brew watcher in a `select!`,
 /// so the brew watcher stopping — Homebrew's cache without its names files, say, as
 /// with `HOMEBREW_NO_INSTALL_FROM_API` — ended `main` and cancelled the RSS poller.
