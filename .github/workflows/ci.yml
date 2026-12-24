@@ -226,7 +226,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Check the commit messages
-        run: npx --yes -p "$COMMITLINT_CLI" -p "$COMMITLINT_CONFIG" commitlint --from HEAD^1 --to HEAD^2 --verbose
+        # No install script of a package runs: commitlint needs none.
+        run: npx --yes --ignore-scripts -p "$COMMITLINT_CLI" -p "$COMMITLINT_CONFIG" commitlint --from HEAD^1 --to HEAD^2 --verbose
 
   # The lines a pull request will add to the next release notes, in the job's
   # summary: a fix hidden in a chore shows there before the merge. Only
