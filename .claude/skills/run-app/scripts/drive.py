@@ -190,6 +190,18 @@ def scenario(tui):
     tui.shot("08-keys")
     check("navigation, unread toggle, themes and text filter keep the TUI alive", tui.alive())
 
+    # In dark, the first theme again after four T.
+    corners = []
+    for key in [b"\x1b", b"b", b"b"]:
+        tui.send(key, 0.4)
+        corners.append(tui.screen.buffer[0][0].bg)
+    check("b switches to the terminal's background and back",
+          corners[0] != "default" and corners[1:] == ["default", corners[0]], f"{corners}")
+    confirmed = "background" in tui.screen.display[-1]
+    tui.pump(2.5)
+    check("the confirmation of b leaves the status bar on its own",
+          confirmed and "[q] Quit" in tui.screen.display[-1], tui.screen.display[-1].strip()[:60])
+
     tui.send(b"\x1b", 0.3)
     tui.send(b"q", 1.0)
     end = time.time() + 5

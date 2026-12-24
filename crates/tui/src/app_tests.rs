@@ -530,3 +530,38 @@ fn add_feed_modal_not_closed_by_db_poll_when_mid_input() {
     assert!(state.active, "modal must stay open during mid-input DbPoll");
     assert_eq!(state.url, "https://example.com/rss");
 }
+
+// ── terminal background ──────────────────────────────────────────────────
+
+#[test]
+fn the_terminal_background_is_used_by_the_chosen_themes_only() {
+    let mut app = App::new(true, ThemeMode::Dark);
+    app.terminal_background = vec![ThemeMode::Light];
+    for theme in ThemeMode::ALL {
+        app.set_theme(theme, true);
+        let own = Palette::from(theme);
+        let expected = if theme == ThemeMode::Light {
+            Color::Reset
+        } else {
+            own.bg
+        };
+        assert_eq!(app.palette.bg, expected, "{theme:?}");
+        assert_eq!(app.palette.fg, own.fg, "{theme:?}: the text stays its own");
+    }
+}
+
+#[test]
+fn toggling_the_terminal_background_acts_on_the_current_theme_and_says_so() {
+    let mut app = App::new(true, ThemeMode::Dark);
+    app.toggle_terminal_background();
+    assert_eq!(app.palette.bg, Color::Reset);
+    assert!(app.confirmation.is_some());
+
+    app.set_theme(ThemeMode::Nineties, true);
+    assert_eq!(app.palette.bg, Palette::nineties().bg, "not chosen for 90s");
+
+    app.set_theme(ThemeMode::Dark, true);
+    assert_eq!(app.palette.bg, Color::Reset, "still chosen for dark");
+    app.toggle_terminal_background();
+    assert_eq!(app.palette.bg, Palette::dark().bg);
+}

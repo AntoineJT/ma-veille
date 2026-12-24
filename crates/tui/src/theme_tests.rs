@@ -114,3 +114,54 @@ fn without_true_color_every_theme_uses_the_256_color_palette() {
         Palette::neon().bg
     );
 }
+
+// ── terminal background ──────────────────────────────────────────────────
+
+/// Popular terminal backgrounds.
+const DARK_BACKGROUNDS: [(&str, Color); 5] = [
+    ("black", Color::Rgb(0, 0, 0)),
+    ("Catppuccin Mocha", Color::Rgb(0x1e, 0x1e, 0x2e)),
+    ("Dracula", Color::Rgb(0x28, 0x2a, 0x36)),
+    ("Solarized dark", Color::Rgb(0x00, 0x2b, 0x36)),
+    ("Nord", Color::Rgb(0x2e, 0x34, 0x40)),
+];
+const LIGHT_BACKGROUNDS: [(&str, Color); 3] = [
+    ("white", Color::Rgb(255, 255, 255)),
+    ("Solarized light", Color::Rgb(0xfd, 0xf6, 0xe3)),
+    ("Catppuccin Latte", Color::Rgb(0xef, 0xf1, 0xf5)),
+];
+
+/// 4.5:1 for the main text and 3:1 for the rest: less than on a theme's own background,
+/// as many dark terminals are a little lighter than ours.
+fn assert_readable(theme: ThemeMode, name: &str, bg: Color) {
+    let p = Palette::from(theme);
+    let c = contrast(p.fg, bg);
+    assert!(c >= 4.5, "{theme:?} on {name}: text contrast {c:.2} < 4.5");
+    for fg in [
+        p.read_fg,
+        p.source_fg,
+        p.date_fg,
+        p.url_fg,
+        p.section_fg,
+        p.brew_fg,
+        p.unread_dot,
+        p.focused_border,
+    ] {
+        let c = contrast(fg, bg);
+        assert!(c >= 3.0, "{theme:?} on {name}: {fg:?} contrast {c:.2} < 3");
+    }
+}
+
+#[test]
+fn themes_stay_readable_on_the_terminal_backgrounds_they_suit() {
+    for (shade, backgrounds) in [
+        (Shade::Dark, &DARK_BACKGROUNDS[..]),
+        (Shade::Light, &LIGHT_BACKGROUNDS[..]),
+    ] {
+        for theme in shade.themes() {
+            for (name, bg) in backgrounds {
+                assert_readable(theme, name, *bg);
+            }
+        }
+    }
+}

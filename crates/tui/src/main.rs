@@ -16,7 +16,7 @@ use ma_veille_core::{
 use ma_veille_tui::{
     app::{AddFeedField, AddFeedState, App, Focus, Reload},
     events::{AppEvent, spawn_input_task},
-    theme::ThemeMode,
+    theme::{Shade, ThemeMode},
     ui,
 };
 use ratatui::{Terminal, backend::CrosstermBackend};
@@ -75,14 +75,17 @@ async fn main() -> Result<()> {
 
     let (theme, theme_warning) = configured_theme(&config.app.theme);
     let mut app = App::new(config.app.show_read, theme);
-    app.status_message = theme_warning;
     // Terminals with 24-bit color say so in COLORTERM; the others get the nearest
     // of the 256 xterm colors, which RGB sequences would otherwise garble.
     let true_color = matches!(
         std::env::var("COLORTERM").as_deref(),
         Ok("truecolor" | "24bit")
     );
+    let (terminal_background, background_warning) =
+        configured_terminal_background(&config.app.terminal_background);
+    app.terminal_background = terminal_background;
     app.set_theme(theme, true_color);
+    app.status_message = theme_warning.or(background_warning);
     app.configured_feeds = Some(configured_feed_names(&config));
 
     // Initial load
@@ -144,6 +147,22 @@ fn configured_theme(name: &str) -> (ThemeMode, Option<String>) {
     }
 }
 
+/// The themes to draw on the terminal's background, from what config.toml says it is,
+/// or none with a message for the status bar when the value is unknown.
+fn configured_terminal_background(value: &str) -> (Vec<ThemeMode>, Option<String>) {
+    match value {
+        "off" => (Vec::new(), None),
+        "dark" => (Shade::Dark.themes(), None),
+        "light" => (Shade::Light.themes(), None),
+        _ => (
+            Vec::new(),
+            Some(format!(
+                "Unknown terminal_background \"{value}\" in config.toml (off | dark | light)"
+            )),
+        ),
+    }
+}
+
 /// Every feed of the config, enabled or not: a disabled feed is paused, not removed.
 fn configured_feed_names(config: &Config) -> std::collections::HashSet<String> {
     config.feeds.iter().map(|f| f.name.clone()).collect()
@@ -172,6 +191,7 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
 
     // A status message explains the previous key press only
     app.status_message = None;
+    app.confirmation = None;
 
     // Ctrl+C quits from every mode, so it is checked before any of them takes the key
     if key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL) {
@@ -266,6 +286,7 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
         KeyCode::Char('T') => {
             app.set_theme(app.theme.toggle(), app.true_color);
         }
+        KeyCode::Char('b') => app.toggle_terminal_background(),
         KeyCode::Char('d') => {
             app.relative_dates = !app.relative_dates;
         }
