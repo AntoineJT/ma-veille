@@ -6,7 +6,7 @@ lcov.info
 clippy.json
 
 # ma-veille's own configuration file
-config.toml
+/config.toml
 
 # macOS Finder metadata
 .DS_Store
