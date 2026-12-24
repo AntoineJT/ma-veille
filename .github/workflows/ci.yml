@@ -75,9 +75,58 @@ jobs:
     permissions: *read-only
     steps: *rust-steps
 
+  # Snapshots: the programs as main has them, to try a change before its
+  # release. Kept as artifacts of the run, never published: a release ships
+  # sources, which Homebrew builds. On main, or on a branch when the workflow
+  # is started by hand; a pull request does not wait for them. No cache is
+  # restored: what is handed out is built from the sources alone. A push to main
+  # cancels the run before it, whose snapshots may then be missing. A pull
+  # request can upload an artifact of the same name: docs/installation.md
+  # downloads from a run of main, never by name alone.
+  snapshot:
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.ref_type == 'branch')
+    name: snapshot-${{ matrix.system }}
+    strategy:
+      fail-fast: false # a macOS runner may never come
+      matrix:
+        include:
+          - system: macos-arm64
+            runner: macos-26
+          # Older than the tests' image: a binary runs on the glibc it was
+          # linked to or a newer one.
+          - system: linux-x86_64
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    permissions: *read-only
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build the programs
+        run: cargo build --release --locked --bin ma-veille --bin ma-veille-daemon
+      # A tar, since an artifact's own zip drops the right to execute.
+      - name: Pack them with their licenses
+        env:
+          SYSTEM: ${{ matrix.system }}
+        run: |
+          target/release/ma-veille --version
+          target/release/ma-veille-daemon --version
+          dir="ma-veille-${GITHUB_SHA::7}-$SYSTEM"
+          mkdir "$dir"
+          cp target/release/ma-veille target/release/ma-veille-daemon \
+            COPYING THIRD-PARTY-NOTICES.md config.toml.example "$dir"
+          tar -czf "$dir.tar.gz" "$dir"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ma-veille-${{ matrix.system }}
+          path: ma-veille-*.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+
   # The jobs below give the same result on any OS, so they run on Linux, whose
   # runners start at once: cargo deny checks every platform's dependencies,
-  # cargo-about those of the macOS targets set in about.toml, osv-scanner reads
+  # cargo-about those of the targets set in about.toml, osv-scanner reads
   # Cargo.lock, and the rest only reads the history.
 
   # Licenses, bans, sources and known vulnerabilities (deny.toml), and the

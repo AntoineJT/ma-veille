@@ -1,10 +1,9 @@
-# Only macOS is supported for now (config/DB paths under ~/Library/Application
-# Support, Homebrew cache reader). Other platforms — Linux first — may be added
-# later; when they are, add their triples here so their platform-specific
-# dependencies (e.g. inotify on Linux) appear in the generated license page.
+# The systems binaries are built for: Homebrew on macOS, and the CI's snapshots. Each
+# one's own dependencies (inotify on Linux) must appear in the generated notices.
 targets = [
     "aarch64-apple-darwin",
     "x86_64-apple-darwin",
+    "x86_64-unknown-linux-gnu",
 ]
 
 # ma-veille's own crates (publish = false) are not third parties: COPYING has their license.
@@ -18,6 +17,7 @@ accepted = [
     "MIT",
     "Apache-2.0",
     "BSD-3-Clause",
+    "ISC",
     "Zlib",
     "Unicode-3.0",
     "CC0-1.0",
