@@ -103,15 +103,18 @@ fn declares(code: &str, name: &str) -> bool {
         })
 }
 
-/// The files git tracks, one per line.
-fn tracked(root: &Path) -> String {
+/// The files git tracks, one per line. `None` in a source archive, which has no `.git`.
+fn tracked(root: &Path) -> Option<String> {
+    if !root.join(".git").exists() {
+        return None;
+    }
     let output = std::process::Command::new("git")
         .args(["ls-files"])
         .current_dir(root)
         .output()
-        .unwrap();
+        .unwrap_or_else(|e| panic!("git ls-files: {e}"));
     assert!(output.status.success(), "git ls-files: {output:?}");
-    String::from_utf8(output.stdout).unwrap()
+    Some(String::from_utf8(output.stdout).unwrap())
 }
 
 /// Whether `path` is one of the `tracked` files, or a folder of theirs.
@@ -132,14 +135,18 @@ fn every_path_the_docs_cite_is_tracked() {
     let mut missing = Vec::new();
     for (file, text) in docs(root) {
         for path in cited_paths(&text) {
-            if !is_tracked(&tracked, &path) {
+            let found = match &tracked {
+                Some(files) => is_tracked(files, &path),
+                None => root.join(&path).exists(),
+            };
+            if !found {
                 missing.push(format!("{file}: {path}"));
             }
         }
     }
     assert!(
         missing.is_empty(),
-        "paths that git does not track:\n{}",
+        "paths that git does not track (a new file needs `git add`):\n{}",
         missing.join("\n")
     );
 }
@@ -164,14 +171,52 @@ fn every_function_and_field_the_docs_cite_exists() {
     );
 }
 
-/// The keys of config.toml: the fields of the config's structs that hold a value rather
-/// than a section.
-fn config_keys(code: &str) -> Vec<&str> {
-    code.lines()
-        .filter_map(|l| l.strip_prefix("    pub ")?.split_once(": "))
-        .filter(|(_, kind)| !kind.contains("Config"))
-        .map(|(name, _)| name)
-        .collect()
+/// The keys of config.toml with their section, `("[brew]", "enabled")`: `Config` names
+/// the sections, and the struct of each one holds its keys.
+fn config_keys(code: &str) -> Vec<(String, &str)> {
+    let fields = |name: &str| -> Vec<(&str, &str)> {
+        let start = format!("pub struct {name} {{");
+        code.lines()
+            .skip_while(|l| *l != start)
+            .take_while(|l| *l != "}")
+            .filter_map(|l| l.strip_prefix("    pub ")?.split_once(": "))
+            .collect()
+    };
+    let mut keys = Vec::new();
+    for (section, kind) in fields("Config") {
+        let kind = kind.trim_end_matches(',');
+        let (header, name) = match kind.strip_prefix("Vec<") {
+            Some(item) => (format!("[[{section}]]"), item.trim_end_matches('>')),
+            None => (format!("[{section}]"), kind),
+        };
+        let found = fields(name);
+        assert!(!found.is_empty(), "no field read for {header} ({name})");
+        keys.extend(found.into_iter().map(|(key, _)| (header.clone(), key)));
+    }
+    keys
+}
+
+/// Whether the table of `section` in docs/configuration.md has a row for `key`.
+fn documents(reference: &str, section: &str, key: &str) -> bool {
+    reference
+        .split("\n## ")
+        .filter(|part| part.starts_with(&format!("`{section}`")))
+        .any(|part| part.contains(&format!("\n| `{key}` |")))
+}
+
+/// Whether config.toml.example sets `key` in `section`, commented out or not.
+fn shows(example: &str, section: &str, key: &str) -> bool {
+    let mut current = "";
+    example.lines().any(|line| {
+        let line = line.trim_start_matches(['#', ' ']);
+        if line.starts_with('[') {
+            current = line.trim_end();
+        }
+        current == section
+            && line
+                .strip_prefix(key)
+                .is_some_and(|rest| rest.trim_start().starts_with('='))
+    })
 }
 
 #[test]
@@ -181,20 +226,15 @@ fn every_config_key_is_documented_and_in_the_example() {
     let (reference, example) = (read("docs/configuration.md"), read("config.toml.example"));
     let code = read("crates/core/src/config.rs");
     let keys = config_keys(&code);
-    assert!(keys.contains(&"theme"), "the fields are read: {keys:?}");
-    for key in keys {
+    assert!(!keys.is_empty(), "no section read from config.rs");
+    for (section, key) in keys {
         assert!(
-            reference.contains(&format!("| `{key}` |")),
-            "{key} is missing from the tables of docs/configuration.md"
+            documents(&reference, &section, key),
+            "{key} is missing from the {section} table of docs/configuration.md"
         );
-        let sets_key = |line: &str| {
-            let line = line.trim_start_matches(['#', ' ']);
-            line.strip_prefix(key)
-                .is_some_and(|rest| rest.trim_start().starts_with('='))
-        };
         assert!(
-            example.lines().any(sets_key),
-            "{key} is missing from config.toml.example"
+            shows(&example, &section, key),
+            "{key} is missing from {section} in config.toml.example"
         );
     }
 }
@@ -224,6 +264,24 @@ fn a_path_is_tracked_as_a_file_or_a_folder() {
     for path in ["docs/feat", "crates/t", "docs/other.md"] {
         assert!(!is_tracked(tracked, path), "{path}");
     }
+}
+
+// `enabled` is a key of two sections: one of them must not stand for the other.
+#[test]
+fn a_config_key_belongs_to_its_section() {
+    let code = "pub struct Config {\n    pub brew: Brew,\n    pub feeds: Vec<Feed>,\n}\n\
+                pub struct Brew {\n    pub on: bool,\n}\npub struct Feed {\n    pub on: bool,\n}\n";
+    let keys = config_keys(code);
+    assert_eq!(
+        keys,
+        vec![("[brew]".into(), "on"), ("[[feeds]]".into(), "on")]
+    );
+    let docs = "# Config\n\n## `[brew]`\n\n| `off` | x |\n\n## `[[feeds]]`\n\n| `on` | x |\n";
+    assert!(!documents(docs, "[brew]", "on"));
+    assert!(documents(docs, "[[feeds]]", "on"));
+    let example = "[brew]\noff = 1\n\n# [[feeds]]\n# on = true\n";
+    assert!(!shows(example, "[brew]", "on"));
+    assert!(shows(example, "[[feeds]]", "on"));
 }
 
 #[test]

@@ -261,16 +261,46 @@ for_sizes!(help_fits_without_scrolling_on_tall_terminals, |w, h| {
         assert!(screen.contains(NOTICE_LAST), "{w}x{h}: bottom shown");
     }, mid_120x40: (120, 40), large_175x51: (175, 51));
 
-/// The character keys `handle_input` acts on, read from the source: each arm names its own.
-fn handled_keys() -> Vec<char> {
-    let source = include_str!("main.rs");
-    let keys = source.split("KeyCode::Char('").skip(1);
-    keys.filter_map(|rest| {
+/// The character keys that `source` acts on, named as the help and the docs write them:
+/// `x`, `Space`, `Ctrl+X`. A pattern may hold several (`Char('a' | 'b')`), or none
+/// (`Char(c)`, any text).
+fn handled_keys(source: &str) -> Vec<String> {
+    let mut keys = Vec::new();
+    for rest in source.split("KeyCode::Char(").skip(1) {
+        let line = rest.lines().next().unwrap_or_default();
+        let ctrl = line.contains("KeyModifiers::CONTROL");
         let mut chars = rest.chars();
-        let key = chars.next()?;
-        (chars.next() == Some('\'')).then_some(key)
-    })
-    .collect()
+        while let Some(c) = chars.next().filter(|c| *c != ')') {
+            if c != '\'' {
+                continue;
+            }
+            let key = match chars.next() {
+                Some('\\') => chars.next(),
+                key => key,
+            };
+            chars.next(); // the closing quote
+            keys.extend(key.map(|key| match key {
+                ' ' => "Space".to_string(),
+                _ if ctrl => format!("Ctrl+{}", key.to_ascii_uppercase()),
+                _ => key.to_string(),
+            }));
+        }
+    }
+    keys
+}
+
+#[test]
+fn keys_are_read_out_of_every_form_of_pattern() {
+    let source = r"
+        if key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL) {}
+        KeyCode::Char('c') | KeyCode::Down => {}
+        KeyCode::Char('a' | ')') => {}
+        KeyCode::Char('\'') | KeyCode::Char(' ') => {}
+        KeyCode::Char(c) if is_text(key.modifiers) => 'z',";
+    assert_eq!(
+        handled_keys(source),
+        ["Ctrl+C", "c", "a", ")", "'", "Space"]
+    );
 }
 
 // A key is written in three places: the code, the help overlay and the docs.
@@ -286,23 +316,22 @@ fn every_key_is_in_the_help_overlay_and_the_docs() {
         .map(|row| row.iter().collect::<String>())
         .filter_map(|row| Some(row.split_once("│  ")?.1.chars().take(14).collect()))
         .collect();
-    let docs = include_str!("../../../docs/keybindings.md");
-    let keys = handled_keys();
-    assert!(keys.contains(&'T') && keys.contains(&'+'), "{keys:?}");
+    // The first column of the tables: the prose around them names keys too.
+    let docs: Vec<&str> = include_str!("../../../docs/keybindings.md")
+        .lines()
+        .filter_map(|line| line.strip_prefix("| ")?.split(" | ").next())
+        .collect();
+    let keys = handled_keys(include_str!("main.rs"));
+    assert!(keys.iter().any(|key| key == "T"), "{keys:?}");
     for key in keys {
-        // Ctrl+C is written with a capital.
-        let name = if key == 'c' {
-            "Ctrl+C".to_string()
-        } else {
-            key.to_string()
-        };
         assert!(
-            help.iter().any(|keys| keys.split(' ').any(|k| k == name)),
-            "{name} is missing from the help overlay"
+            help.iter()
+                .any(|keys| keys.split(" / ").any(|k| k.trim() == key)),
+            "{key} is missing from the help overlay (draw_help in ui.rs)"
         );
         assert!(
-            docs.contains(&format!("`{name}`")),
-            "{name} is missing from docs/keybindings.md"
+            docs.iter().any(|cell| cell.contains(&format!("`{key}`"))),
+            "{key} is missing from the tables of docs/keybindings.md"
         );
     }
 }
