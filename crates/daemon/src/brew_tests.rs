@@ -394,3 +394,42 @@ fn load_legacy_metadata_returns_empty_on_malformed_jws() {
     std::io::Write::write_all(&mut f, b"not valid json at all").unwrap();
     assert!(load_legacy_metadata(f.path(), false).is_empty());
 }
+
+/// Checks this module's assumptions about Homebrew's private cache against this machine's
+/// real one, which fixtures cannot. The release gate runs it by name.
+#[test]
+#[ignore = "reads this machine's Homebrew cache"]
+fn real_homebrew_cache_matches_our_assumptions() {
+    let cache = brew_cache_dir().unwrap();
+    let meta = load_brew_metadata(&cache);
+    for (subkind, described_by) in [("formula", &meta.formulae), ("cask", &meta.casks)] {
+        let names = read_name_set(&cache.join(format!("{subkind}_names.txt")));
+        assert!(
+            names.len() > 2000,
+            "{subkind}: only {} names, not a whole catalogue",
+            names.len()
+        );
+
+        // One bare package name per line.
+        let odd: Vec<&String> = names
+            .iter()
+            .filter(|n| {
+                !n.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "@+._-".contains(c))
+            })
+            .take(5)
+            .collect();
+        assert!(odd.is_empty(), "{subkind}: not package names: {odd:?}");
+
+        // The metadata is keyed by the same names.
+        let described = names
+            .iter()
+            .filter(|n| described_by.contains_key(*n))
+            .count();
+        assert!(
+            described * 10 >= names.len() * 9,
+            "{subkind}: metadata for only {described} of {} names",
+            names.len()
+        );
+    }
+}
