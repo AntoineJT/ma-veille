@@ -63,7 +63,7 @@ The daemon runs three jobs side by side:
   When the lists are missing, or look nothing like the previous ones (more than 1,000 new
   names at once), it reports nothing rather than flooding the list. Both Homebrew 7's
   cache format and, for now, Homebrew 6's are read.
-- **Config watcher** (`crates/daemon/src/main.rs`, `crates/core/src/config.rs`) — rereads `config.toml`
+- **Config watcher** (`crates/daemon/src/config_watch.rs`, `crates/core/src/config.rs`) — rereads `config.toml`
   when it is saved and hands the new feed list to the RSS poller.
 
 From `brew update` to the screen:
