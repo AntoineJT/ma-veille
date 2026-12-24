@@ -97,6 +97,23 @@ If you ran `setup.sh` with a custom `PREFIX`, remove the binaries from `$PREFIX/
 
 Your config and database stay where they are and are reused as is.
 
+## Trying the latest changes
+
+Each change merged into `main` is built for macOS (Apple silicon) and Linux (x86-64), and kept for 30 days. Signed in to GitHub, open the latest run of [CI & Release](https://github.com/AntoineJT/ma-veille/actions/workflows/ci.yml?query=branch%3Amain) and download the file for your system under "Artifacts". It holds both programs, to run from any folder:
+
+```sh
+unzip ma-veille-macos-arm64.zip
+tar -xzf ma-veille-*.tar.gz
+xattr -dr com.apple.quarantine ma-veille-*/   # macOS only
+cd ma-veille-*/
+./ma-veille-daemon &
+./ma-veille
+```
+
+These programs are not signed: `xattr` tells macOS to run them anyway. They use the same config and database as an installed copy, so stop its daemon first: `brew services stop ma-veille`.
+
+On Linux, the config file goes in `~/.config/ma-veille/`; create that folder before starting the daemon. OpenSSL 3 is needed.
+
 ## Building from source
 
 For development, see the commands in the [README](../README.md) — `cargo run --bin ma-veille-daemon` and `cargo run --bin ma-veille` use the same config and database as an installed copy.
