@@ -420,6 +420,31 @@ fn daemon_sees_every_save_that_replaces_a_symlinked_config() {
     assert_every_replacement_is_seen(home.path(), &target);
 }
 
+/// A config that cannot be read, half typed say, must not stop the daemon nor its watch: once
+/// repaired, it is reloaded.
+#[test]
+fn daemon_reloads_a_config_repaired_after_a_mistake() {
+    let home = home_with_config(NO_FEED);
+    let config = config_file(home.path());
+    let mut daemon = start_daemon(home.path());
+    let config_log = daemon.watch_stderr_for("[config]");
+    config_log
+        .recv_timeout(STARTUP_TIMEOUT)
+        .expect("daemon never watched its config");
+
+    save_by_replacing(&config, &format!("{NO_FEED}\n[[feeds]]\nname = "));
+    config_log
+        .recv_timeout(FETCH_TIMEOUT)
+        .expect("the daemon's log does not say that the config cannot be read");
+
+    let (port, fetched) = spawn_feed_server();
+    save_by_replacing(&config, &format!("{NO_FEED}{}", feed_entry(port)));
+    fetched
+        .recv_timeout(FETCH_TIMEOUT)
+        .expect("the repaired config was not reloaded");
+    assert!(daemon.is_running());
+}
+
 /// Regression: the daemon awaited the RSS poller and the brew watcher in a `select!`,
 /// so the brew watcher stopping — Homebrew's cache without its names files, say, as
 /// with `HOMEBREW_NO_INSTALL_FROM_API` — ended `main` and cancelled the RSS poller.
