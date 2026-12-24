@@ -10,6 +10,10 @@ pub enum AppEvent {
     Tick,
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the one place that reads the keyboard"
+)]
 pub fn spawn_input_task(tx: mpsc::Sender<AppEvent>) {
     std::thread::spawn(move || {
         loop {

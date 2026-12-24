@@ -27,7 +27,9 @@ fn docs(root: &Path) -> Vec<(String, String)> {
         .collect()
 }
 
-const ROOTS: &[&str] = &["crates/", "xtask/", "docs/", ".github/", ".claude/"];
+const ROOTS: &[&str] = &[
+    "crates/", "xtask/", "docs/", ".github/", ".claude/", ".cargo/",
+];
 
 /// Repository paths cited in `text`: words starting with one of `ROOTS`, without
 /// trailing punctuation. A glob or a placeholder (`*`, `<…>`) is not a path.
@@ -101,20 +103,43 @@ fn declares(code: &str, name: &str) -> bool {
         })
 }
 
+/// The files git tracks, one per line.
+fn tracked(root: &Path) -> String {
+    let output = std::process::Command::new("git")
+        .args(["ls-files"])
+        .current_dir(root)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "git ls-files: {output:?}");
+    String::from_utf8(output.stdout).unwrap()
+}
+
+/// Whether `path` is one of the `tracked` files, or a folder of theirs.
+fn is_tracked(tracked: &str, path: &str) -> bool {
+    let path = path.trim_end_matches('/');
+    tracked.lines().any(|file| {
+        file.strip_prefix(path)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    })
+}
+
+// Tracked, not only there: an ignore rule once left `.cargo/config.toml` out of its
+// commit, and `cargo xtask` worked on the machine that had the file and nowhere else.
 #[test]
-fn every_path_the_docs_cite_exists() {
+fn every_path_the_docs_cite_is_tracked() {
     let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    let tracked = tracked(root);
     let mut missing = Vec::new();
     for (file, text) in docs(root) {
         for path in cited_paths(&text) {
-            if !root.join(&path).exists() {
+            if !is_tracked(&tracked, &path) {
                 missing.push(format!("{file}: {path}"));
             }
         }
     }
     assert!(
         missing.is_empty(),
-        "paths that do not exist:\n{}",
+        "paths that git does not track:\n{}",
         missing.join("\n")
     );
 }
@@ -139,6 +164,41 @@ fn every_function_and_field_the_docs_cite_exists() {
     );
 }
 
+/// The keys of config.toml: the fields of the config's structs that hold a value rather
+/// than a section.
+fn config_keys(code: &str) -> Vec<&str> {
+    code.lines()
+        .filter_map(|l| l.strip_prefix("    pub ")?.split_once(": "))
+        .filter(|(_, kind)| !kind.contains("Config"))
+        .map(|(name, _)| name)
+        .collect()
+}
+
+#[test]
+fn every_config_key_is_documented_and_in_the_example() {
+    let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    let read = |path: &str| std::fs::read_to_string(root.join(path)).unwrap();
+    let (reference, example) = (read("docs/configuration.md"), read("config.toml.example"));
+    let code = read("crates/core/src/config.rs");
+    let keys = config_keys(&code);
+    assert!(keys.contains(&"theme"), "the fields are read: {keys:?}");
+    for key in keys {
+        assert!(
+            reference.contains(&format!("| `{key}` |")),
+            "{key} is missing from the tables of docs/configuration.md"
+        );
+        let sets_key = |line: &str| {
+            let line = line.trim_start_matches(['#', ' ']);
+            line.strip_prefix(key)
+                .is_some_and(|rest| rest.trim_start().starts_with('='))
+        };
+        assert!(
+            example.lines().any(sets_key),
+            "{key} is missing from config.toml.example"
+        );
+    }
+}
+
 // ── probes ───────────────────────────────────────────────────────────────────
 
 #[test]
@@ -153,6 +213,17 @@ fn paths_are_read_out_of_prose_and_links() {
             "crates/tui/src/lib.rs"
         ]
     );
+}
+
+#[test]
+fn a_path_is_tracked_as_a_file_or_a_folder() {
+    let tracked = "crates/tui/src/app.rs\ndocs/features.md\n";
+    for path in ["docs/features.md", "crates/tui/", "crates/tui/src"] {
+        assert!(is_tracked(tracked, path), "{path}");
+    }
+    for path in ["docs/feat", "crates/t", "docs/other.md"] {
+        assert!(!is_tracked(tracked, path), "{path}");
+    }
 }
 
 #[test]
