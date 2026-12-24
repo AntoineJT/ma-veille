@@ -229,7 +229,7 @@ for_sizes!(help_shows_the_version, |w, h| {
     }, min_80x24: (80, 24), mid_120x40: (120, 40), large_175x51: (175, 51));
 
 // Regression: the help overlay was clipped to the terminal height with no
-// way to scroll, so below 35 rows the GPL notice at its end was never shown.
+// way to scroll, so on a short terminal the GPL notice at its end was never shown.
 for_sizes!(help_notice_is_reachable_with_j, |w, h| {
         let db = db_with_titles(&[]);
         let mut app = help_open(&db);
@@ -1099,4 +1099,61 @@ fn an_unknown_theme_name_falls_back_to_dark_and_says_so() {
         warning.contains("noen") && warning.contains("neon"),
         "{warning}"
     );
+}
+
+// Popups are drawn over the list after clearing it: they too must let the terminal's
+// background through, or they would show as blocks of another color.
+#[test]
+fn on_the_terminal_background_only_the_selection_and_the_status_bar_are_filled() {
+    use ratatui::style::Color;
+    let db = db_with_titles(&["one", "two"]);
+    for popup in ["none", "help", "add feed"] {
+        let mut app = loaded_app(&db);
+        press(&mut app, &db, KeyCode::Char('b'));
+        match popup {
+            "help" => app.show_help = true,
+            "add feed" => {
+                press(&mut app, &db, KeyCode::Char('+'));
+            }
+            _ => {}
+        }
+        let palette = app.palette;
+        let buffer = buffer_at(&mut app, 100, 30);
+        for cell in buffer.content() {
+            assert!(
+                [Color::Reset, palette.highlight_bg, palette.status_bg].contains(&cell.bg),
+                "{popup}: {cell:?}"
+            );
+            assert_ne!(cell.fg, Color::Reset, "{popup}: {cell:?}");
+        }
+        assert_eq!(buffer[(50, 15)].bg, Color::Reset, "{popup}");
+    }
+}
+
+#[test]
+fn the_configured_terminal_background_picks_the_themes_that_suit_it() {
+    assert_eq!(configured_terminal_background("off"), (vec![], None));
+    let (dark, light) = (Shade::Dark.themes(), Shade::Light.themes());
+    assert_eq!(configured_terminal_background("dark"), (dark, None));
+    assert_eq!(configured_terminal_background("light"), (light, None));
+    let (themes, warning) = configured_terminal_background("ligth");
+    assert_eq!(themes, vec![]);
+    assert!(warning.is_some_and(|w| w.contains("ligth")));
+}
+
+// The keys came back only with the next key press.
+#[test]
+fn the_confirmation_of_a_background_change_goes_away_on_its_own() {
+    let db = db_with_titles(&["one"]);
+    let mut app = loaded_app(&db);
+    press(&mut app, &db, KeyCode::Char('b'));
+    let screen = render(&mut app);
+    assert!(screen.contains("dark: on your terminal's background"));
+    assert!(!screen.contains("[q] Quit"));
+
+    let (_, shown) = app.confirmation.as_mut().unwrap();
+    *shown = shown.checked_sub(Duration::from_secs(2)).unwrap();
+    let screen = render(&mut app);
+    assert!(!screen.contains("on your terminal's background"));
+    assert!(screen.contains("[q] Quit"));
 }

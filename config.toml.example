@@ -2,6 +2,7 @@
 poll_interval_secs = 300   # RSS poll interval (seconds, at least 60)
 show_read = false           # show read items by default
 theme = "dark"              # "dark", "light", "90s", or "neon" (toggle with T in the TUI)
+terminal_background = "off" # "dark" or "light", what your terminal's is: the themes that suit it use it
 
 [brew]
 enabled = true              # watch Homebrew for new formulae/casks

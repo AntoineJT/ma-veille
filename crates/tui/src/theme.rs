@@ -44,10 +44,29 @@ impl ThemeMode {
     }
 }
 
+/// The two kinds of terminal background a theme can be drawn on.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Shade {
+    Dark,
+    Light,
+}
+
+impl Shade {
+    /// The themes that stay readable on a terminal background of this shade. Not neon,
+    /// whose accents are already pale on its own white.
+    pub fn themes(self) -> Vec<ThemeMode> {
+        match self {
+            Shade::Dark => vec![ThemeMode::Dark, ThemeMode::Nineties],
+            Shade::Light => vec![ThemeMode::Light],
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct Palette {
     /// Background of the whole screen, and the text color on it: each theme paints
-    /// its own rather than inheriting the terminal's.
+    /// its own rather than inheriting the terminal's, unless the user asks for the
+    /// terminal's (`Color::Reset`).
     pub bg: Color,
     pub fg: Color,
     /// Borders of the panels that do not have focus.

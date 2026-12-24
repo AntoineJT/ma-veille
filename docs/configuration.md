@@ -11,6 +11,7 @@ See `config.toml.example` at the repo root for a ready-to-copy template.
 | `poll_interval_secs` | integer | `300` | How often the background program (the *daemon*) fetches RSS feeds (seconds). Values below 60 are raised to 60, with a line in the daemon log. |
 | `show_read` | boolean | `false` | Whether to show already-read items on startup |
 | `theme` | string | `"dark"` | UI color theme — see [Themes](themes.md) |
+| `terminal_background` | string | `"off"` | Set to what your terminal's background is, `"dark"` or `"light"`, for the themes that suit it to use it instead of theirs — see [Your terminal's background](themes.md#your-terminals-background) |
 
 ## `[brew]`
 
@@ -60,7 +61,7 @@ re-read at runtime:
 | `[[feeds]]` added, removed, or `enabled` toggled | Picked up automatically. Newly added feeds are polled immediately rather than waiting for the next interval. A removed feed disappears from the TUI within 5 seconds; its items stay in the database. |
 | `poll_interval_secs` | Read once at daemon startup — restart the daemon. |
 | `brew.enabled` | Read once at daemon startup — restart the daemon. |
-| `show_read`, `theme` | Read by the TUI at startup — restart `ma-veille`; the daemon is not involved. |
+| `show_read`, `theme`, `terminal_background` | Read by the TUI at startup — restart `ma-veille`; the daemon is not involved. |
 
 Restart the daemon with `brew services restart ma-veille`.
 

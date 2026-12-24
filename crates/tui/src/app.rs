@@ -5,6 +5,7 @@ use std::time::Instant;
 
 use chrono::{DateTime, Utc};
 
+use ratatui::style::Color;
 use ratatui::widgets::{ListState, TableState};
 
 use crate::theme::{Palette, ThemeMode};
@@ -13,6 +14,8 @@ use ma_veille_core::models::{Item, SourceKind};
 
 /// How long a sidebar source stays highlighted after receiving new items (ms).
 pub const HIGHLIGHT_DURATION_MS: u128 = 1500;
+/// How long the status bar confirms a key press before it lists the keys again.
+pub const CONFIRMATION_DURATION_MS: u128 = 2000;
 
 #[derive(Debug, Clone)]
 /// What a reload reads from the database, as plain data. Each part is read on its own:
@@ -111,6 +114,8 @@ pub struct App {
     /// Whether the terminal shows 24-bit color; without it the palette is reduced to
     /// the 256 xterm colors.
     pub true_color: bool,
+    /// The themes drawn on the terminal's background instead of their own.
+    pub terminal_background: Vec<ThemeMode>,
     /// Sources that recently received new items → highlighted in sidebar for 1.5s
     pub highlight_sources: HashMap<String, Instant>,
     /// Highest item id loaded so far; `None` until the first load. Ids only grow, so an
@@ -128,6 +133,9 @@ pub struct App {
     pub show_help: bool,
     /// One-off explanation shown in the status bar until the next key press
     pub status_message: Option<String>,
+    /// What the last key press did and when, shown in the status bar for a moment, unlike
+    /// a `status_message`, which must be read
+    pub confirmation: Option<(String, Instant)>,
     /// First visible line of the help overlay, when it is taller than the terminal
     pub help_scroll: u16,
     pub add_feed: AddFeedState,
@@ -218,6 +226,7 @@ impl App {
             theme,
             palette,
             true_color: true,
+            terminal_background: Vec::new(),
             relative_dates: true,
             fixed_now: None,
             highlight_sources: HashMap::new(),
@@ -228,6 +237,7 @@ impl App {
             configured_feeds: None,
             show_help: false,
             status_message: None,
+            confirmation: None,
             help_scroll: 0,
             add_feed: AddFeedState::default(),
         }
@@ -239,6 +249,29 @@ impl App {
         self.theme = theme;
         self.true_color = true_color;
         self.palette = Palette::for_terminal(theme, true_color);
+        if self.uses_terminal_background() {
+            self.palette.bg = Color::Reset;
+        }
+    }
+
+    /// Whether the current theme is drawn on the terminal's background.
+    pub fn uses_terminal_background(&self) -> bool {
+        self.terminal_background.contains(&self.theme)
+    }
+
+    /// Draws the current theme on the terminal's background, or on its own again. Any
+    /// theme: the user sees the result, and the same key undoes it.
+    pub fn toggle_terminal_background(&mut self) {
+        let background = if self.uses_terminal_background() {
+            self.terminal_background.retain(|&t| t != self.theme);
+            "its own"
+        } else {
+            self.terminal_background.push(self.theme);
+            "your terminal's"
+        };
+        let message = format!("{}: on {background} background", self.theme.name());
+        self.confirmation = Some((message, Instant::now()));
+        self.set_theme(self.theme, self.true_color);
     }
 
     pub fn filtered_items(&self) -> Vec<&Item> {

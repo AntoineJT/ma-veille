@@ -21,6 +21,8 @@ pub struct AppConfig {
     pub poll_interval_secs: u64,
     pub show_read: bool,
     pub theme: String,
+    /// What the terminal's own background is, for the themes that suit it to use it.
+    pub terminal_background: String,
 }
 
 /// The shortest poll interval the daemon accepts. Below it, a feed server sees a
@@ -33,6 +35,7 @@ impl Default for AppConfig {
             poll_interval_secs: 300,
             show_read: false,
             theme: "dark".to_string(),
+            terminal_background: "off".to_string(),
         }
     }
 }

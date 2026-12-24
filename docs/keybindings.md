@@ -43,6 +43,7 @@ Selecting a hidden source via `Enter` automatically unhides it.
 |-----|--------|
 | `d` | Toggle between relative dates ("2h ago") and absolute dates |
 | `T` | Cycle through themes: dark → light → 90s → neon → dark |
+| `b` | Draw the current theme on your terminal's background, or on its own again (session-only) |
 | `/` | Open text filter input |
 | `Esc` | Clear text filter / close help overlay |
 
@@ -60,4 +61,4 @@ When focus is on the Detail panel, `j` / `k` scroll the content up and down.
 
 ## Help overlay scrolling
 
-On a terminal shorter than the help overlay (35 rows), `j` / `k` or `↓` / `↑` scroll it.
+On a terminal shorter than the help overlay (36 rows), `j` / `k` or `↓` / `↑` scroll it.

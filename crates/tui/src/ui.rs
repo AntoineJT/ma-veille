@@ -9,7 +9,10 @@ use ratatui::{
     widgets::{Block, Borders, Cell, Clear, List, ListItem, Paragraph, Row, Table, Wrap},
 };
 
-use crate::app::{AddFeedField, App, Focus, HIGHLIGHT_DURATION_MS, RenderedSummary, SidebarEntry};
+use crate::app::{
+    AddFeedField, App, CONFIRMATION_DURATION_MS, Focus, HIGHLIGHT_DURATION_MS, RenderedSummary,
+    SidebarEntry,
+};
 use ma_veille_core::models::SourceKind;
 
 pub fn draw(f: &mut Frame, app: &mut App) {
@@ -45,8 +48,9 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     }
 }
 
-/// Fills `area` with the theme's background and text color, which every widget drawn
-/// on top keeps unless it sets its own: the terminal's colors are never shown.
+/// Fills `area` with the palette's background and text color, which every widget drawn
+/// on top keeps unless it sets its own: the terminal's background shows only when the
+/// palette asks for it, its text color never.
 fn paint(f: &mut Frame, app: &App, area: Rect) {
     let base = Style::default().bg(app.palette.bg).fg(app.palette.fg);
     f.render_widget(Block::default().style(base), area);
@@ -330,7 +334,12 @@ fn draw_detail(f: &mut Frame, app: &mut App, area: Rect) {
 }
 
 fn draw_status(f: &mut Frame, app: &mut App, area: Rect) {
-    let keys = if let Some(message) = &app.status_message {
+    let confirmation = app
+        .confirmation
+        .as_ref()
+        .filter(|(_, shown)| shown.elapsed().as_millis() < CONFIRMATION_DURATION_MS)
+        .map(|(message, _)| message);
+    let keys = if let Some(message) = app.status_message.as_ref().or(confirmation) {
         format!(" {message}")
     } else if app.filtering {
         " [Enter] Confirm  [Esc] Cancel filter ".to_string()
@@ -446,6 +455,14 @@ fn draw_help(f: &mut Frame, app: &mut App, area: Rect) {
         Line::from(format!(
             "  T             Cycle theme (current: {})",
             app.theme.name()
+        )),
+        Line::from(format!(
+            "  b             Terminal's background ({})",
+            if app.uses_terminal_background() {
+                "on"
+            } else {
+                "off"
+            }
         )),
         Line::from(""),
         Line::from("  ?             Toggle this help"),
