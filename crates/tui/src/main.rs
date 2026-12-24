@@ -16,10 +16,11 @@ use ma_veille_core::{
 use ma_veille_tui::{
     app::{AddFeedField, AddFeedState, App, Focus, Reload},
     events::{AppEvent, spawn_input_task},
+    terminal,
     theme::{Shade, ThemeMode},
     ui,
 };
-use ratatui::{Terminal, backend::CrosstermBackend};
+use ratatui::{Terminal, backend::CrosstermBackend, style::Color};
 use std::io;
 use std::time::Duration;
 use tokio::sync::mpsc;
@@ -38,10 +39,6 @@ async fn main() -> Result<()> {
     let db = Db::open()?;
 
     let (tx, mut rx) = mpsc::channel::<AppEvent>(256);
-
-    // Input task: crossterm events → channel
-    let tx_input = tx.clone();
-    spawn_input_task(tx_input);
 
     // DB poll timer: reload items periodically
     let tx_poll = tx.clone();
@@ -82,10 +79,15 @@ async fn main() -> Result<()> {
         Ok("truecolor" | "24bit")
     );
     let (terminal_background, background_warning) =
-        configured_terminal_background(&config.app.terminal_background);
+        configured_terminal_background(&config.app.terminal_background, terminal::background);
     app.terminal_background = terminal_background;
     app.set_theme(theme, true_color);
     app.status_message = theme_warning.or(background_warning);
+
+    // Input task: crossterm events → channel. Not before the terminal was asked for its
+    // background: it would take the answer for key presses.
+    spawn_input_task(tx.clone());
+
     app.configured_feeds = Some(configured_feed_names(&config));
 
     // Initial load
@@ -105,6 +107,7 @@ async fn run_loop(
     rx: &mut mpsc::Receiver<AppEvent>,
     db: &Db,
 ) -> Result<()> {
+    let mut late_answer = terminal::LateAnswer::default();
     loop {
         terminal.draw(|f| ui::draw(f, app))?;
 
@@ -123,7 +126,7 @@ async fn run_loop(
             }
             AppEvent::Tick => {}
             AppEvent::Terminal(ev) => {
-                if handle_input(ev, app, db) {
+                if !late_answer.takes(&ev) && handle_input(ev, app, db) {
                     break;
                 }
             }
@@ -147,17 +150,26 @@ fn configured_theme(name: &str) -> (ThemeMode, Option<String>) {
     }
 }
 
-/// The themes to draw on the terminal's background, from what config.toml says it is,
-/// or none with a message for the status bar when the value is unknown.
-fn configured_terminal_background(value: &str) -> (Vec<ThemeMode>, Option<String>) {
+/// The themes to draw on the terminal's background, from what config.toml says it is, or
+/// none with a message for the status bar when that is not a known value. `ask` gets its
+/// color from the terminal, for "auto" only.
+fn configured_terminal_background(
+    value: &str,
+    ask: impl FnOnce() -> Option<Color>,
+) -> (Vec<ThemeMode>, Option<String>) {
     match value {
         "off" => (Vec::new(), None),
         "dark" => (Shade::Dark.themes(), None),
         "light" => (Shade::Light.themes(), None),
+        // Silent without an answer: this is the default, so nobody asked for it.
+        "auto" => {
+            let shade = ask().and_then(Shade::of);
+            (shade.map(Shade::themes).unwrap_or_default(), None)
+        }
         _ => (
             Vec::new(),
             Some(format!(
-                "Unknown terminal_background \"{value}\" in config.toml (off | dark | light)"
+                "Unknown terminal_background \"{value}\" in config.toml (auto | off | dark | light)"
             )),
         ),
     }

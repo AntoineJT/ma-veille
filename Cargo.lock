@@ -1239,6 +1239,7 @@ dependencies = [
  "ma-veille-core",
  "open",
  "ratatui",
+ "rustix",
  "tempfile",
  "tokio",
  "toml",

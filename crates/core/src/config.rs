@@ -35,7 +35,7 @@ impl Default for AppConfig {
             poll_interval_secs: 300,
             show_read: false,
             theme: "dark".to_string(),
-            terminal_background: "off".to_string(),
+            terminal_background: "auto".to_string(),
         }
     }
 }

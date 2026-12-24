@@ -123,7 +123,7 @@ for scenario in "${scenarios[@]}"; do
         else
             echo "no database at $db: upgrade runs on an empty one"
         fi
-        printf '[[feeds]]\nname = "Feed A"\nurl = "http://127.0.0.1:%s/feedA.xml"\n' "$port" > "$app/config.toml"
+        printf '[app]\nterminal_background = "off"\n\n[[feeds]]\nname = "Feed A"\nurl = "http://127.0.0.1:%s/feedA.xml"\n' "$port" > "$app/config.toml"
     fi
     echo "=== $scenario"
     # In the background, so a signal to this script reaches it through the trap.

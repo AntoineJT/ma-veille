@@ -74,6 +74,7 @@ class Tui:
         self.screen = pyte.Screen(COLS, ROWS)
         self.stream = pyte.ByteStream(self.screen)
         self.frames = []
+        self.asked = 0  # times the terminal was asked for its background
         self.status = None  # wait status, once reaped
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
@@ -101,6 +102,9 @@ class Tui:
                 except OSError:  # the TUI closed the terminal: it exited
                     return
                 self.stream.feed(data)
+                if b"\x1b]11;?" in data:  # then for its attributes: a black terminal
+                    self.asked += 1
+                    os.write(self.fd, b"\x1b]11;rgb:0000/0000/0000\x1b\\\x1b[?65;1c")
                 self.frames.append(self.text())
 
     def wait_for(self, needle, timeout=15):
@@ -190,13 +194,24 @@ def scenario(tui):
     tui.shot("08-keys")
     check("navigation, unread toggle, themes and text filter keep the TUI alive", tui.alive())
 
+    # What a terminal that answered too late sends: not key presses (`r`, `/`, `b`…).
+    unread = scalar("select count(*) from items where read = 0")
+    tui.send(b"\x1b]11;rgb:0b0b/0000/ffff\x1b\\\x1b[?65;1c", 1)
+    check("a late answer from the terminal changes nothing",
+          "[q] Quit" in tui.screen.display[-1]
+          and scalar("select count(*) from items where read = 0") == unread,
+          tui.screen.display[-1].strip()[:60])
+
     # In dark, the first theme again after four T.
     corners = []
     for key in [b"\x1b", b"b", b"b"]:
         tui.send(key, 0.4)
         corners.append(tui.screen.buffer[0][0].bg)
-    check("b switches to the terminal's background and back",
-          corners[0] != "default" and corners[1:] == ["default", corners[0]], f"{corners}")
+    # Detected by default, so dark starts on it; upgrade's config says "off".
+    auto = SCENARIO == "fresh"
+    check("the terminal's background is detected unless turned off, and b switches it",
+          tui.asked == auto and [c == "default" for c in corners] == [auto, not auto, auto],
+          f"{corners}, asked {tui.asked} time(s)")
     confirmed = "background" in tui.screen.display[-1]
     tui.pump(2.5)
     check("the confirmation of b leaves the status bar on its own",

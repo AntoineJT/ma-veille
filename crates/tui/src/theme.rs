@@ -52,6 +52,17 @@ pub enum Shade {
 }
 
 impl Shade {
+    /// The shade of a background, or `None` for one in between, on which no theme is
+    /// readable. The limits are where the themes of each shade would fall below a
+    /// contrast of 3:1 (tested).
+    pub fn of(background: Color) -> Option<Self> {
+        match luminance(background)? {
+            l if l <= 0.038 => Some(Shade::Dark),
+            l if l >= 0.55 => Some(Shade::Light),
+            _ => None,
+        }
+    }
+
     /// The themes that stay readable on a terminal background of this shade. Not neon,
     /// whose accents are already pale on its own white.
     pub fn themes(self) -> Vec<ThemeMode> {
@@ -214,6 +225,21 @@ impl Palette {
         });
         all
     }
+}
+
+/// WCAG relative luminance, from 0 (black) to 1 (white); `None` for a color the
+/// terminal's own palette decides.
+fn luminance(c: Color) -> Option<f64> {
+    let Color::Rgb(r, g, b) = c else { return None };
+    let lin = |v: u8| {
+        let v = v as f64 / 255.0;
+        if v <= 0.03928 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    Some(0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b))
 }
 
 /// The xterm 256-color entry closest to `c`, for terminals without 24-bit color.

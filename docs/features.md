@@ -138,7 +138,7 @@ Press `/` to open a text filter input (shown in the Items panel title). Only ite
 
 ### Themes
 
-Four themes available: `dark`, `light`, `90s`, `neon`. Each paints its own background and text color, so a theme looks the same whatever the terminal's own colors. With `terminal_background` in `config.toml`, the themes that suit the terminal's background use it instead, with its transparency or image; `b` switches the current theme to it or back. Press `T` to cycle through them at runtime without restarting. Set the default with `theme` in `config.toml`. See [themes.md](themes.md).
+Four themes available: `dark`, `light`, `90s`, `neon`. Each has its own text colors and background. A theme that stays readable on the terminal's background uses that one instead, with its transparency or image: `dark` and `90s` on a dark terminal, `light` on a light one. `b` switches the current theme to the terminal's background or back to its own, and `terminal_background` in `config.toml` turns this off. Press `T` to cycle through them at runtime without restarting. Set the default with `theme` in `config.toml`. See [themes.md](themes.md).
 
 ### Help overlay
 

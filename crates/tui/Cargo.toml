@@ -23,6 +23,9 @@ ratatui.workspace = true
 tokio.workspace = true
 toml.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
 [dev-dependencies]
 tempfile.workspace = true
 
