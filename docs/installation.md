@@ -99,20 +99,26 @@ Your config and database stay where they are and are reused as is.
 
 ## Trying the latest changes
 
-Each change merged into `main` is built for macOS (Apple silicon) and Linux (x86-64), and kept for 30 days. Signed in to GitHub, open the latest run of [CI & Release](https://github.com/AntoineJT/ma-veille/actions/workflows/ci.yml?query=branch%3Amain) and download the file for your system under "Artifacts". It holds both programs, to run from any folder:
+After a merge into `main`, both programs are built for macOS (Apple silicon) and Linux (x86-64), and kept for 30 days. They use the same config and database as an installed copy, so stop its daemon first: `brew services stop ma-veille`.
+
+With [GitHub's command line](https://cli.github.com), signed in, download the latest ones that passed every check into a new folder, and run them from there. On Linux, replace `ma-veille-macos-arm64` with `ma-veille-linux-x86_64`:
 
 ```sh
-unzip ma-veille-macos-arm64.zip
+cd "$(mktemp -d)"
+run=$(gh run list --repo AntoineJT/ma-veille --workflow ci.yml --branch main --event push \
+  --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run download "$run" --repo AntoineJT/ma-veille --name ma-veille-macos-arm64
 tar -xzf ma-veille-*.tar.gz
-xattr -dr com.apple.quarantine ma-veille-*/   # macOS only
 cd ma-veille-*/
-./ma-veille-daemon &
+./ma-veille-daemon 2> daemon.log &
 ./ma-veille
 ```
 
-These programs are not signed: `xattr` tells macOS to run them anyway. They use the same config and database as an installed copy, so stop its daemon first: `brew services stop ma-veille`.
+The daemon keeps running after you quit `ma-veille`. Stop it from the same terminal with `kill $!`, then start the installed one again: `brew services start ma-veille`.
 
-On Linux, the config file goes in `~/.config/ma-veille/`; create that folder before starting the daemon. OpenSSL 3 is needed.
+You can also download them with your browser, under "Artifacts" on a [run of `main` that passed](https://github.com/AntoineJT/ma-veille/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush+is%3Asuccess). macOS then blocks the programs, as they are not registered with Apple: run `xattr -dr com.apple.quarantine .` in their folder to allow them.
+
+On Linux, you need a system at least as recent as Ubuntu 24.04, with OpenSSL 3. The config file goes in `~/.config/ma-veille/`; create that folder before starting the daemon, or it will not see the feeds you add.
 
 ## Building from source
 
