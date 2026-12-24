@@ -16,7 +16,6 @@ clippy.json
 !/.claude/settings.json
 !/.claude/skills/
 /.claude/skills/*
-!/.claude/skills/bugfix/
 !/.claude/skills/update-docs/
 !/.claude/skills/release/
 !/.claude/skills/run-app/
