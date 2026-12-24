@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- macOS (the Homebrew watcher uses FSEvents)
+- macOS
 - [Homebrew](https://brew.sh) — to install ma-veille, and for the Homebrew integration. Homebrew 7 is supported, and Homebrew 6 still is for now.
 
 ## Install
