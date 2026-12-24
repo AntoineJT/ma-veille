@@ -89,7 +89,7 @@ cargo xtask screenshots         # redraw docs/assets/screenshots/*.svg
 cargo xtask screenshots --check # do they still match the TUI?
 ```
 
-The CI checks every pull request on macOS: format, clippy, tests, screenshots, licenses and
+The CI checks every pull request on Linux and macOS: format, clippy, tests, screenshots, licenses and
 advisories. Commit subjects follow [Conventional Commits](https://www.conventionalcommits.org):
 each one becomes a line of the release notes.
 
@@ -137,15 +137,23 @@ Full list: [docs/keybindings.md](docs/keybindings.md).
 
 ## How it works
 
-Two binaries sharing one library, talking only through SQLite — no IPC, no sockets.
+Two programs whose only link is a local database: either can be stopped or upgraded without
+the other.
 
-```
-brew update        →  FSEvents on formula_names.txt  →  brew.rs  →  SQLite
-RSS feeds          →  periodic fetch                 →  rss.rs   →  SQLite
-config.toml write  →  FSEvents on config.toml        →  daemon   →  immediate poll
-                                                                        ↓
-                                                                    ma-veille
-                                                                 (polls every 5s)
+```mermaid
+flowchart LR
+    feeds["RSS / Atom feeds"]
+    brew["Homebrew's package lists"]
+    config["config.toml"]
+    daemon["ma-veille-daemon<br/>in the background"]
+    db[("Your items")]
+    tui["ma-veille<br/>in the terminal"]
+
+    feeds -->|"fetched regularly"| daemon
+    brew -->|"new packages"| daemon
+    config -->|"your feeds"| daemon
+    daemon --> db
+    db <-->|"shown, marked as read"| tui
 ```
 
 `ma-veille-daemon` writes; `ma-veille` reads and only ever writes back read status.
