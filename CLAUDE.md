@@ -1,26 +1,30 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
 ## Commands
 
 ```sh
-cargo build                          # build both binaries
-cargo build --release                # release build
-cargo check                          # fast type-check without linking
 cargo test                           # run all tests
+cargo clippy --all-targets -- -D warnings
 cargo run --bin ma-veille-daemon     # run the background daemon
 cargo run --bin ma-veille            # run the TUI
 cargo xtask screenshots              # redraw the README screenshots (--check: compare only)
+cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md   # after a dependency change
 ```
 
 After a change to what the TUI draws (layout, panels, themes), redraw the screenshots and look at them before committing: the CI and the release gate fail while they are stale.
 
-The CI (`.github/workflows/ci.yml`) runs fmt, clippy `-D warnings`, the tests and the screenshot check on macOS (`rust`, which GitHub's short macOS capacity may leave unstarted: required by the release only) and on Linux (`rust-linux`, the check a pull request must pass), and on Linux `cargo deny` and the notices, an osv-scanner pass on `Cargo.lock` for malicious packages and, on pull requests, commitlint on each commit (conventional commits, `commitlint.config.mjs`) with a preview of the release notes. SonarQube Cloud (`.github/workflows/sonar.yml`, `sonar-project.properties`) analyses `main` and the pull requests with the test coverage (cargo-llvm-cov) and clippy's findings; its automatic analysis must stay off. A pushed `vX.Y.Z` tag publishes the GitHub Release, its notes written by git-cliff (`cliff.toml`) from the commits since the previous tag. Tool versions are pinned in `.mise.toml`, third-party actions by hash (GitHub's own by tag, `.github/zizmor.yml`); Renovate (`.renovaterc.json`) moves both after 7 days. The release gate (`.claude/skills/release/scripts/release-check.sh`) keeps what the CI cannot run: every commit gated on its own, the real Homebrew cache and the app end to end.
+On macOS, the config is `~/Library/Application Support/ma-veille/config.toml` (`config.toml.example` is a commented start) and the DB, created automatically, `ma-veille.db` beside it. `cargo run` uses both, as an installed copy does: the `/run-app` skill runs the app without touching them.
 
-Config is read from `~/Library/Application Support/ma-veille/config.toml`. Copy `config.toml` (gitignored) from the repo root there when testing locally. The DB is created automatically at `~/Library/Application Support/ma-veille/ma-veille.db`.
+## CI and releases
+
+- `main` takes changes only through pull requests, rebased or squashed. Four jobs of `.github/workflows/ci.yml` must pass: `rust-linux` (fmt, clippy, tests, screenshots), `supply-chain` (`cargo deny`, the notices), `malware` (osv-scanner on `Cargo.lock`) and `commits` (commitlint: conventional commits, as each becomes a line of the release notes). `rust`, the steps of `rust-linux` on macOS, is required by the release only: GitHub's short macOS capacity may leave it unstarted.
+- SonarQube Cloud (`.github/workflows/sonar.yml`, `sonar-project.properties`) analyses `main` and the pull requests with the test coverage and clippy's findings; its automatic analysis must stay off.
+- Tool versions are pinned in `.mise.toml`, third-party actions by hash (GitHub's own by tag, `.github/zizmor.yml`); Renovate (`.renovaterc.json`) moves both after 7 days.
+- A pushed `vX.Y.Z` tag publishes the GitHub Release, its notes written by git-cliff (`cliff.toml`). The `/release` skill prepares it; its gate (`.claude/skills/release/scripts/release-check.sh`) keeps what the CI cannot run: every commit gated on its own, the real Homebrew cache and the app end to end.
 
 ## Documentation
+
+Before committing a change that is visible to the user or structural, invoke the `/update-docs` skill.
 
 - **[docs/features.md](docs/features.md)** — functional spec: what the app does, UI layout, all features
 - **[docs/architecture.md](docs/architecture.md)** — technical architecture, data flow, concurrency model
@@ -29,16 +33,11 @@ Config is read from `~/Library/Application Support/ma-veille/config.toml`. Copy 
 - **[docs/themes.md](docs/themes.md)** — available themes
 - **[docs/installation.md](docs/installation.md)** — setup, uninstall, daemon management
 
-## Documentation
-
-When adding or modifying a user-visible feature, invoke the `/update-docs` skill before committing.
-
 ## Key non-obvious facts
 
 - Three crates: `ma-veille-core` (`crates/core/`, what both programs use), `ma-veille-daemon` (`crates/daemon/`) and `ma-veille-tui` (`crates/tui/`, whose binary is `ma-veille`). Each lists only the dependencies its job needs: SQL in core, the network in the daemon, the terminal in the TUI. A crate missing from a `Cargo.toml` is a boundary, not an oversight. `crates/tui/` also refuses a clock read outside `App::now`, a keyboard read outside `crates/tui/src/events.rs` (`crates/tui/clippy.toml`) and an `eprint!` (its stderr is the screen: errors go to the status bar). `Cargo.toml`'s `[workspace.lints]` deny unwrap/expect, stdout prints and unsafe code outside tests: an exception is an `#[expect(…, reason = "…")]`.
 - The repository's own tools are commands of `cargo xtask` (`xtask/src/main.rs`, alias in `.cargo/config.toml`), never shipped: `crates/` holds the app, `xtask/` what maintains it.
 - A module's unit tests go in a file beside it (`crates/tui/src/app_tests.rs` for `crates/tui/src/app.rs`, declared with `#[path]`), never inline: that name is what keeps them out of the coverage.
-
 - The TUI's state rules (reload, sidebar, filters, read state, highlights) live in `App` (`crates/tui/src/app.rs`), with plain-data inputs — `Reload` rather than a `Db`, indices rather than ratatui types — so they are tested without a database or a terminal, and a GUI could reuse them. `crates/tui/src/main.rs` only does I/O and maps keys to `App` methods.
 - Source filtering is applied in-memory in `filtered_items()` (`crates/tui/src/app.rs`), never at the DB query level. This keeps sidebar counts accurate for all sources simultaneously.
 - Feeds removed from `config.toml` are hidden in `App::apply_reload` (`crates/tui/src/app.rs`, `App.configured_feeds`), never deleted from the DB: the daemon must not delete items, as a config typo would erase history.
