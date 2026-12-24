@@ -261,6 +261,52 @@ for_sizes!(help_fits_without_scrolling_on_tall_terminals, |w, h| {
         assert!(screen.contains(NOTICE_LAST), "{w}x{h}: bottom shown");
     }, mid_120x40: (120, 40), large_175x51: (175, 51));
 
+/// The character keys `handle_input` acts on, read from the source: each arm names its own.
+fn handled_keys() -> Vec<char> {
+    let source = include_str!("main.rs");
+    let keys = source.split("KeyCode::Char('").skip(1);
+    keys.filter_map(|rest| {
+        let mut chars = rest.chars();
+        let key = chars.next()?;
+        (chars.next() == Some('\'')).then_some(key)
+    })
+    .collect()
+}
+
+// A key is written in three places: the code, the help overlay and the docs.
+#[test]
+fn every_key_is_in_the_help_overlay_and_the_docs() {
+    let db = db_with_titles(&["one"]);
+    let mut app = help_open(&db);
+    // As wide as the help, so that no panel shows beside it.
+    let screen: Vec<char> = render_at(&mut app, 48, 60).chars().collect();
+    // Help lines are "  <keys>   <what they do>", the keys on 14 columns.
+    let help: Vec<String> = screen
+        .chunks(48)
+        .map(|row| row.iter().collect::<String>())
+        .filter_map(|row| Some(row.split_once("│  ")?.1.chars().take(14).collect()))
+        .collect();
+    let docs = include_str!("../../../docs/keybindings.md");
+    let keys = handled_keys();
+    assert!(keys.contains(&'T') && keys.contains(&'+'), "{keys:?}");
+    for key in keys {
+        // Ctrl+C is written with a capital.
+        let name = if key == 'c' {
+            "Ctrl+C".to_string()
+        } else {
+            key.to_string()
+        };
+        assert!(
+            help.iter().any(|keys| keys.split(' ').any(|k| k == name)),
+            "{name} is missing from the help overlay"
+        );
+        assert!(
+            docs.contains(&format!("`{name}`")),
+            "{name} is missing from docs/keybindings.md"
+        );
+    }
+}
+
 // Scrolling stops at the bottom: one k after overscrolling moves the view
 // at once instead of first unwinding the extra presses.
 #[test]
