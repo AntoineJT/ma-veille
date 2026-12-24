@@ -64,9 +64,9 @@ jobs:
       - name: Run the tests
         run: cargo test --locked
       # The README screenshots are drawn from the TUI itself: a change to what
-      # the TUI draws must come with them redrawn (cargo run --example screenshots).
+      # the TUI draws must come with them redrawn (cargo xtask screenshots).
       - name: Check that the screenshots match the TUI
-        run: cargo run --locked --example screenshots -- --check
+        run: cargo xtask screenshots --check
 
   # The same steps on Linux, whose runners start at once: what a pull request
   # must pass. The code builds there; the cache key carries the OS.

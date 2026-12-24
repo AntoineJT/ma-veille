@@ -11,7 +11,7 @@ cargo check                          # fast type-check without linking
 cargo test                           # run all tests
 cargo run --bin ma-veille-daemon     # run the background daemon
 cargo run --bin ma-veille            # run the TUI
-cargo run --example screenshots      # redraw the README screenshots (-- --check: compare only)
+cargo xtask screenshots              # redraw the README screenshots (--check: compare only)
 ```
 
 After a change to what the TUI draws (layout, panels, themes), redraw the screenshots and look at them before committing: the CI and the release gate fail while they are stale.
@@ -36,6 +36,7 @@ When adding or modifying a user-visible feature, invoke the `/update-docs` skill
 ## Key non-obvious facts
 
 - Three crates: `ma-veille-core` (`crates/core/`, what both programs use), `ma-veille-daemon` (`crates/daemon/`) and `ma-veille-tui` (`crates/tui/`, whose binary is `ma-veille`). Each lists only the dependencies its job needs: SQL in core, the network in the daemon, the terminal in the TUI. A crate missing from a `Cargo.toml` is a boundary, not an oversight. `crates/tui/` also refuses a clock read outside `App::now` (`crates/tui/clippy.toml`) and an `eprint!` (its stderr is the screen: errors go to the status bar). `Cargo.toml`'s `[workspace.lints]` deny unwrap/expect, stdout prints and unsafe code outside tests: an exception is an `#[expect(…, reason = "…")]`.
+- The repository's own tools are commands of `cargo xtask` (`xtask/src/main.rs`, alias in `.cargo/config.toml`), never shipped: `crates/` holds the app, `xtask/` what maintains it.
 - A module's unit tests go in a file beside it (`crates/tui/src/app_tests.rs` for `crates/tui/src/app.rs`, declared with `#[path]`), never inline: that name is what keeps them out of the coverage.
 
 - The TUI's state rules (reload, sidebar, filters, read state, highlights) live in `App` (`crates/tui/src/app.rs`), with plain-data inputs — `Reload` rather than a `Db`, indices rather than ratatui types — so they are tested without a database or a terminal, and a GUI could reuse them. `crates/tui/src/main.rs` only does I/O and maps keys to `App` methods.

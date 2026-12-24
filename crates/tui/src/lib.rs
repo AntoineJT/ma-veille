@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The terminal UI: its state, its themes, its drawing and its input events. A library
-//! beside the binary, so that the screenshots example draws with it.
+//! beside the binary, so that `cargo xtask screenshots` draws with it.
 
 #![forbid(unsafe_code)]
 // The screen is stderr too: errors go to the status bar.
