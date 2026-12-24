@@ -17,23 +17,23 @@
 set -uo pipefail
 
 from="" skip_app=0
-while [ $# -gt 0 ]; do
+while [[ $# -gt 0 ]]; do
     case "$1" in
-        --from) [ $# -ge 2 ] || { echo "--from needs a value" >&2; exit 2; }; from=$2; shift 2 ;;
+        --from) [[ $# -ge 2 ]] || { echo "--from needs a value" >&2; exit 2; }; from=$2; shift 2 ;;
         --skip-app) skip_app=1; shift ;;
         *) echo "unknown argument: $1" >&2; exit 2 ;;
     esac
 done
 repo=$(git rev-parse --show-toplevel) || exit 2
 cd "$repo" || exit 2
-if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
     echo "the working tree has uncommitted changes: commit or set them aside first" >&2
     exit 2
 fi
 # Fixed now: a commit made during the run must not slip into the checks unseen.
 head=$(git rev-parse HEAD) || exit 2
 from=${from:-$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null)} || true
-if [ -z "$from" ]; then echo "no v* tag: pass --from REF" >&2; exit 2; fi
+if [[ -z "$from" ]]; then echo "no v* tag: pass --from REF" >&2; exit 2; fi
 if ! git rev-parse -q --verify "$from^{commit}" >/dev/null; then
     echo "unknown ref: $from" >&2; exit 2
 fi
@@ -48,7 +48,7 @@ app_test="$here/../../run-app/scripts/app-test.sh"
 failed=0
 report() { # $1: OK|KO, $2: text
     printf '%-3s %s\n' "$1" "$2"
-    [ "$1" = KO ] && failed=1
+    [[ "$1" = KO ]] && failed=1
     return 0
 }
 
@@ -66,7 +66,7 @@ clippy_run() {
     local out code
     out=$(cargo clippy --all-targets --quiet 2>&1); code=$?
     printf '%s\n' "$out" | grep -c '^warning' || true
-    [ "$code" -eq 0 ] || echo error
+    [[ "$code" -eq 0 ]] || echo error
 }
 # --force: cargo rewrites a stale Cargo.lock, and that change would abort the next checkout.
 go_to() { git -C "$wt" checkout --force --quiet --detach "$1"; }
@@ -84,14 +84,14 @@ for c in $commits; do
     clippy=$(cd "$wt" && clippy_run)
     w=$(printf '%s\n' "$clippy" | head -1)
     printf '%s\n' "$clippy" | grep -qx error && problems+=("clippy error")
-    [ "$w" -gt "$base_warnings" ] && problems+=("clippy +$((w - base_warnings)) warning(s)")
+    [[ "$w" -gt "$base_warnings" ]] && problems+=("clippy +$((w - base_warnings)) warning(s)")
     (cd "$wt" && cargo test --quiet >/dev/null 2>&1) || problems+=("tests")
     git -C "$wt" diff --quiet -- Cargo.lock || problems+=("stale Cargo.lock")
-    if [ ${#problems[@]} -eq 0 ]; then report OK "$subject"; else report KO "$subject — ${problems[*]}"; fi
+    if [[ ${#problems[@]} -eq 0 ]]; then report OK "$subject"; else report KO "$subject — ${problems[*]}"; fi
 done
 
 gated=$(printf '%s\n' $commits | grep -c . || true)
-if [ "$gated" -eq 0 ] && [ "$head" != "$(git rev-parse "$from^{commit}")" ]; then
+if [[ "$gated" -eq 0 ]] && [[ "$head" != "$(git rev-parse "$from^{commit}")" ]]; then
     report KO "no commit between $from and HEAD: is $from ahead of HEAD?"
 fi
 
@@ -126,7 +126,7 @@ else
 fi
 
 # 5. The Homebrew assumptions hold against this machine's real cache.
-if [ -d "$HOME/Library/Caches/Homebrew/api" ]; then
+if [[ -d "$HOME/Library/Caches/Homebrew/api" ]]; then
     if (cd "$wt" && cargo test --quiet -- --ignored real_homebrew_cache >"$tmp/brew.log" 2>&1) \
         && grep -q 'test result: ok. [1-9]' "$tmp/brew.log"; then
         report OK "real Homebrew cache test"
@@ -140,9 +140,9 @@ fi
 # 6. The app, end to end.
 #    The run-app script beside this skill, not the checked-out commit's: the gate is the
 #    same whatever commit it runs on. Its work directory goes away with $tmp.
-if [ "$skip_app" -eq 0 ] && [ ! -x "$app_test" ]; then
+if [[ "$skip_app" -eq 0 ]] && [[ ! -x "$app_test" ]]; then
     report KO "end-to-end app test — no run-app skill beside this one: $app_test"
-elif [ "$skip_app" -eq 0 ]; then
+elif [[ "$skip_app" -eq 0 ]]; then
     if (cd "$wt" && cargo build --release --quiet) >"$tmp/app.log" 2>&1 \
         && "$app_test" --bin "$CARGO_TARGET_DIR/release" --work "$tmp/app" >"$tmp/app.log" 2>&1; then
         report OK "end-to-end app test ($(grep -c '^OK' "$tmp/app.log") checks)"
@@ -154,8 +154,8 @@ elif [ "$skip_app" -eq 0 ]; then
         cp "$tmp/app.log" "$keep/" 2>/dev/null
         for d in "$tmp"/app/*/; do
             s=$(basename "$d")
-            [ -d "$d/screens" ] && cp -R "$d/screens" "$keep/$s-screens"
-            [ -f "$d/daemon.err" ] && cp "$d/daemon.err" "$keep/$s-daemon.err"
+            [[ -d "$d/screens" ]] && cp -R "$d/screens" "$keep/$s-screens"
+            [[ -f "$d/daemon.err" ]] && cp "$d/daemon.err" "$keep/$s-daemon.err"
         done
         echo "    log, screens and daemon logs: target/release-check-app/"
     fi
