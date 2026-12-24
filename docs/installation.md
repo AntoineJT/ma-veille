@@ -118,7 +118,7 @@ The daemon keeps running after you quit `ma-veille`. Stop it from the same termi
 
 You can also download them with your browser, under "Artifacts" on a [run of `main` that passed](https://github.com/AntoineJT/ma-veille/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush+is%3Asuccess). macOS then blocks the programs, as they are not registered with Apple: run `xattr -dr com.apple.quarantine .` in their folder to allow them.
 
-On Linux, you need a system at least as recent as Ubuntu 24.04, with OpenSSL 3. The config file goes in `~/.config/ma-veille/`; create that folder before starting the daemon, or it will not see the feeds you add.
+On Linux, you need a system at least as recent as Ubuntu 24.04, with OpenSSL 3. The config file goes in `~/.config/ma-veille/`.
 
 ## Building from source
 
