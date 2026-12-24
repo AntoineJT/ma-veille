@@ -1,17 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#![expect(
-    clippy::unwrap_used,
-    clippy::print_stdout,
-    reason = "a developer tool: a failure is a panic with its message, and it prints the files it writes"
-)]
-
 //! Draws the README screenshots, one SVG per theme, from the TUI's own render buffer
 //! and sample data, so no one's own feeds end up in the README.
 //!
 //! ```sh
-//! cargo run --example screenshots            # write docs/assets/screenshots/*.svg
-//! cargo run --example screenshots -- --check # fail if they no longer match the TUI
+//! cargo xtask screenshots         # write docs/assets/screenshots/*.svg
+//! cargo xtask screenshots --check # fail if they no longer match the TUI
 //! ```
 //!
 //! The output is deterministic: items have fixed dates, relative dates count from a
@@ -34,7 +28,7 @@ use ratatui::{Terminal, backend::TestBackend};
 const WIDTH: u16 = 140;
 const HEIGHT: u16 = 20;
 
-fn main() {
+pub fn run(check: bool) {
     // Absolute dates (older items, the Detail header) are formatted in local time.
     // SAFETY: set before any other thread exists and before anything reads the
     // environment.
@@ -43,16 +37,7 @@ fn main() {
         std::env::set_var("TZ", "UTC")
     };
 
-    let check = match std::env::args().nth(1).as_deref() {
-        None => false,
-        Some("--check") => true,
-        Some(other) => {
-            eprintln!("unknown argument {other:?}; usage: screenshots [--check]");
-            std::process::exit(2);
-        }
-    };
-
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/assets/screenshots");
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../docs/assets/screenshots");
     let db = sample_db();
     let mut stale = Vec::new();
     for theme in ThemeMode::ALL {
@@ -71,7 +56,7 @@ fn main() {
         for path in &stale {
             eprintln!("stale: {}", path.display());
         }
-        eprintln!("The TUI no longer draws these screenshots: cargo run --example screenshots");
+        eprintln!("The TUI no longer draws these screenshots: cargo xtask screenshots");
         std::process::exit(1);
     }
 }

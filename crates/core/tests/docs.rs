@@ -27,7 +27,7 @@ fn docs(root: &Path) -> Vec<(String, String)> {
         .collect()
 }
 
-const ROOTS: &[&str] = &["crates/", "docs/", ".github/", ".claude/"];
+const ROOTS: &[&str] = &["crates/", "xtask/", "docs/", ".github/", ".claude/"];
 
 /// Repository paths cited in `text`: words starting with one of `ROOTS`, without
 /// trailing punctuation. A glob or a placeholder (`*`, `<…>`) is not a path.

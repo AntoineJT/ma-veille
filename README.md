@@ -85,8 +85,8 @@ The screenshots in this README are drawn from the TUI's own render buffer, with 
 data. After changing what the TUI draws, redraw them; the release check fails until then:
 
 ```sh
-cargo run --example screenshots            # redraw docs/assets/screenshots/*.svg
-cargo run --example screenshots -- --check # do they still match the TUI?
+cargo xtask screenshots         # redraw docs/assets/screenshots/*.svg
+cargo xtask screenshots --check # do they still match the TUI?
 ```
 
 The CI checks every pull request on macOS: format, clippy, tests, screenshots, licenses and

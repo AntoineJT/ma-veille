@@ -109,12 +109,12 @@ else
 fi
 
 # 4. The README screenshots still show what the TUI draws.
-if ! git -C "$wt" ls-files | grep -q 'examples/screenshots\.rs$'; then
+if ! git -C "$wt" ls-files | grep -q '^xtask/src/screenshots\.rs$'; then
     report OK "README screenshots: no generator on this branch yet"
-elif (cd "$wt" && cargo run --quiet --example screenshots -- --check >"$tmp/shots.log" 2>&1); then
+elif (cd "$wt" && cargo xtask screenshots --check >"$tmp/shots.log" 2>&1); then
     report OK "README screenshots match the TUI"
 else
-    report KO "README screenshots are stale — $(grep -m1 '^stale' "$tmp/shots.log"): cargo run --example screenshots"
+    report KO "README screenshots are stale — $(grep -m1 '^stale' "$tmp/shots.log"): cargo xtask screenshots"
 fi
 
 # 5. The Homebrew assumptions hold against this machine's real cache.
