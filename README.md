@@ -21,10 +21,11 @@ With [Homebrew](https://brew.sh), on macOS:
 brew tap antoinejt/ma-veille
 brew trust --formula antoinejt/ma-veille/ma-veille   # allow this formula, from outside Homebrew's own
 brew install ma-veille
-brew services start ma-veille                        # collect in the background, from login
+brew services start ma-veille                        # collect in the background, now and at each login
 ```
 
-Then run `ma-veille`, and press `+` to add your first feed.
+Then run `ma-veille`, and press `+` to add your first feed, for example
+`https://this-week-in-rust.org/rss.xml`.
 
 [Installation](docs/installation.md) covers Brewfiles, logs, upgrades and uninstalling.
 
@@ -33,7 +34,7 @@ Then run `ma-veille`, and press `+` to add your first feed.
 | System | Status |
 |---|---|
 | **macOS** | Supported |
-| **Linux** | Experimental: the automated tests pass, but you build it yourself and start the background program yourself |
+| **Linux** | Experimental: the automated tests pass, but you [build it yourself](#development), start the background program yourself, and restart it after adding or changing a feed |
 | **Windows** | Not supported (planned) |
 
 ## Features
@@ -44,7 +45,7 @@ Then run `ma-veille`, and press `+` to add your first feed.
 - **Read and unread**, remembered from one session to the next.
 - **Filters** by source, by text, or on unread items only.
 - **Summaries as clean text**, with their paragraphs, lists and tables.
-- **Four themes**: `dark` above, and the three below.
+- **Four [themes](docs/themes.md)**, switched with `T`: `dark` above, and the three below.
 
 | `light` | `90s` | `neon` |
 |---|---|---|
@@ -81,13 +82,13 @@ url     = "https://this-week-in-rust.org/rss.xml"
 enabled = true
 ```
 
-Changes to the feeds show within seconds. [Configuration](docs/configuration.md) lists every
+On macOS, changes to the feeds show within seconds. [Configuration](docs/configuration.md) lists every
 setting.
 
 ## How it works
 
-Two programs whose only link is a local database: either can be stopped or upgraded without
-the other.
+Two programs that share a local database and `config.toml`: either can be stopped or upgraded
+without the other.
 
 ```mermaid
 flowchart LR
@@ -103,13 +104,15 @@ flowchart LR
     config -->|"your feeds"| daemon
     daemon --> db
     db <-->|"shown, marked as read"| tui
+    tui -->|"feeds added with +"| config
 ```
 
 [Architecture](docs/architecture.md) explains how each part works, and why.
 
 ## Development
 
-Building from a clone needs [Rust](https://rustup.rs):
+Building from a clone needs [Rust](https://rustup.rs) and, on Linux, a C compiler, `pkg-config` and
+OpenSSL's headers (`build-essential pkg-config libssl-dev` on Debian and Ubuntu):
 
 ```sh
 cargo run --bin ma-veille-daemon   # the background program
