@@ -9,26 +9,34 @@ theme = "dark"   # dark | light | 90s | neon
 
 Press `T` in the TUI to cycle through all themes at runtime without restarting. An unknown name falls back to `dark`, and the status bar says so.
 
-Each theme paints its own background and text color over the whole screen, popups included, so it looks the same whatever your terminal's own colors, unless you ask for [your terminal's background](#your-terminals-background). `dark` and `90s` are on a dark background, `light` and `neon` on a light one. Colors are 24-bit RGB on terminals that announce true color in `COLORTERM` (`truecolor` or `24bit`: iTerm2, WezTerm, Alacritty, kitty, Ghostty and others). Elsewhere each color is replaced by the nearest of the 256 xterm colors, which every modern terminal shows, Terminal.app included.
+Each theme has its own text colors and background, over the whole screen, popups included. When it stays readable on [your terminal's background](#your-terminals-background), it uses that one instead of its own. `dark` and `90s` are on a dark background, `light` and `neon` on a light one. Colors are 24-bit RGB on terminals that announce true color in `COLORTERM` (`truecolor` or `24bit`: iTerm2, WezTerm, Alacritty, kitty, Ghostty and others). Elsewhere each color is replaced by the nearest of the 256 xterm colors, which every modern terminal shows, Terminal.app included.
 
 Except in `neon`, text is kept at a contrast of at least 4.5:1 against its background, the WCAG AA level, and unread dots and the focused border at 3:1 or more.
 
 ## Your terminal's background
 
-A theme can be drawn on your terminal's own background, with its transparency or image, instead of the theme's. Say in `config.toml` what your terminal's background is, and the themes that stay readable on it use it:
+The themes that stay readable on your terminal's background are drawn on it, with its transparency or image. `terminal_background` in `config.toml` changes that:
 
 ```toml
 [app]
-terminal_background = "dark"
+terminal_background = "off"
 ```
 
 | Value | Themes on your terminal's background |
 |---|---|
-| `"off"` (default) | none |
+| `"auto"` (default) | those below, depending on the color your terminal gives at startup |
 | `"dark"` | `dark`, `90s` |
 | `"light"` | `light` |
+| `"off"` | none |
 
-The other themes keep their own background. Press `b` in the TUI to switch the current theme, whichever it is, to your terminal's background or back to its own, until you quit.
+The other themes keep their own background. On your terminal's, the main text stays at a contrast of 4.5:1 or more on common backgrounds, and the rest at 3:1. Press `b` in the TUI to switch the current theme, whichever it is, to your terminal's background or back to its own, until you quit.
+
+Use `"dark"` or `"light"` when `"auto"` gets it wrong or cannot tell:
+
+- Some terminals do not give their color (GNU Screen, PuTTY): every theme then keeps its own background, as it does when your terminal's is neither dark nor light enough.
+- With an image or a transparent background, the terminal gives the plain color it is configured with, not what you see.
+
+The color is read at startup only. If your terminal turns from dark to light, or back, while `ma-veille` is open, press `b` to give the theme its own background again, or restart `ma-veille`.
 
 ## Available themes
 

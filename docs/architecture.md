@@ -105,6 +105,15 @@ selected, how filters combine — live in the TUI's library (`crates/tui/src/app
 drawing (`crates/tui/src/ui.rs`), from the themes' colors (`crates/tui/src/theme.rs`) and from the
 terminal, so they can be tested on their own and could serve another front end.
 
+### Terminal's background
+
+Unless `terminal_background` says otherwise, the terminal is asked for its background color at
+startup (`crates/tui/src/terminal.rs`). It answers through the keyboard's input, where the
+answer would pass for key presses, so it is asked before anything reads the keyboard, and
+never again. A second question that nearly every terminal answers follows the first: its
+answer alone means the terminal does not give its color. The wait lasts a second at most; an
+answer that comes later (a slow connection) is recognized among the key presses and dropped.
+
 ### Filtering
 
 Every item is loaded on each reload, whatever the filter; filtering by source, by text and

@@ -1132,13 +1132,25 @@ fn on_the_terminal_background_only_the_selection_and_the_status_bar_are_filled()
 
 #[test]
 fn the_configured_terminal_background_picks_the_themes_that_suit_it() {
-    assert_eq!(configured_terminal_background("off"), (vec![], None));
-    let (dark, light) = (Shade::Dark.themes(), Shade::Light.themes());
-    assert_eq!(configured_terminal_background("dark"), (dark, None));
-    assert_eq!(configured_terminal_background("light"), (light, None));
-    let (themes, warning) = configured_terminal_background("ligth");
+    let configured =
+        |value| configured_terminal_background(value, || panic!("{value}: the terminal was asked"));
+    assert_eq!(configured("off"), (vec![], None));
+    assert_eq!(configured("dark"), (Shade::Dark.themes(), None));
+    assert_eq!(configured("light"), (Shade::Light.themes(), None));
+    let (themes, warning) = configured("ligth");
     assert_eq!(themes, vec![]);
     assert!(warning.is_some_and(|w| w.contains("ligth")));
+}
+
+#[test]
+fn an_automatic_terminal_background_follows_the_terminals_answer() {
+    let auto = |color| configured_terminal_background("auto", || color);
+    let (black, white) = (Color::Rgb(0, 0, 0), Color::Rgb(255, 255, 255));
+    assert_eq!(auto(Some(black)), (Shade::Dark.themes(), None));
+    assert_eq!(auto(Some(white)), (Shade::Light.themes(), None));
+    for no_shade in [None, Some(Color::Rgb(128, 128, 128))] {
+        assert_eq!(auto(no_shade), (vec![], None), "{no_shade:?}");
+    }
 }
 
 // The keys came back only with the next key press.

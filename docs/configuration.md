@@ -11,7 +11,7 @@ See `config.toml.example` at the repo root for a ready-to-copy template.
 | `poll_interval_secs` | integer | `300` | How often the background program (the *daemon*) fetches RSS feeds (seconds). Values below 60 are raised to 60, with a line in the daemon log. |
 | `show_read` | boolean | `false` | Whether to show already-read items on startup |
 | `theme` | string | `"dark"` | UI color theme — see [Themes](themes.md) |
-| `terminal_background` | string | `"off"` | Set to what your terminal's background is, `"dark"` or `"light"`, for the themes that suit it to use it instead of theirs — see [Your terminal's background](themes.md#your-terminals-background) |
+| `terminal_background` | string | `"auto"` | `"auto"` lets the themes that suit your terminal's background use it instead of theirs; `"dark"` or `"light"` says what it is, without detecting it; `"off"` keeps every theme on its own — see [Your terminal's background](themes.md#your-terminals-background) |
 
 ## `[brew]`
 

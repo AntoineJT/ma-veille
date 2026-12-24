@@ -31,20 +31,6 @@ fn theme_names() {
 
 // ── theme contrast ───────────────────────────────────────────────────────
 
-/// WCAG relative luminance; `None` for a color the terminal's own palette decides.
-fn luminance(c: Color) -> Option<f64> {
-    let Color::Rgb(r, g, b) = c else { return None };
-    let lin = |v: u8| {
-        let v = v as f64 / 255.0;
-        if v <= 0.03928 {
-            v / 12.92
-        } else {
-            ((v + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    Some(0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b))
-}
-
 fn contrast(a: Color, b: Color) -> f64 {
     let (a, b) = (luminance(a).unwrap(), luminance(b).unwrap());
     (a.max(b) + 0.05) / (a.min(b) + 0.05)
@@ -162,6 +148,24 @@ fn themes_stay_readable_on_the_terminal_backgrounds_they_suit() {
             for (name, bg) in backgrounds {
                 assert_readable(theme, name, *bg);
             }
+        }
+    }
+}
+
+#[test]
+fn a_terminal_background_is_dark_light_or_neither() {
+    for (name, bg) in DARK_BACKGROUNDS {
+        assert_eq!(Shade::of(bg), Some(Shade::Dark), "{name}");
+    }
+    for (name, bg) in LIGHT_BACKGROUNDS {
+        assert_eq!(Shade::of(bg), Some(Shade::Light), "{name}");
+    }
+    assert_eq!(Shade::of(Color::Rgb(128, 128, 128)), None);
+    // Every gray given a shade suits its themes: the limits are not too generous.
+    for v in 0..=255 {
+        let gray = Color::Rgb(v, v, v);
+        for theme in Shade::of(gray).map(Shade::themes).unwrap_or_default() {
+            assert_readable(theme, &format!("gray {v}"), gray);
         }
     }
 }
