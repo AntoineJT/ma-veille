@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`ma-veille` is a personal tech-watch aggregator for the terminal. It collects updates from RSS/Atom feeds and Homebrew, stores them locally, and lets you browse them in a keyboard-driven TUI.
+`ma-veille` is a personal tech-watch aggregator for the terminal. A background program, the *daemon*, collects updates from RSS/Atom feeds and Homebrew and stores them locally; you browse them in a keyboard-driven TUI.
 
 ---
 

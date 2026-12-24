@@ -7,7 +7,7 @@
 
 ## Install
 
-Installed ma-veille 0.2.0 or earlier with `./setup.sh`? Do the steps in [Moving from `setup.sh`](#moving-from-setupsh) first, or two daemons will run.
+Installed ma-veille 0.2.0 or earlier with `./setup.sh`? Do the steps in [Moving from `setup.sh`](#moving-from-setupsh) first, or two background programs (*daemons*) will run.
 
 ```sh
 brew tap antoinejt/ma-veille
@@ -16,7 +16,7 @@ brew install ma-veille
 brew services start ma-veille
 ```
 
-Homebrew loads formulae from a tap outside its own only once you trust them: `brew trust` trusts this formula alone, not the whole tap. The formula builds both binaries from source (Homebrew installs Rust for the build), puts `ma-veille` and `ma-veille-daemon` on your `PATH`, and `brew services` registers the daemon as a launchd agent that starts at login.
+Homebrew loads formulae from a tap outside its own only once you trust them: `brew trust` trusts this formula alone, not the whole tap. The formula builds both binaries from source (Homebrew installs Rust for the build), puts `ma-veille` and `ma-veille-daemon` on your `PATH`, and `brew services` registers the daemon, the program that collects news in the background, as a launchd agent that starts at login.
 
 To install the latest commit of `main` instead of the latest release, use `brew install --HEAD ma-veille`.
 
