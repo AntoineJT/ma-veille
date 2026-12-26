@@ -67,9 +67,18 @@ jobs:
       # the TUI draws must come with them redrawn (cargo xtask screenshots).
       - name: Check that the screenshots match the TUI
         run: cargo xtask screenshots --check
+      # Cargo.toml promises that this Rust builds the app (rust-version): the
+      # steps above use the runner's stable one. Once is enough, on Linux.
+      - name: Check the build with the oldest supported Rust
+        if: runner.os == 'Linux'
+        run: |
+          version=$(cargo metadata --locked --no-deps --format-version 1 | jq -er '.packages[0].rust_version')
+          rustup toolchain install "$version" --profile minimal
+          cargo "+$version" check --locked
 
-  # The same steps on Linux, whose runners start at once: what a pull request
-  # must pass. The code builds there; the cache key carries the OS.
+  # The same steps on Linux, whose runners start at once, and those that need
+  # one system only: what a pull request must pass. The code builds there; the
+  # cache key carries the OS.
   rust-linux:
     runs-on: ubuntu-26.04
     permissions: *read-only
