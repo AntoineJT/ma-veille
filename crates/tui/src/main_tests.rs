@@ -252,6 +252,15 @@ fn an_added_feed_is_saved_and_the_modal_closes() {
     assert_eq!(s.config().matches("[[feeds]]").count(), 1);
 }
 
+// Regression: without a name, the whole address became one, private token included.
+#[test]
+fn a_feed_added_without_a_name_takes_its_domain() {
+    let mut s = Session::new("");
+    s.add("https://git.example/a.atom?feed_token=secret", "");
+    let config: Config = s.config().parse().unwrap();
+    assert_eq!(config.feeds[0].name, "git.example");
+}
+
 // The modal closes at once: a second Enter must not reach the list behind it.
 #[test]
 fn enter_pressed_twice_to_add_a_feed_opens_no_article() {

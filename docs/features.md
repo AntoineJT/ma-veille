@@ -114,7 +114,7 @@ Press `+` to open the Add Feed modal (outside the filter input and the help over
 
 The modal has two fields:
 - **URL** — the RSS/Atom feed URL (required)
-- **Name** — display name shown in the sidebar; auto-suggested from the URL domain when you press `Tab` from the URL field
+- **Name** — display name shown in the sidebar; suggested from the URL domain, which is also the name used when the field is left empty
 
 What is not a valid `https://` or `http://` address is refused, and so is a name already taken by another feed or by Homebrew: items are stored under their source's name, so the two would be mixed up.
 
