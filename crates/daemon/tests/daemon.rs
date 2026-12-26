@@ -655,12 +655,9 @@ fn a_feed_error_names_the_feed_and_the_status() {
 #[test]
 #[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn an_unreachable_feed_is_logged_with_the_reason() {
-    // Bound then dropped: nothing listens on this port any more.
-    let port = TcpListener::bind("127.0.0.1:0")
-        .and_then(|listener| listener.local_addr())
-        .expect("free port")
-        .port();
-    let home = home_with_config(&format!("{NO_FEED}{}", feed_entry(port)));
+    // Nothing listens on port 1, and the system never hands it out: a port freed for this
+    // test went to the feed server of another one.
+    let home = home_with_config(&format!("{NO_FEED}{}", feed_entry(1)));
     let mut daemon = start_daemon(home.path());
     // "Connection refused", or on Windows "the target machine actively refused it".
     let refused = daemon.watch_stderr_for("refused");
