@@ -11,6 +11,7 @@ publish = false
 [dependencies]
 anyhow.workspace = true
 chrono.workspace = true
+clap.workspace = true
 directories.workspace = true
 feed-rs.workspace = true
 ma-veille-core.workspace = true

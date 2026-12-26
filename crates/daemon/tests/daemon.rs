@@ -202,8 +202,13 @@ fn fake_brew_cache(home: &Path) {
 }
 
 fn start_daemon(home: &Path) -> Daemon {
+    start_daemon_with(home, &[])
+}
+
+fn start_daemon_with(home: &Path, options: &[&str]) -> Daemon {
     Daemon(
         Command::new(env!("CARGO_BIN_EXE_ma-veille-daemon"))
+            .args(options)
             .env("HOME", home)
             // On Linux these would place the config, the database and the cache
             // outside the temporary HOME (a CI runner sets XDG_CONFIG_HOME).
@@ -541,6 +546,19 @@ fn a_config_mistake_is_logged_with_its_line() {
         .recv_timeout(FETCH_TIMEOUT)
         .expect("the daemon's log does not say that the config cannot be read");
     assert!(logged.contains("line 3"), "no faulty line in: {logged}");
+}
+
+/// Regression: only `--version` was looked at, so `--help` or a typo started the daemon.
+#[test]
+#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
+fn an_unknown_option_is_refused() {
+    let home = home_with_config(NO_FEED);
+    let mut daemon = start_daemon_with(home.path(), &["--bogus"]);
+    daemon
+        .watch_stderr_for("--bogus")
+        .recv_timeout(LIVENESS_WINDOW)
+        .expect("the unknown option is not mentioned");
+    assert_eq!(daemon.0.wait().unwrap().code(), Some(2));
 }
 
 /// Regression: the daemon awaited the RSS poller and the brew watcher in a `select!`,
