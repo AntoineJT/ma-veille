@@ -56,6 +56,28 @@ fn items_already_stored_write_nothing() {
     assert_eq!(db.max_item_id().unwrap(), Some(3), "ids were used up");
 }
 
+#[test]
+fn unchanged_brew_metadata_writes_nothing() {
+    let db = Db::open_in_memory().unwrap();
+    let guid = brew_guid("formula", "uv");
+    db.daemon()
+        .insert_items(&[item(&guid, "Homebrew", SourceKind::Brew)], "test");
+    let meta = HashMap::from([("uv".to_string(), "fast".to_string())]);
+    db.daemon()
+        .refresh_brew_metadata(&meta, &HashMap::new())
+        .unwrap();
+    assert_eq!(
+        db.load_items(true).unwrap()[0].summary.as_deref(),
+        Some("fast")
+    );
+
+    let before = db.conn.total_changes();
+    db.daemon()
+        .refresh_brew_metadata(&meta, &HashMap::new())
+        .unwrap();
+    assert_eq!(db.conn.total_changes(), before);
+}
+
 // A full disk makes SQLite cancel the whole transaction, the items before it included.
 #[test]
 fn an_item_that_cancels_the_transaction_does_not_drop_the_others() {

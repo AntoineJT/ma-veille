@@ -223,7 +223,7 @@ impl DaemonDb<'_> {
         for (subkind, meta) in [("formula", formula_meta), ("cask", cask_meta)] {
             for (name, summary) in meta {
                 tx.execute(
-                    "UPDATE items SET summary = ?1 WHERE guid = ?2",
+                    "UPDATE items SET summary = ?1 WHERE guid = ?2 AND summary IS NOT ?1",
                     params![summary, brew_guid(subkind, name)],
                 )?;
             }
