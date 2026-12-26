@@ -3,21 +3,31 @@
 ## Commands
 
 ```sh
+cargo xtask check                    # every check of the CI this machine can run; name some to run only these
 cargo test                           # run all tests
-cargo clippy --all-targets -- -D warnings
 cargo run --bin ma-veille-daemon     # run the background daemon
 cargo run --bin ma-veille            # run the TUI
 cargo xtask screenshots              # redraw the README screenshots (--check: compare only)
 cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md   # after a dependency change
 ```
 
-After a change to what the TUI draws (layout, panels, themes), redraw the screenshots and look at them before committing: the CI and `cargo xtask release-check` fail while they are stale.
+After a change to what the TUI draws (layout, panels, themes), redraw the screenshots and look at them before committing: `cargo xtask check` and the CI fail while they are stale.
+
+A change is finished when `cargo xtask check` says OK on every line, for the worktree its first line names. Two safety nets come before: a Claude Code hook (`xtask/src/after_edit.rs`) formats and lints after each edit of a Rust file, and git hooks (`lefthook.yml`, installed once per clone with `mise install`, then `lefthook install`) refuse a commit that breaks the format, clippy, the screenshots, the notices or the commit conventions. They read the files on disk: with some left out of the commit, only the CI's `each-commit` job judges the commit itself.
 
 On macOS, the config is `~/Library/Application Support/ma-veille/config.toml` (`config.toml.example` is a commented start) and the DB, created automatically, `ma-veille.db` beside it. `cargo run` uses both, as an installed copy does: the `/run-app` skill runs the app without touching them.
 
+## Open to anyone, on any system
+
+The repository is public: someone on Linux, macOS or Windows must be able to contribute with what it holds.
+
+- A tool the project needs is pinned in `.mise.toml`, so that `mise install` is the whole setup besides Rust. Never rely on one that happens to be on your machine.
+- Skills, hooks and tools work on the three systems. Logic goes in `cargo xtask`, not in shell scripts; no step needs GNU-only or macOS-only options. A step one system cannot run (Homebrew, a terminal to drive) says so and what to do instead, and `cargo xtask` prints `SKIP` with the reason.
+- Nothing refers to a personal path, skill or setting.
+
 ## CI and releases
 
-- `main` takes changes only through pull requests, rebased or squashed. Six jobs of `.github/workflows/ci.yml` must pass: `test-linux` (fmt, clippy, tests, screenshots, the app end to end, the oldest supported Rust), `test-windows` (the first four of these steps, plus the daemon's end-to-end tests), `supply-chain` (`cargo deny`, the notices), `malware` (osv-scanner on `Cargo.lock`), `commits` (commitlint: conventional commits, as each becomes a line of the release notes) and `each-commit` (fmt, clippy and tests on each commit but the last, which `test-linux` checks). `test-macos`, the same first four steps, is required by the release only: GitHub's short macOS capacity may leave it unstarted.
+- `main` takes changes only through pull requests, rebased or squashed. Six jobs of `.github/workflows/ci.yml` must pass: `test-linux` (fmt, clippy, tests, screenshots, the app end to end, the oldest supported Rust), `test-windows` (the first four of these steps, plus the daemon's end-to-end tests), `supply-chain` (`cargo deny`, the notices), `malware` (osv-scanner on `Cargo.lock`), `commits` (commitlint: conventional commits whose subject says what changes, as each becomes a line of the release notes) and `each-commit` (fmt, clippy and tests on each commit but the last, which `test-linux` checks). `test-macos`, the same first four steps, is required by the release only: GitHub's short macOS capacity may leave it unstarted.
 - SonarQube Cloud (`.github/workflows/sonar.yml`, `sonar-project.properties`) analyses `main` and the pull requests with the test coverage and clippy's findings; its automatic analysis must stay off.
 - Tool versions are pinned in `.mise.toml`, third-party actions by hash (GitHub's own by tag, `.github/zizmor.yml`); Renovate (`.renovaterc.json`) moves both after 7 days.
 - A pushed `vX.Y.Z` tag publishes the GitHub Release: the Linux and Windows programs with their instructions (`packaging/`), and notes written by git-cliff (`cliff.toml`). The `/release` skill prepares it; its gate (`cargo xtask release-check`) adds what the CI cannot run: the real Homebrew cache and the app end to end on macOS (`tests/e2e/run.sh`, which the CI runs on Linux).
@@ -36,7 +46,7 @@ Before committing a change that is visible to the user or structural, invoke the
 ## Key non-obvious facts
 
 - Three crates: `ma-veille-core` (`crates/core/`, what both programs use), `ma-veille-daemon` (`crates/daemon/`) and `ma-veille-tui` (`crates/tui/`, whose binary is `ma-veille`). Each lists only the dependencies its job needs: SQL in core, the network in the daemon, the terminal in the TUI. A crate missing from a `Cargo.toml` is a boundary, not an oversight. `crates/tui/` also refuses a clock read outside `App::now`, a keyboard read outside `crates/tui/src/events.rs` (`crates/tui/clippy.toml`) and an `eprint!` (its stderr is the screen: errors go to the status bar). `Cargo.toml`'s `[workspace.lints]` deny unwrap/expect, stdout prints and unsafe code outside tests: an exception is an `#[expect(…, reason = "…")]`.
-- The repository's own tools are commands of `cargo xtask` (`xtask/src/main.rs`, alias in `.cargo/config.toml`), never shipped: `crates/` holds the app, `xtask/` what maintains it.
+- The repository's own tools are commands of `cargo xtask` (`xtask/src/main.rs`, alias in `.cargo/config.toml`), never shipped: `crates/` holds the app, `xtask/` what maintains it. `xtask` depends on nothing of the app, so that it runs while the app does not build; what draws the TUI is apart, in `xtask/screenshots/`.
 - A module's unit tests go in a file beside it (`crates/tui/src/app_tests.rs` for `crates/tui/src/app.rs`, declared with `#[path]`), never inline: that name is what keeps them out of the coverage.
 - The TUI's state rules (reload, sidebar, filters, read state, highlights) live in `App` (`crates/tui/src/app.rs`), with plain-data inputs — `Reload` rather than a `Db`, indices rather than ratatui types — so they are tested without a database or a terminal, and a GUI could reuse them. `crates/tui/src/main.rs` only does I/O and maps keys to `App` methods.
 - Source filtering is applied in-memory in `filtered_items()` (`crates/tui/src/app.rs`), never at the DB query level. This keeps sidebar counts accurate for all sources simultaneously.

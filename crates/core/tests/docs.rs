@@ -10,6 +10,12 @@ use std::path::Path;
 /// The Markdown files whose references are checked.
 fn docs(root: &Path) -> Vec<(String, String)> {
     let mut files = vec!["CLAUDE.md".to_string(), "README.md".to_string()];
+    // What an agent follows step by step.
+    let shared = tracked(root).unwrap_or_default(); // not a contributor's own ones
+    let skills = shared
+        .lines()
+        .filter(|f| f.starts_with(".claude/skills/") && f.ends_with("/SKILL.md"))
+        .map(String::from);
     let mut in_docs: Vec<String> = std::fs::read_dir(root.join("docs"))
         .unwrap()
         .map(|e| e.unwrap().path())
@@ -18,6 +24,7 @@ fn docs(root: &Path) -> Vec<(String, String)> {
         .collect();
     in_docs.sort();
     files.extend(in_docs);
+    files.extend(skills);
     files
         .into_iter()
         .map(|f| {
@@ -28,7 +35,14 @@ fn docs(root: &Path) -> Vec<(String, String)> {
 }
 
 const ROOTS: &[&str] = &[
-    "crates/", "xtask/", "docs/", ".github/", ".claude/", ".cargo/",
+    "crates/",
+    "xtask/",
+    "tests/",
+    "docs/",
+    "packaging/",
+    ".github/",
+    ".claude/",
+    ".cargo/",
 ];
 
 /// Repository paths cited in `text`: words starting with one of `ROOTS`, without
@@ -55,7 +69,8 @@ fn cited_paths(text: &str) -> Vec<String> {
 fn cited_names(text: &str) -> Vec<String> {
     let mut names = Vec::new();
     for (i, quoted) in text.split('`').enumerate() {
-        if i % 2 == 0 || quoted.contains(char::is_whitespace) {
+        // With a `/`, a path: `Formula/ma-veille.rb` is no field.
+        if i % 2 == 0 || quoted.contains(|c: char| c.is_whitespace() || c == '/') {
             continue;
         }
         let (body, call) = match quoted.strip_suffix("()") {
@@ -288,7 +303,7 @@ fn a_config_key_belongs_to_its_section() {
 #[test]
 fn names_are_read_out_of_backticks() {
     let text = "`App::apply_reload`, `App.configured_feeds`, `filtered_items()`, \
-                `Cargo.toml`, `Reload`, `cargo test`, `main()`";
+                `Cargo.toml`, `Formula/ma-veille.rb`, `Reload`, `cargo test`, `main()`";
     assert_eq!(
         cited_names(text),
         vec!["apply_reload", "configured_feeds", "filtered_items", "main"]
