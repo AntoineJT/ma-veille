@@ -1,6 +1,6 @@
 ---
 name: release
-description: Prepare a ma-veille release — gate every commit since the last tag, check dependencies, notices, the README screenshots, the real Homebrew cache and the app end to end, bump the version, tag it, then update the Homebrew tap's formula. Use when asked to « prépare la release », « sors la 0.3.0 », « on peut releaser ? », « bump la version », or to check that main is releasable. Not for publishing the Homebrew tap alone before a tag exists.
+description: Prepare a ma-veille release — check the tests, dependencies, notices, the README screenshots, the real Homebrew cache and the app end to end, bump the version, tag it, then update the Homebrew tap's formula. Use when asked to « prépare la release », « sors la 0.3.0 », « on peut releaser ? », « bump la version », or to check that main is releasable. Not for publishing the Homebrew tap alone before a tag exists.
 ---
 
 A release is a version-bump commit merged into `main`, an annotated `vX.Y.Z` tag on it, then the
@@ -13,17 +13,17 @@ merging are the user's: prepare everything, then hand over the exact commands.
 On `main`, up to date with `origin/main`, nothing uncommitted:
 
 ```bash
-git fetch -q origin   # so that the gate's behind count is current
-.claude/skills/release/scripts/release-check.sh   # since the latest v* tag; cargo runs per commit: run it in the background
+git fetch -q origin          # so that the first line's behind count is current
+cargo xtask release-check    # several minutes: run it in the background
+git log --oneline <last tag>..   # empty: nothing to release, say so and stop
 ```
 
-What it checks is in its header. Every line must be `OK`, and its first line must say `ahead 0,
-behind 0`. `gated: 0` with every line `OK` means nothing to release: say so and stop. Asked only
-whether main can be released, report the gate and stop there. A `KO` is fixed in its own pull
-request before going on, never waived: a failing advisory either gets a fix or an `ignore` in
-`deny.toml` with its reason, and that choice is the user's. A `KO` on a past commit that a later
-one fixes (a new toolchain lint, say) goes to the user, who decides; `--from <later commit>`
-records the waiver. Never rewrite pushed history.
+What it checks is in the header of `xtask/src/release_check.rs`. Its first line must say `ahead
+0, behind 0`, and every other one `OK`. Asked only whether main can be released, report the gate
+and stop there. A `KO` is fixed in its own pull request before going on, never waived: a failing
+advisory either gets a fix or an `ignore` in `deny.toml` with its reason, and that choice is the
+user's. Each commit was checked in its pull request (the `each-commit` job). Never rewrite pushed
+history.
 
 ## 2. Version
 
@@ -59,9 +59,8 @@ git tag -a vX.Y.Z "$bump" -m "ma-veille X.Y.Z" -m "$(git log --format='- %s' "<l
 ```
 
 Another commit in that list was not gated: before tagging, run the gate on the bump (`git switch
---detach <bump>`; `behind` may be above 0 here) with `--from release-X.Y.Z~1`, or in full when
-that branch is gone and the list fails. A `KO` there is fixed by a pull request merged after the
-bump: gate and tag that later commit instead. Then the user runs `git push origin vX.Y.Z`, the
+--detach <bump>`; `behind` may be above 0 here). A `KO` there is fixed by a pull request merged
+after the bump: gate and tag that later commit instead. Then the user runs `git push origin vX.Y.Z`, the
 tag alone. It starts the CI, whose last jobs publish the GitHub Release: say that it appears
 once the CI is green. GitHub may never start the macOS job (`test-macos`), which blocks the release:
 once that run has failed, the user runs `gh run rerun <run id> --failed`.

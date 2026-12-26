@@ -5,15 +5,15 @@ description: Run ma-veille for real — the release daemon and the release TUI, 
 
 `cargo test` checks functions and the daemon's wiring; it never looks at the TUI's screen. This
 runs both binaries the way a user does and reads the screen through a terminal emulator.
-Requires macOS (the paths are macOS's), python3, sqlite3, curl, and the network to install
-`pyte` unless `APP_TEST_VENV` names a venv that has it. Delete the printed work directory after
+Requires macOS or Linux, python3, sqlite3, curl, and the network to install `pyte` unless
+`APP_TEST_VENV` names a venv that has it. Delete the printed work directory after
 reporting, unless a `KO` still needs its screens.
 
 ## Run
 
 ```bash
-.claude/skills/run-app/scripts/app-test.sh            # both scenarios, builds --release first
-.claude/skills/run-app/scripts/app-test.sh upgrade    # one scenario
+tests/e2e/run.sh            # both scenarios, builds --release first
+tests/e2e/run.sh upgrade    # one scenario
 ```
 
 `upgrade` is what an existing user gets after upgrading (a read-only copy of their database),
@@ -26,7 +26,7 @@ run: fix what it names rather than reading it as an app bug. On a `KO`, read
 
 Decide from the saved screen and the daemon log whether the app or the test is wrong, and say
 which. A message the TUI shows only briefly is looked for in every frame, not only in the last
-screen. A new behaviour gets a new check in `scripts/drive.py`, in the scenario where a user
+screen. A new behaviour gets a new check in `tests/e2e/drive.py`, in the scenario where a user
 meets it; a check that is wrong is fixed in the same change, with the reason in the report.
 
 ## Report

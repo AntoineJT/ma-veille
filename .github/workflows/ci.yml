@@ -72,6 +72,23 @@ jobs:
       # the TUI draws must come with them redrawn (cargo xtask screenshots).
       - name: Check that the screenshots match the TUI
         run: cargo xtask screenshots --check
+      # The real programs, in a real terminal, as a user meets them. Once is
+      # enough: macOS runs it before a release (cargo xtask release-check).
+      - name: Run the app end to end
+        if: runner.os == 'Linux'
+        run: |
+          cargo build --locked
+          tests/e2e/run.sh --bin target/debug --work "$RUNNER_TEMP/e2e"
+      - name: Keep the screens of a failed end-to-end test
+        if: failure() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-screens
+          path: |
+            ${{ runner.temp }}/e2e/*/screens
+            ${{ runner.temp }}/e2e/*/daemon.err
+          if-no-files-found: ignore
+          retention-days: 7
       # Cargo.toml promises that this Rust builds the app (rust-version): the
       # steps above use the runner's stable one. Once is enough, on Linux.
       - name: Check the build with the oldest supported Rust
@@ -272,6 +289,40 @@ jobs:
       - name: Check the commit messages
         # No install script of a package runs: commitlint needs none.
         run: npx --yes --ignore-scripts -p "$COMMITLINT_CLI" -p "$COMMITLINT_CONFIG" commitlint --from HEAD^1 --to HEAD^2 --verbose
+
+  # Each commit of a pull request passes on its own, before it reaches main,
+  # where it cannot be changed: `git bisect` can then stop on any of them. The
+  # last one is what the test jobs check.
+  each-commit:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    permissions: *read-only
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # test-linux's own cache, only read.
+      - uses: actions/cache/restore@v6 # zizmor: ignore[cache-poisoning]
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ runner.os }}-test-linux-${{ hashFiles('Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-test-linux-
+      - name: Check every commit but the last
+        run: |
+          for commit in $(git rev-list --reverse HEAD^1..HEAD^2~1); do
+            git checkout --quiet --detach "$commit"
+            echo "::group::$(git log -1 --format='%h %s')"
+            cargo fmt --check
+            cargo clippy --locked --all-targets -- -D warnings
+            cargo test --locked
+            echo "::endgroup::"
+          done
 
   # The lines a pull request will add to the next release notes, in the job's
   # summary: a fix hidden in a chore shows there before the merge. Only
