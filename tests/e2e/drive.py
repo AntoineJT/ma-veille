@@ -28,10 +28,14 @@ BIN, HOME, SCENARIO, BASE = sys.argv[1:5]
 # Only HOME decides where the app's files go: no XDG override may point at the user's own.
 ENV = {k: v for k, v in os.environ.items() if not k.startswith("XDG_")}
 ENV.update(HOME=HOME, TERM="xterm-256color")
-API = os.path.join(HOME, "Library/Caches/Homebrew/api")
-APP_DIR = os.path.join(HOME, "Library/Application Support/ma-veille")
-CFG = os.path.join(APP_DIR, "config.toml")
-DB = os.path.join(APP_DIR, "ma-veille.db")
+if sys.platform == "darwin":
+    CONFIG_DIR = DATA_DIR = "Library/Application Support/ma-veille"
+    CACHE_DIR = "Library/Caches"
+else:
+    CONFIG_DIR, DATA_DIR, CACHE_DIR = ".config/ma-veille", ".local/share/ma-veille", ".cache"
+API = os.path.join(HOME, CACHE_DIR, "Homebrew/api")
+CFG = os.path.join(HOME, CONFIG_DIR, "config.toml")
+DB = os.path.join(HOME, DATA_DIR, "ma-veille.db")
 SCREENS = os.path.join(HOME, "screens")
 DAEMON_LOG = os.path.join(HOME, "daemon.err")
 COLS, ROWS = 120, 40
