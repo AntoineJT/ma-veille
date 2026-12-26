@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use chrono::{Local, Utc};
+use chrono::{DateTime, TimeZone, Utc};
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},
@@ -211,7 +211,7 @@ fn draw_items(f: &mut Frame, app: &mut App, area: Rect) {
                 } else {
                     source_fg
                 };
-                let date = format_date(item.fetched_at, app.relative_dates, app.now());
+                let date = format_date(app.local(item.fetched_at), app.relative_dates, app.now());
                 Row::new(vec![
                     Cell::from(Span::styled(dot, dot_style)),
                     Cell::from(Span::styled(item.title.clone(), title_style)),
@@ -261,9 +261,8 @@ fn draw_detail(f: &mut Frame, app: &mut App, area: Rect) {
         SourceKind::Brew => "Homebrew",
     };
 
-    let date = item
-        .fetched_at
-        .with_timezone(&Local)
+    let date = app
+        .local(item.fetched_at)
         .format("%Y-%m-%d %H:%M")
         .to_string();
 
@@ -605,23 +604,22 @@ fn draw_add_feed(f: &mut Frame, app: &App, area: Rect) {
     f.render_widget(Paragraph::new(Text::from(lines)).block(block), popup_area);
 }
 
-/// Format a UTC datetime as relative to `now` ("2h ago") or absolute ("2026-06-10").
-pub fn format_date(
-    dt: chrono::DateTime<Utc>,
-    relative: bool,
-    now: chrono::DateTime<Utc>,
-) -> String {
+/// Format a date as relative to `now` ("2h ago") or absolute ("2026-06-10").
+pub fn format_date<Tz: TimeZone>(dt: DateTime<Tz>, relative: bool, now: DateTime<Utc>) -> String
+where
+    Tz::Offset: std::fmt::Display,
+{
     if !relative {
-        return dt.with_timezone(&Local).format("%Y-%m-%d").to_string();
+        return dt.format("%Y-%m-%d").to_string();
     }
-    let secs = now.signed_duration_since(dt).num_seconds().max(0);
+    let secs = now.signed_duration_since(&dt).num_seconds().max(0);
     match secs {
         s if s < 60 => "just now".to_string(),
         s if s < 3_600 => format!("{}m ago", s / 60),
         s if s < 86_400 => format!("{}h ago", s / 3_600),
         s if s < 172_800 => "yesterday".to_string(),
         s if s < 604_800 => format!("{}d ago", s / 86_400),
-        _ => dt.with_timezone(&Local).format("%Y-%m-%d").to_string(),
+        _ => dt.format("%Y-%m-%d").to_string(),
     }
 }
 

@@ -36,14 +36,6 @@ const HEIGHT: u16 = 20;
 
 fn main() {
     let check = std::env::args().nth(1).as_deref() == Some("--check");
-    // Absolute dates (older items, the Detail header) are formatted in local time.
-    // SAFETY: set before any other thread exists and before anything reads the
-    // environment.
-    #[expect(unsafe_code, reason = "set_var is unsafe since Rust 2024; see SAFETY")]
-    unsafe {
-        std::env::set_var("TZ", "UTC")
-    };
-
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/assets/screenshots");
     let db = sample_db();
     let mut stale = Vec::new();

@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, FixedOffset, Local, Utc};
 
 use ratatui::style::Color;
 use ratatui::widgets::{ListState, TableState};
@@ -101,7 +101,8 @@ pub struct App {
     pub show_read: bool,
     pub relative_dates: bool,
     /// The time relative dates count from; `None`, the clock. Fixed by the README
-    /// screenshots, so they read "2h ago" whatever the day they are drawn.
+    /// screenshots, so they read "2h ago" whatever the day they are drawn, and show
+    /// UTC whatever the machine.
     pub fixed_now: Option<DateTime<Utc>>,
     pub filter_text: String,
     pub filtering: bool,
@@ -308,7 +309,6 @@ impl App {
         self.last_seen_id = Some(self.last_seen_id.unwrap_or(0).max(loaded_max.unwrap_or(0)));
     }
 
-    /// Toggle the hidden state of a source by name.
     /// The time relative dates count from.
     pub fn now(&self) -> DateTime<Utc> {
         #[expect(
@@ -316,6 +316,14 @@ impl App {
             reason = "the one place that reads the clock"
         )]
         self.fixed_now.unwrap_or_else(Utc::now)
+    }
+
+    /// `date` in the user's time zone.
+    pub fn local(&self, date: DateTime<Utc>) -> DateTime<FixedOffset> {
+        match self.fixed_now {
+            Some(_) => date.fixed_offset(),
+            None => date.with_timezone(&Local).fixed_offset(),
+        }
     }
 
     /// Hides or shows `source`. Hiding the source the list is filtered on drops the
