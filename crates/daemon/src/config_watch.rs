@@ -2,33 +2,76 @@
 
 //! Watches config.toml, so that a feed added or removed needs no restart of the daemon.
 
+use anyhow::{Result, bail};
 use ma_veille_core::config::{Config, FeedConfig};
 use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError, mpsc};
 use tokio::sync::Notify;
 
-/// Puts the feeds of `config_path` in `feeds` each time it changes, and wakes the RSS task
-/// through `wake`. Blocks as long as the daemon runs, unless nothing can be watched.
-pub fn run(config_path: &Path, feeds: &Mutex<Vec<FeedConfig>>, wake: &Notify) {
-    let (tx, rx) = mpsc::channel::<notify::Result<Event>>();
-    let mut watcher = match RecommendedWatcher::new(tx, notify::Config::default()) {
-        Ok(w) => w,
-        Err(e) => {
-            eprintln!("[config] Failed to create watcher: {}", e);
-            return;
+/// Tells when config.toml changes.
+pub struct ConfigWatch {
+    files: Vec<PathBuf>,
+    events: mpsc::Receiver<notify::Result<Event>>,
+    /// Stops watching when dropped.
+    _watcher: RecommendedWatcher,
+}
+
+impl ConfigWatch {
+    /// `None` when nothing can be watched, which is logged.
+    pub fn start(config_path: &Path) -> Option<Self> {
+        let (tx, events) = mpsc::channel();
+        let mut watcher = match RecommendedWatcher::new(tx, notify::Config::default()) {
+            Ok(w) => w,
+            Err(e) => {
+                eprintln!("[config] Failed to create watcher: {}", e);
+                return None;
+            }
+        };
+        let files = config_files(config_path);
+        if !watch_directories(&mut watcher, &files) {
+            return None;
         }
-    };
-    let files = config_files(config_path);
-    if !watch_directories(&mut watcher, &files) {
-        return;
+        eprintln!("[config] Watching for config changes");
+        Some(Self {
+            files,
+            events,
+            _watcher: watcher,
+        })
     }
-    eprintln!("[config] Watching for config changes");
-    for event in rx {
-        match event {
-            Ok(event) if changes_one_of(&event, &files) => reload(feeds, wake),
-            Err(e) => eprintln!("[config] Watch error: {}", e),
-            _ => {}
+
+    /// Blocks until the config changes; `false` when the watch has ended.
+    fn wait_for_change(&self) -> bool {
+        for event in &self.events {
+            match event {
+                Ok(event) if changes_one_of(&event, &self.files) => return true,
+                Err(e) => eprintln!("[config] Watch error: {}", e),
+                _ => {}
+            }
+        }
+        false
+    }
+
+    /// The config, once it can be read. Waits for a mistake in it to be repaired rather than
+    /// start on the default settings: they would watch Homebrew for someone who turned it
+    /// off.
+    pub fn valid_config(&self) -> Result<Config> {
+        loop {
+            match Config::load() {
+                Ok(config) => return Ok(config),
+                Err(e) => eprintln!("[config] Waiting for a change: {e}"),
+            }
+            if !self.wait_for_change() {
+                bail!("config.toml has a mistake and is no longer watched");
+            }
+        }
+    }
+
+    /// Puts the feeds of the config in `feeds` each time it changes, and wakes the RSS task
+    /// through `wake`. Blocks as long as the daemon runs.
+    pub fn follow_feeds(self, feeds: &Mutex<Vec<FeedConfig>>, wake: &Notify) {
+        while self.wait_for_change() {
+            reload(feeds, wake);
         }
     }
 }

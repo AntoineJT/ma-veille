@@ -4,8 +4,12 @@ mod brew;
 mod config_watch;
 mod rss;
 
-use anyhow::Result;
-use ma_veille_core::{config::Config, db::Db};
+use anyhow::{Context, Result};
+use config_watch::ConfigWatch;
+use ma_veille_core::{
+    config::{self, Config},
+    db::Db,
+};
 use std::sync::{Arc, Mutex};
 use tokio::sync::Notify;
 
@@ -14,9 +18,15 @@ async fn main() -> Result<()> {
     // Before the config and the database: --version and --help need neither.
     clap::command!("ma-veille-daemon").get_matches();
 
-    let config = Config::load()?;
-
     eprintln!("[daemon] Starting ma-veille daemon");
+
+    // Watched before it is read, so that no change falls between the two.
+    let config_path = config::config_path().context("Could not determine config directory")?;
+    let config_watch = ConfigWatch::start(&config_path);
+    let config = match &config_watch {
+        Some(watch) => watch.valid_config()?,
+        None => Config::load()?,
+    };
 
     let initial_feeds = config.enabled_feeds();
     let poll_interval = config
@@ -52,8 +62,8 @@ async fn main() -> Result<()> {
     };
 
     // Reloads the feed list when config.toml changes, and wakes the RSS task.
-    if let Some(config_path) = ma_veille_core::config::config_path() {
-        tokio::task::spawn_blocking(move || config_watch::run(&config_path, &feeds, &notify));
+    if let Some(watch) = config_watch {
+        tokio::task::spawn_blocking(move || watch.follow_feeds(&feeds, &notify));
     }
 
     // It may stop (no Homebrew, a cache without its names files): RSS does not depend on it,
