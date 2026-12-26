@@ -6,6 +6,9 @@
 //! `directories` resolves the config, database and Homebrew cache underneath it and
 //! nothing touches the developer's own data.
 
+// Windows gives these folders through its API, whatever the environment says: the tests
+// would use the developer's own.
+#![cfg(unix)]
 #![expect(
     clippy::unwrap_used,
     clippy::expect_used,

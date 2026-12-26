@@ -14,9 +14,9 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 
 ## Summary
 
-- MIT License (`MIT`) — 199 crate(s)
+- MIT License (`MIT`) — 212 crate(s)
 - Unicode License v3 (`Unicode-3.0`) — 19 crate(s)
-- Apache License 2.0 (`Apache-2.0`) — 3 crate(s)
+- Apache License 2.0 (`Apache-2.0`) — 4 crate(s)
 - BSD 3-Clause "New" or "Revised" License (`BSD-3-Clause`) — 2 crate(s)
 - ISC License (`ISC`) — 2 crate(s)
 - Creative Commons Zero v1.0 Universal (`CC0-1.0`) — 1 crate(s)
@@ -46,6 +46,7 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 | [core_detect](https://github.com/thomcc/core_detect) | MIT OR Apache-2.0 |
 | [critical-section](https://github.com/rust-embedded/critical-section) | MIT OR Apache-2.0 |
 | [crossterm](https://github.com/crossterm-rs/crossterm) | MIT |
+| [crossterm_winapi](https://github.com/crossterm-rs/crossterm-winapi) | MIT |
 | [darling](https://github.com/TedDriggs/darling) | MIT |
 | [darling_core](https://github.com/TedDriggs/darling) | MIT |
 | [darling_macro](https://github.com/TedDriggs/darling) | MIT |
@@ -56,6 +57,7 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 | [dirs-sys](https://github.com/dirs-dev/dirs-sys-rs) | MIT OR Apache-2.0 |
 | [displaydoc](https://github.com/yaahc/displaydoc) | MIT OR Apache-2.0 |
 | [document-features](https://github.com/slint-ui/document-features) | MIT OR Apache-2.0 |
+| [dunce](https://gitlab.com/kornelski/dunce) | CC0-1.0 OR MIT-0 OR Apache-2.0 |
 | [either](https://github.com/rayon-rs/either) | MIT OR Apache-2.0 |
 | [encoding_rs](https://github.com/hsivonen/encoding_rs) | (Apache-2.0 OR MIT) AND BSD-3-Clause |
 | [equivalent](https://github.com/indexmap-rs/equivalent) | Apache-2.0 OR MIT |
@@ -173,6 +175,7 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 | [rustversion](https://github.com/dtolnay/rustversion) | MIT OR Apache-2.0 |
 | [ryu](https://github.com/dtolnay/ryu) | Apache-2.0 OR BSL-1.0 |
 | [same-file](https://github.com/BurntSushi/same-file) | Unlicense OR MIT |
+| [schannel](https://github.com/steffengy/schannel-rs) | MIT |
 | [scopeguard](https://github.com/bluss/scopeguard) | MIT OR Apache-2.0 |
 | [security-framework](https://github.com/kornelski/rust-security-framework) | MIT OR Apache-2.0 |
 | [security-framework-sys](https://github.com/kornelski/rust-security-framework) | MIT OR Apache-2.0 |
@@ -238,6 +241,17 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 | [walkdir](https://github.com/BurntSushi/walkdir) | Unlicense OR MIT |
 | [want](https://github.com/seanmonstar/want) | MIT |
 | [web_atoms](https://github.com/servo/html5ever) | MIT OR Apache-2.0 |
+| [winapi](https://github.com/retep998/winapi-rs) | MIT OR Apache-2.0 |
+| [winapi-util](https://github.com/BurntSushi/winapi-util) | Unlicense OR MIT |
+| [windows-core](https://github.com/microsoft/windows-rs) | MIT OR Apache-2.0 |
+| [windows-implement](https://github.com/microsoft/windows-rs) | MIT OR Apache-2.0 |
+| [windows-interface](https://github.com/microsoft/windows-rs) | MIT OR Apache-2.0 |
+| [windows-link](https://github.com/microsoft/windows-rs) | MIT OR Apache-2.0 |
+| [windows-link](https://github.com/microsoft/windows-rs) | MIT OR Apache-2.0 |
+| [windows-result](https://github.com/microsoft/windows-rs) | MIT OR Apache-2.0 |
+| [windows-strings](https://github.com/microsoft/windows-rs) | MIT OR Apache-2.0 |
+| [windows-sys](https://github.com/microsoft/windows-rs) | MIT OR Apache-2.0 |
+| [windows-sys](https://github.com/microsoft/windows-rs) | MIT OR Apache-2.0 |
 | [winnow](https://github.com/winnow-rs/winnow) | MIT |
 | [writeable](https://github.com/unicode-org/icu4x) | Unicode-3.0 |
 | [xterm-color](https://github.com/tautropfli/terminal-colorsaurus) | MIT OR Apache-2.0 |
@@ -468,6 +482,7 @@ Used by:
 
 Used by:
 
+- [dunce](https://gitlab.com/kornelski/dunce)
 - [ryu](https://github.com/dtolnay/ryu)
 - [sync_wrapper](https://github.com/Actyx/sync_wrapper)
 
@@ -1408,6 +1423,51 @@ Used by:
 
 ```text
 Copyright (c) 2015 The rust-openssl-verify Developers
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+### MIT License
+
+Used by:
+
+- [schannel](https://github.com/steffengy/schannel-rs)
+
+```text
+Copyright (c) 2015 steffengy
+Portions of `src/link.rs` copyright (c) Microsoft Corporation.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+```
+### MIT License
+
+Used by:
+
+- [winapi](https://github.com/retep998/winapi-rs)
+
+```text
+Copyright (c) 2015-2018 The winapi-rs Developers
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -3631,6 +3691,15 @@ Used by:
 - [chrono](https://github.com/chronotope/chrono)
 - [objc2-core-foundation](https://github.com/madsmtm/objc2)
 - [objc2-core-services](https://github.com/madsmtm/objc2)
+- [windows-core](https://github.com/microsoft/windows-rs)
+- [windows-implement](https://github.com/microsoft/windows-rs)
+- [windows-interface](https://github.com/microsoft/windows-rs)
+- [windows-link](https://github.com/microsoft/windows-rs)
+- [windows-link](https://github.com/microsoft/windows-rs)
+- [windows-result](https://github.com/microsoft/windows-rs)
+- [windows-strings](https://github.com/microsoft/windows-rs)
+- [windows-sys](https://github.com/microsoft/windows-rs)
+- [windows-sys](https://github.com/microsoft/windows-rs)
 
 ```text
 MIT License
@@ -3744,6 +3813,7 @@ SOFTWARE.
 Used by:
 
 - [crossterm](https://github.com/crossterm-rs/crossterm)
+- [crossterm_winapi](https://github.com/crossterm-rs/crossterm-winapi)
 
 ```text
 MIT License
@@ -4196,6 +4266,7 @@ SOFTWARE.
 Used by:
 
 - [same-file](https://github.com/BurntSushi/same-file)
+- [winapi-util](https://github.com/BurntSushi/winapi-util)
 
 ```text
 The MIT License (MIT)

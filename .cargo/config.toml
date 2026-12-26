@@ -1,2 +1,6 @@
 [alias]
 xtask = "run --quiet --locked --package xtask --"
+
+# The programs then need no Visual C++ runtime, which a Windows machine may not have.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

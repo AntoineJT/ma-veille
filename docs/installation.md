@@ -99,7 +99,7 @@ Your config and database stay where they are and are reused as is.
 
 ## Trying the latest changes
 
-After a merge into `main`, both programs are built for macOS (Apple silicon) and Linux (x86-64), and kept for 30 days. They use the same config and database as an installed copy, so stop its daemon first: `brew services stop ma-veille`.
+After a merge into `main`, both programs are built for macOS (Apple silicon), Linux (x86-64) and Windows (x86-64, [see below](#windows)), and kept for 30 days. They use the same config and database as an installed copy, so stop its daemon first: `brew services stop ma-veille`.
 
 With [GitHub's command line](https://cli.github.com), signed in, download the latest ones that passed every check into a new folder, and run them from there. On Linux, replace `ma-veille-macos-arm64` with `ma-veille-linux-x86_64`:
 
@@ -119,6 +119,25 @@ The daemon keeps running after you quit `ma-veille`. Stop it from the same termi
 You can also download them with your browser, under "Artifacts" on a [run of `main` that passed](https://github.com/AntoineJT/ma-veille/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush+is%3Asuccess). macOS then blocks the programs, as they are not registered with Apple: run `xattr -dr com.apple.quarantine .` in their folder to allow them.
 
 On Linux, you need a system at least as recent as Ubuntu 24.04, with OpenSSL 3. The config file goes in `~/.config/ma-veille/`.
+
+### Windows
+
+Windows support is experimental: the programs are built and tested automatically, but few people have used them. Homebrew does not exist there, so only RSS feeds are collected.
+
+1. Sign in to GitHub, open the latest [run of `main` that passed](https://github.com/AntoineJT/ma-veille/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush+is%3Asuccess), and download `ma-veille-windows-x86_64` under "Artifacts".
+2. Extract the archive, and open the folder in Windows Terminal (right-click, "Open in Terminal").
+3. Start the background program, then the app:
+
+   ```powershell
+   Start-Process -WindowStyle Hidden .\ma-veille-daemon.exe -RedirectStandardError daemon.log
+   .\ma-veille.exe
+   ```
+
+The programs are not signed, so Windows may show "Windows protected your PC": choose "More info", then "Run anyway".
+
+The background program keeps running after you quit `ma-veille`, until you sign out. To stop it: `Stop-Process -Name ma-veille-daemon`. What it did is in `daemon.log`.
+
+The config file goes in `%APPDATA%\ma-veille\config\`, and the database in `%LOCALAPPDATA%\ma-veille\data\`. To uninstall, stop the background program, then delete these two `ma-veille` folders and the one you extracted.
 
 ## Building from source
 
