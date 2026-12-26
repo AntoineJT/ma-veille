@@ -7,6 +7,9 @@ use ma_veille_core::models::SourceKind;
 use ma_veille_tui::app::SidebarEntry;
 use ratatui::backend::TestBackend;
 
+// The tests replace `launch`, the only code that uses it: cargo would report it as unused.
+use open as _;
+
 fn press(app: &mut App, db: &Db, code: KeyCode) -> bool {
     handle_input(Event::Key(KeyEvent::new(code, KeyModifiers::NONE)), app, db)
 }
