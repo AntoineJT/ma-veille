@@ -7,7 +7,7 @@
     expect(clippy::disallowed_methods, reason = "tests build items dated now")
 )]
 
-use anyhow::{Result, anyhow};
+use anyhow::{Context, Result, anyhow};
 use crossterm::event::{KeyCode, KeyEventKind, KeyModifiers};
 use ma_veille_core::{
     config::{self, Config, ConfigError},
@@ -16,7 +16,7 @@ use ma_veille_core::{
 use ma_veille_tui::{
     app::{AddFeedField, AddFeedState, App, Focus, Reload},
     events::{AppEvent, spawn_input_task},
-    theme::ThemeMode,
+    theme::{ThemeMode, themes_readable_on},
     ui,
 };
 use ratatui::{Terminal, backend::CrosstermBackend, style::Color};
@@ -81,8 +81,10 @@ async fn main() -> Result<()> {
     let (terminal_background, background_warning) =
         configured_terminal_background(&config.app.terminal_background, ask_terminal_background);
     app.terminal_background = terminal_background;
+    app.look.backgrounds = config.app.backgrounds.clone();
     app.set_theme(theme, true_color);
     app.status_message = theme_warning.or(background_warning);
+    let look_at_start = app.look.clone();
 
     // Input task: crossterm events → channel. Not before the terminal was asked for its
     // background: it would take the answer for key presses.
@@ -98,7 +100,12 @@ async fn main() -> Result<()> {
     let _ = terminal.show_cursor();
     ratatui::restore();
 
-    result
+    // Once the screen is back, so that a failure is shown.
+    let saved = match config::config_path() {
+        Some(path) => config::save_look(&path, &look_at_start, &app.look),
+        None => Ok(()),
+    };
+    result.and(saved.context("Theme not saved"))
 }
 
 async fn run_loop(
@@ -170,7 +177,7 @@ fn configured_terminal_background(
         "dark" => (vec![ThemeMode::Dark, ThemeMode::Nineties], None),
         "light" => (vec![ThemeMode::Light], None),
         // Silent without an answer: this is the default, so nobody asked for it.
-        "auto" => (ask().map(ThemeMode::readable_on).unwrap_or_default(), None),
+        "auto" => (ask().map(themes_readable_on).unwrap_or_default(), None),
         _ => (
             Vec::new(),
             Some(format!(
@@ -305,7 +312,7 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
             reload_items(db, app);
         }
         KeyCode::Char('T') => {
-            app.set_theme(app.theme.toggle(), app.true_color);
+            app.set_theme(app.look.theme.toggle(), app.true_color);
         }
         KeyCode::Char('b') => app.toggle_terminal_background(),
         KeyCode::Char('d') => {

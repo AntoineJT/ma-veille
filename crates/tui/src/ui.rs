@@ -343,7 +343,7 @@ fn draw_status(f: &mut Frame, app: &mut App, area: Rect) {
     } else if app.filtering {
         " [Enter] Confirm  [Esc] Cancel filter ".to_string()
     } else {
-        let theme = format!("[T] Theme ({})", app.theme.name());
+        let theme = format!("[T] Theme ({})", app.look.theme.name());
         let dates = format!(
             "[d] Dates ({})",
             if app.relative_dates { "rel" } else { "abs" }
@@ -452,7 +452,7 @@ fn draw_help(f: &mut Frame, app: &mut App, area: Rect) {
         Line::from("  /             Text filter  [Esc] to clear"),
         Line::from(format!(
             "  T             Cycle theme (current: {})",
-            app.theme.name()
+            app.look.theme.name()
         )),
         Line::from(format!(
             "  b             Terminal's background ({})",

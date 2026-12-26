@@ -121,3 +121,95 @@ fn append_feed_creates_a_missing_file_and_its_directory() {
     let config: Config = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     assert_eq!(config.feeds.len(), 1);
 }
+
+/// A look with the backgrounds chosen for these themes.
+fn look<const N: usize>(theme: ThemeMode, backgrounds: [(ThemeMode, Background); N]) -> Look {
+    let backgrounds = backgrounds.into();
+    Look { theme, backgrounds }
+}
+
+/// The config file `text` once the look went from dark, with no background chosen, to `after`.
+fn with_look(text: &str, after: &Look) -> String {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config.toml");
+    std::fs::write(&path, text).unwrap();
+    save_look(&path, &look(ThemeMode::Dark, []), after).unwrap();
+    std::fs::read_to_string(&path).unwrap()
+}
+
+#[test]
+fn a_saved_look_keeps_the_comments_and_the_layout() {
+    let text = "# Mine\n[app]\nshow_read = true\ntheme   = \"dark\"   # at night\n\n[brew]\nenabled = false # no\n";
+    assert_eq!(
+        with_look(text, &look(ThemeMode::Light, [])),
+        text.replace("\"dark\"", "\"light\"")
+    );
+    let chosen = [
+        (ThemeMode::Nineties, Background::Own),
+        (ThemeMode::Neon, Background::Terminal),
+    ];
+    let backgrounds = "\n[app.backgrounds]\n90s = \"own\"\nneon = \"terminal\"\n";
+    assert_eq!(
+        with_look(text, &look(ThemeMode::Dark, chosen)),
+        text.replace("\n[brew]", &format!("{backgrounds}\n[brew]"))
+    );
+}
+
+#[test]
+fn a_look_is_saved_in_a_new_file_and_in_a_section_on_one_line() {
+    let after = look(ThemeMode::Neon, [(ThemeMode::Neon, Background::Terminal)]);
+    assert_eq!(
+        with_look("", &after),
+        "[app]\ntheme = \"neon\"\n\n[app.backgrounds]\nneon = \"terminal\"\n"
+    );
+    let saved = with_look("app = { theme = \"dark\" }\n", &after);
+    let config: Config = toml::from_str(&saved).unwrap();
+    assert_eq!(config.app.theme, "neon");
+    assert_eq!(config.app.backgrounds, after.backgrounds);
+}
+
+// The user may have edited the rest of the file since the TUI read it.
+#[test]
+fn only_what_changed_of_the_look_is_written() {
+    let text = "[app]\ntheme = \"90s\"\n[app.backgrounds]\nlight = \"own\"\n";
+    let after = look(ThemeMode::Dark, [(ThemeMode::Dark, Background::Own)]);
+    assert_eq!(with_look(text, &after), format!("{text}dark = \"own\"\n"));
+}
+
+#[test]
+fn a_look_leaves_a_file_with_a_mistake_or_read_only_as_it_is() {
+    for (text, read_only) in [("[app\n", false), ("app = 3\n", false), ("", true)] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        std::fs::write(&path, text).unwrap();
+        let mut permissions = std::fs::metadata(&path).unwrap().permissions();
+        permissions.set_readonly(read_only);
+        std::fs::set_permissions(&path, permissions).unwrap();
+        let (dark, light) = (look(ThemeMode::Dark, []), look(ThemeMode::Light, []));
+        assert!(save_look(&path, &dark, &light).is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+}
+
+// The address of a feed can hold a token.
+#[cfg(unix)]
+#[test]
+fn a_saved_config_stays_a_link_and_can_be_read_by_its_owner_alone() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let (real, link) = (dir.path().join("dotfile"), dir.path().join("config.toml"));
+    std::fs::write(&real, "").unwrap();
+    std::fs::set_permissions(&real, std::fs::Permissions::from_mode(0o644)).unwrap();
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    save_look(
+        &link,
+        &look(ThemeMode::Dark, []),
+        &look(ThemeMode::Light, []),
+    )
+    .unwrap();
+    assert!(link.is_symlink());
+    assert!(std::fs::read_to_string(&real).unwrap().contains("light"));
+    let mode = std::fs::metadata(&real).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+}

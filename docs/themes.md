@@ -1,13 +1,13 @@
 # Themes
 
-Set the default theme in `config.toml`:
+Set the theme in `config.toml`:
 
 ```toml
 [app]
 theme = "dark"   # dark | light | 90s | neon
 ```
 
-Press `T` in the TUI to cycle through all themes at runtime without restarting. An unknown name falls back to `dark`, and the status bar says so.
+Press `T` in the TUI to cycle through all themes at runtime without restarting. The last one is saved in `config.toml` when you quit. An unknown name falls back to `dark`, and the status bar says so.
 
 Each theme has its own text colors and background, over the whole screen, popups included. When it stays readable on [your terminal's background](#your-terminals-background), it uses that one instead of its own. `dark` and `90s` are on a dark background, `light` and `neon` on a light one. Colors are 24-bit RGB on terminals that announce true color in `COLORTERM` (`truecolor` or `24bit`: iTerm2, WezTerm, Alacritty, kitty, Ghostty and others). Elsewhere each color is replaced by the nearest of the 256 xterm colors, which every modern terminal shows, Terminal.app included.
 
@@ -29,7 +29,12 @@ terminal_background = "off"
 | `"light"` | `light` |
 | `"off"` | none |
 
-The other themes keep their own background. On your terminal's, the main text stays at a contrast of 4.5:1 or more on common backgrounds, and the rest at 3:1. Press `b` in the TUI to switch the current theme, whichever it is, to your terminal's background or back to its own, until you quit.
+The other themes keep their own background. On your terminal's, the main text stays at a contrast of 4.5:1 or more on common backgrounds, and the rest at 3:1. Press `b` in the TUI to switch the current theme, whichever it is, to your terminal's background or back to its own. When you quit, that choice is saved for this theme in `config.toml`, and wins over `terminal_background`:
+
+```toml
+[app.backgrounds]
+neon = "terminal"   # or "own"
+```
 
 Use `"dark"` or `"light"` when `"auto"` gets it wrong or cannot tell:
 

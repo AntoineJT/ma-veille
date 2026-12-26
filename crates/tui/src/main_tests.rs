@@ -1276,3 +1276,51 @@ fn the_confirmation_of_a_background_change_goes_away_on_its_own() {
     assert!(!screen.contains("on your terminal's background"));
     assert!(screen.contains("[q] Quit"));
 }
+
+/// Starts ma-veille on the config file at `path`, presses `keys` and quits. Returns the
+/// theme and the background color it started with.
+fn session(path: &std::path::Path, keys: &str) -> (ThemeMode, Color) {
+    let text = std::fs::read_to_string(path).unwrap_or_default();
+    let config: Config = toml::from_str(&text).unwrap();
+    let db = db_with_titles(&[]);
+    let mut app = App::new(true, configured_theme(&config.app.theme).0);
+    app.terminal_background =
+        configured_terminal_background(&config.app.terminal_background, || None).0;
+    app.look.backgrounds = config.app.backgrounds;
+    app.set_theme(app.look.theme, true);
+    let (start, shown) = (app.look.clone(), (app.look.theme, app.palette.bg));
+    for key in keys.chars() {
+        press(&mut app, &db, KeyCode::Char(key));
+    }
+    config::save_look(path, &start, &app.look).unwrap();
+    shown
+}
+
+#[test]
+fn the_last_theme_and_its_background_come_back_at_the_next_start() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config.toml");
+    session(&path, "Tb"); // light, on the terminal's background
+    assert_eq!(session(&path, "T"), (ThemeMode::Light, Color::Reset));
+    let (theme, background) = session(&path, "TTTb"); // back to light, on its own
+    assert_eq!(theme, ThemeMode::Nineties);
+    assert_ne!(background, Color::Reset, "chosen for light only");
+    let (theme, background) = session(&path, "");
+    assert_eq!(theme, ThemeMode::Light);
+    assert_ne!(background, Color::Reset);
+}
+
+#[test]
+fn a_look_that_did_not_change_writes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config.toml");
+    for keys in ["", "TTTT"] {
+        session(&path, keys);
+        assert!(!path.exists(), "{keys}");
+    }
+    // Shown in dark, but not the user's choice.
+    std::fs::write(&path, "[app]\ntheme = \"drak\"\n").unwrap();
+    session(&path, "");
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(text, "[app]\ntheme = \"drak\"\n");
+}

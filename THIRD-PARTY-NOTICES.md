@@ -14,7 +14,7 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 
 ## Summary
 
-- MIT License (`MIT`) — 225 crate(s)
+- MIT License (`MIT`) — 226 crate(s)
 - Unicode License v3 (`Unicode-3.0`) — 19 crate(s)
 - Apache License 2.0 (`Apache-2.0`) — 4 crate(s)
 - BSD 3-Clause "New" or "Revised" License (`BSD-3-Clause`) — 2 crate(s)
@@ -232,6 +232,7 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 | [tokio-util](https://github.com/tokio-rs/tokio) | MIT |
 | [toml](https://github.com/toml-rs/toml) | MIT OR Apache-2.0 |
 | [toml_datetime](https://github.com/toml-rs/toml) | MIT OR Apache-2.0 |
+| [toml_edit](https://github.com/toml-rs/toml) | MIT OR Apache-2.0 |
 | [toml_parser](https://github.com/toml-rs/toml) | MIT OR Apache-2.0 |
 | [toml_writer](https://github.com/toml-rs/toml) | MIT OR Apache-2.0 |
 | [tower](https://github.com/tower-rs/tower) | MIT |
@@ -3040,6 +3041,7 @@ Used by:
 - [serde_spanned](https://github.com/toml-rs/toml)
 - [toml](https://github.com/toml-rs/toml)
 - [toml_datetime](https://github.com/toml-rs/toml)
+- [toml_edit](https://github.com/toml-rs/toml)
 - [toml_parser](https://github.com/toml-rs/toml)
 - [toml_writer](https://github.com/toml-rs/toml)
 
