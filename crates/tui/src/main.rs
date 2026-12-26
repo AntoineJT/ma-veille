@@ -16,13 +16,13 @@ use ma_veille_core::{
 use ma_veille_tui::{
     app::{AddFeedField, AddFeedState, App, Focus, Reload},
     events::{AppEvent, spawn_input_task},
-    terminal,
     theme::ThemeMode,
     ui,
 };
 use ratatui::{Terminal, backend::CrosstermBackend, style::Color};
 use std::io;
 use std::time::Duration;
+use terminal_colorsaurus::{QueryOptions, background_color};
 use tokio::sync::mpsc;
 
 #[tokio::main]
@@ -81,7 +81,7 @@ async fn main() -> Result<()> {
             Ok("truecolor" | "24bit")
         );
     let (terminal_background, background_warning) =
-        configured_terminal_background(&config.app.terminal_background, terminal::background);
+        configured_terminal_background(&config.app.terminal_background, ask_terminal_background);
     app.terminal_background = terminal_background;
     app.set_theme(theme, true_color);
     app.status_message = theme_warning.or(background_warning);
@@ -149,6 +149,15 @@ fn configured_theme(name: &str) -> (ThemeMode, Option<String>) {
             )),
         ),
     }
+}
+
+/// The terminal's background color, or `None` when it does not say. Waits for the answer,
+/// a few milliseconds locally and a second at most. It comes back through the keyboard:
+/// ask before anything reads that, or it would be taken for key presses.
+fn ask_terminal_background() -> Option<Color> {
+    let color = background_color(QueryOptions::default()).ok()?;
+    let (r, g, b) = color.scale_to_8bit();
+    Some(Color::Rgb(r, g, b))
 }
 
 /// The themes to draw on the terminal's background, from what config.toml says it is, or

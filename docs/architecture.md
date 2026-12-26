@@ -124,7 +124,7 @@ terminal, so they can be tested on their own and could serve another front end.
 ### Terminal's background
 
 Unless `terminal_background` says otherwise, the terminal is asked for its background color at
-startup (`crates/tui/src/terminal.rs`). It answers through the keyboard's input, where the
+startup (`crates/tui/src/main.rs`). It answers through the keyboard's input, where the
 answer would pass for key presses, so it is asked before anything reads the keyboard, and
 never again. A second question that nearly every terminal answers follows the first: its
 answer alone means the terminal does not give its color. The wait lasts a second at most: on
