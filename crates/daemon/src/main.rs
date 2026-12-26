@@ -21,8 +21,8 @@ async fn main() -> Result<()> {
 
     // Watched before it is read, so that no change falls between the two.
     let config_path = config::config_path().context("Could not determine config directory")?;
-    let config_watch = ConfigWatch::start(&config_path);
-    let config = match &config_watch {
+    let mut config_watch = ConfigWatch::start(&config_path);
+    let config = match &mut config_watch {
         Some(watch) => watch.valid_config()?,
         None => Config::load()?,
     };

@@ -11,40 +11,65 @@ use tokio::sync::watch;
 
 /// Tells when config.toml changes.
 pub struct ConfigWatch {
+    config_path: PathBuf,
     files: Vec<PathBuf>,
+    watched: Vec<PathBuf>,
+    watcher: RecommendedWatcher,
     events: mpsc::Receiver<notify::Result<Event>>,
-    /// Stops watching when dropped.
-    _watcher: RecommendedWatcher,
 }
 
 impl ConfigWatch {
     /// `None` when nothing can be watched, which is logged.
     pub fn start(config_path: &Path) -> Option<Self> {
         let (tx, events) = mpsc::channel();
-        let mut watcher = match RecommendedWatcher::new(tx, notify::Config::default()) {
+        let watcher = match RecommendedWatcher::new(tx, notify::Config::default()) {
             Ok(w) => w,
             Err(e) => {
                 eprintln!("[config] Failed to create watcher: {}", e);
                 return None;
             }
         };
-        let files = config_files(config_path);
-        if !watch_directories(&mut watcher, &files) {
+        let mut watch = Self {
+            config_path: config_path.to_path_buf(),
+            files: Vec::new(),
+            watched: Vec::new(),
+            watcher,
+            events,
+        };
+        watch.watch_files();
+        if watch.watched.is_empty() {
             return None;
         }
         eprintln!("[config] Watching for config changes");
-        Some(Self {
-            files,
-            events,
-            _watcher: watcher,
-        })
+        Some(watch)
+    }
+
+    /// Finds where the config is now, as a link may lead elsewhere than before, and watches
+    /// the directories not watched yet. Directories rather than the files, which may not
+    /// exist yet, and which an editor may replace: on Linux a watch follows the old file, not
+    /// its name.
+    fn watch_files(&mut self) {
+        self.files = config_files(&self.config_path);
+        for dir in self.files.iter().filter_map(|file| file.parent()) {
+            if self.watched.iter().any(|known| known == dir) {
+                continue;
+            }
+            match self.watcher.watch(dir, RecursiveMode::NonRecursive) {
+                Ok(()) => self.watched.push(dir.to_path_buf()),
+                Err(e) => eprintln!("[config] Failed to watch {}: {}", dir.display(), e),
+            }
+        }
     }
 
     /// Blocks until the config changes; `false` when the watch has ended.
-    fn wait_for_change(&self) -> bool {
-        for event in &self.events {
+    fn wait_for_change(&mut self) -> bool {
+        while let Ok(event) = self.events.recv() {
             match event {
-                Ok(event) if changes_one_of(&event, &self.files) => return true,
+                Ok(event) if changes_one_of(&event, &self.files) => {
+                    // Before the config is read, so that no change falls between the two.
+                    self.watch_files();
+                    return true;
+                }
                 Err(e) => eprintln!("[config] Watch error: {}", e),
                 _ => {}
             }
@@ -55,7 +80,7 @@ impl ConfigWatch {
     /// The config, once it can be read. Waits for a mistake in it to be repaired rather than
     /// start on the default settings: they would watch Homebrew for someone who turned it
     /// off.
-    pub fn valid_config(&self) -> Result<Config> {
+    pub fn valid_config(&mut self) -> Result<Config> {
         loop {
             match Config::load() {
                 Ok(config) => return Ok(config),
@@ -68,7 +93,7 @@ impl ConfigWatch {
     }
 
     /// Sends the feeds of the config each time they change. Blocks as long as the daemon runs.
-    pub fn follow_feeds(self, feeds: &watch::Sender<Vec<FeedConfig>>) {
+    pub fn follow_feeds(mut self, feeds: &watch::Sender<Vec<FeedConfig>>) {
         while self.wait_for_change() {
             reload(feeds);
         }
@@ -91,20 +116,6 @@ fn config_files(config_path: &Path) -> Vec<PathBuf> {
         files.push(target);
     }
     files
-}
-
-/// Watches the directories of `files`, and says whether at least one could be. Directories
-/// rather than the files, which may not exist yet, and which an editor may replace: on Linux
-/// a watch follows the old file, not its name.
-fn watch_directories(watcher: &mut RecommendedWatcher, files: &[PathBuf]) -> bool {
-    let mut watching = false;
-    for dir in files.iter().filter_map(|file| file.parent()) {
-        match watcher.watch(dir, RecursiveMode::NonRecursive) {
-            Ok(()) => watching = true,
-            Err(e) => eprintln!("[config] Failed to watch {}: {}", dir.display(), e),
-        }
-    }
-    watching
 }
 
 /// Whether `event` is a change of one of `files`. On macOS the database lives beside
