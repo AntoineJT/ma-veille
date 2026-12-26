@@ -9,6 +9,7 @@ use ratatui::style::Color;
 use ratatui::widgets::{ListState, TableState};
 
 use crate::theme::{Palette, ThemeMode};
+use ma_veille_core::config::FeedConfig;
 use ma_veille_core::db::Db;
 use ma_veille_core::look::{Background, Look};
 use ma_veille_core::models::{Item, SourceKind};
@@ -129,9 +130,10 @@ pub struct App {
     pub source_counts: HashMap<String, (usize, usize)>,
     /// Sources excluded from the items list (session-only, highlight still applies)
     pub hidden_sources: HashSet<String>,
-    /// Names of the feeds in config.toml; RSS sources outside it are not shown (their
-    /// items stay in the DB). `None` shows every source, as before the config is read.
-    pub configured_feeds: Option<HashSet<String>>,
+    /// The feeds of config.toml, paused ones included; RSS sources outside it are not
+    /// shown (their items stay in the DB). `None` shows every source, as before the
+    /// config is read.
+    pub configured_feeds: Option<Vec<FeedConfig>>,
     pub show_help: bool,
     /// One-off explanation shown in the status bar until the next key press
     pub status_message: Option<String>,
@@ -157,18 +159,9 @@ pub struct AddFeedState {
     pub name: String,
     pub field: AddFeedField,
     pub error: Option<String>,
-    pub status: Option<String>,
 }
 
 impl AddFeedState {
-    /// Called on every DbPoll: once the feed is confirmed added (`status` set), the
-    /// daemon has had a poll to pick it up, so the modal closes. Mid-input, it stays.
-    pub fn close_if_confirmed(&mut self) {
-        if self.status.is_some() {
-            *self = AddFeedState::default();
-        }
-    }
-
     pub fn open() -> Self {
         Self {
             active: true,
@@ -195,6 +188,18 @@ impl AddFeedState {
             AddFeedField::Name => AddFeedField::Url,
         };
     }
+}
+
+fn has_feed(feeds: &[FeedConfig], name: &str) -> bool {
+    feeds.iter().any(|feed| feed.name == name)
+}
+
+/// What is wrong with the address of a feed to add, if anything.
+fn address_error(url: &str) -> Option<&'static str> {
+    if url.is_empty() {
+        return Some("URL is required");
+    }
+    None
 }
 
 fn suggest_name(url: &str) -> String {
@@ -276,9 +281,33 @@ impl App {
             (Background::Terminal, "your terminal's")
         };
         self.look.backgrounds.insert(self.look.theme, chosen);
-        let message = format!("{}: on {shown} background", self.look.theme.name());
-        self.confirmation = Some((message, Instant::now()));
+        self.confirm(format!("{}: on {shown} background", self.look.theme.name()));
         self.set_theme(self.look.theme, self.true_color);
+    }
+
+    /// Shows `message` in the status bar for a moment.
+    pub fn confirm(&mut self, message: String) {
+        self.confirmation = Some((message, Instant::now()));
+    }
+
+    /// Takes Enter in the Add Feed modal: goes on to the name, or returns the name and
+    /// the address to save. What cannot be saved is explained in the modal, on its field.
+    pub fn submit_new_feed(&mut self) -> Option<(String, String)> {
+        let url = self.add_feed.url.trim().to_string();
+        if let Some(error) = address_error(&url) {
+            self.add_feed.error = Some(error.to_string());
+            self.add_feed.field = AddFeedField::Url;
+            return None;
+        }
+        if self.add_feed.field == AddFeedField::Url {
+            self.add_feed.switch_field();
+            return None;
+        }
+        let name = match self.add_feed.name.trim() {
+            "" => url.clone(),
+            name => name.to_string(),
+        };
+        Some((name, url))
     }
 
     pub fn filtered_items(&self) -> Vec<&Item> {
@@ -414,9 +443,9 @@ impl App {
 
         // Feeds removed from config.toml are not shown; their items stay in the DB.
         // Built-in sources (Homebrew) have no [[feeds]] entry and are always shown.
-        if let Some(configured) = &self.configured_feeds {
+        if let Some(feeds) = &self.configured_feeds {
             self.items
-                .retain(|i| i.kind != SourceKind::Rss || configured.contains(&i.source_name));
+                .retain(|i| i.kind != SourceKind::Rss || has_feed(feeds, &i.source_name));
         }
         self.highlight_sources
             .retain(|_, t| t.elapsed().as_millis() < HIGHLIGHT_DURATION_MS);
@@ -428,10 +457,10 @@ impl App {
     }
 
     fn apply_sources(&mut self, mut rss: Vec<String>, builtins: Vec<String>) {
-        if let Some(configured) = &self.configured_feeds {
-            rss.retain(|name| configured.contains(name));
+        if let Some(feeds) = &self.configured_feeds {
+            rss.retain(|name| has_feed(feeds, name));
             self.source_counts
-                .retain(|name, _| configured.contains(name) || builtins.contains(name));
+                .retain(|name, _| has_feed(feeds, name) || builtins.contains(name));
         }
         // The list is rebuilt in alphabetical order, so a new source can shift the
         // selected one: keep the cursor on the same entry, not the same row.

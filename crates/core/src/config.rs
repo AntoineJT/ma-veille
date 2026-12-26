@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use anyhow::{Context, Result};
 use directories::ProjectDirs;
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -9,7 +8,9 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use tempfile::NamedTempFile;
-use toml_edit::{DocumentMut, Item, Table, TableLike, TomlError, Value};
+use toml_edit::{
+    ArrayOfTables, DocumentMut, InlineTable, Item, Table, TableLike, TomlError, Value,
+};
 
 use crate::look::{Background, Look, ThemeMode};
 
@@ -99,7 +100,8 @@ pub enum SaveError {
     Unwritable(#[source] io::Error),
 }
 
-/// The one place that reads the text of config.toml.
+/// The one place that reads the text of config.toml: a change is saved only if the programs
+/// can read it.
 impl FromStr for Config {
     type Err = TomlError;
 
@@ -127,28 +129,30 @@ pub fn config_path() -> Option<PathBuf> {
     ProjectDirs::from("", "", "ma-veille").map(|dirs| dirs.config_dir().join("config.toml"))
 }
 
-/// Append a new [[feeds]] entry to the config file.
-pub fn append_feed(name: &str, url: &str) -> Result<()> {
-    let path = config_path().context("Could not determine config directory")?;
-    append_feed_to(&path, name, url)
+/// Adds a feed to the config file at `path`, creating it if needed.
+pub fn add_feed(path: &Path, name: &str, url: &str) -> Result<Config, SaveError> {
+    edit(path, |doc| {
+        let mut feed = Table::new();
+        set(&mut feed, "name", name);
+        set(&mut feed, "url", url);
+        set(&mut feed, "enabled", true);
+        feeds(doc)?.push(feed);
+        Ok(())
+    })
 }
 
-/// Append a new [[feeds]] entry to the config file at `path`, creating it if needed.
-fn append_feed_to(path: &Path, name: &str, url: &str) -> Result<()> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
+/// The feeds of `doc`, as `[[feeds]]` sections. Those written as `feeds = [ … ]` become so.
+fn feeds(doc: &mut DocumentMut) -> Result<&mut ArrayOfTables, SaveError> {
+    if let Some(Item::Value(Value::Array(list))) = doc.get("feeds") {
+        let list = list.iter().filter_map(Value::as_inline_table).cloned();
+        let sections = list.map(InlineTable::into_table).collect();
+        doc.remove("feeds");
+        doc.insert("feeds", Item::ArrayOfTables(sections));
     }
-    let entry = format!(
-        "\n[[feeds]]\nname    = \"{}\"\nurl     = \"{}\"\nenabled = true\n",
-        name.replace('\\', "\\\\").replace('"', "\\\""),
-        url.replace('\\', "\\\\").replace('"', "\\\""),
-    );
-    std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)?
-        .write_all(entry.as_bytes())?;
-    Ok(())
+    doc.entry("feeds")
+        .or_insert(Item::ArrayOfTables(ArrayOfTables::new()))
+        .as_array_of_tables_mut()
+        .ok_or(SaveError::NotASection("feeds"))
 }
 
 /// Writes in the config file at `path` what changed from the look `before` to the one `after`.
@@ -157,22 +161,20 @@ pub fn save_look(path: &Path, before: &Look, after: &Look) -> Result<(), SaveErr
     if before == after {
         return Ok(());
     }
-    let text = match std::fs::read_to_string(path) {
-        Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
-        read => read.map_err(SaveError::Unreadable)?,
-    };
-    let mut doc: DocumentMut = text.parse()?;
-    let app = section(doc.as_table_mut(), "app")?;
-    if after.theme != before.theme {
-        set(app, "theme", after.theme.name());
-    }
-    for (theme, background) in &after.backgrounds {
-        if before.backgrounds.get(theme) != Some(background) {
-            let backgrounds = section(app, "backgrounds")?;
-            set(backgrounds, theme.name(), background.name());
+    edit(path, |doc| {
+        let app = section(doc.as_table_mut(), "app")?;
+        if after.theme != before.theme {
+            set(app, "theme", after.theme.name());
         }
-    }
-    replace(path, &doc.to_string()).map_err(SaveError::Unwritable)
+        for (theme, background) in &after.backgrounds {
+            if before.backgrounds.get(theme) != Some(background) {
+                let backgrounds = section(app, "backgrounds")?;
+                set(backgrounds, theme.name(), background.name());
+            }
+        }
+        Ok(())
+    })?;
+    Ok(())
 }
 
 /// The section `name` of `parent`, added when missing.
@@ -187,22 +189,44 @@ fn section<'a>(
         .ok_or(SaveError::NotASection(name))
 }
 
-/// Sets `key` to `text`, keeping the spaces and the comment around the value it had.
-fn set(section: &mut dyn TableLike, key: &str, text: &str) {
-    let mut new = Value::from(text);
+/// Sets `key` to `new`, keeping the spaces and the comment around the value it had.
+fn set(section: &mut dyn TableLike, key: &str, new: impl Into<Value>) {
+    let mut new = new.into();
     if let Some(old) = section.get_mut(key).and_then(Item::as_value_mut) {
         *new.decor_mut() = old.decor().clone();
         *old = new;
     } else {
-        section.insert(key, new.into());
+        section.insert(key, Item::Value(new));
     }
+}
+
+/// Applies `change` to the config file at `path`, keeping its comments and layout, and
+/// returns the config it then holds. A file with a mistake is left as it is.
+fn edit(
+    path: &Path,
+    change: impl FnOnce(&mut DocumentMut) -> Result<(), SaveError>,
+) -> Result<Config, SaveError> {
+    let text = match std::fs::read_to_string(path) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
+        read => read.map_err(SaveError::Unreadable)?,
+    };
+    let mut doc: DocumentMut = text.parse()?;
+    change(&mut doc)?;
+    let text = doc.to_string();
+    let config = text.parse()?;
+    replace(path, text.trim_start_matches('\n')).map_err(SaveError::Unwritable)?;
+    Ok(config)
 }
 
 /// Replaces the file at `path` in one step: a full disk must not leave it cut short. Its
 /// owner alone can read the new one, as the address of a feed can hold a token.
 fn replace(path: &Path, text: &str) -> io::Result<()> {
-    // Where a link leads, so that it stays one: dotfiles are often kept this way.
-    let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    // Where a link leads, so that it stays one: dotfiles are often kept this way. Its file
+    // may not exist yet.
+    let path = path
+        .canonicalize()
+        .or_else(|_| path.read_link().map(|target| path.with_file_name(target)))
+        .unwrap_or_else(|_| path.to_path_buf());
     // Its folder's permissions alone would let it be replaced.
     let read_only = |file: Metadata| file.permissions().readonly();
     if path.metadata().is_ok_and(read_only) {

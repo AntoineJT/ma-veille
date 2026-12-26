@@ -10,17 +10,18 @@
 use anyhow::{Context, Result, anyhow};
 use crossterm::event::{KeyCode, KeyEventKind, KeyModifiers};
 use ma_veille_core::{
-    config::{self, Config, ConfigError},
+    config::{self, Config, ConfigError, FeedConfig},
     db::Db,
 };
 use ma_veille_tui::{
-    app::{AddFeedField, AddFeedState, App, Focus, Reload},
+    app::{AddFeedState, App, Focus, Reload},
     events::{AppEvent, spawn_input_task},
     theme::{ThemeMode, themes_readable_on},
     ui,
 };
 use ratatui::{Terminal, backend::CrosstermBackend, style::Color};
 use std::io;
+use std::path::Path;
 use std::time::Duration;
 use terminal_colorsaurus::{QueryOptions, background_color};
 use tokio::sync::mpsc;
@@ -30,6 +31,7 @@ async fn main() -> Result<()> {
     // Before the config and the database: --version and --help need neither.
     clap::command!("ma-veille").get_matches();
 
+    let config_path = config::config_path().context("Could not determine config directory")?;
     let config = Config::load().map_err(|e| match e {
         ConfigError::Mistake(where_and_what) => anyhow!("config.toml: {where_and_what}"),
         e => e.into(),
@@ -90,21 +92,18 @@ async fn main() -> Result<()> {
     // background: it would take the answer for key presses.
     spawn_input_task(tx.clone());
 
-    app.configured_feeds = Some(configured_feed_names(&config));
+    app.configured_feeds = Some(config.feeds);
 
     // Initial load
     reload_items(&db, &mut app);
 
-    let result = run_loop(&mut terminal, &mut app, &mut rx, &db).await;
+    let result = run_loop(&mut terminal, &mut app, &mut rx, &db, &config_path).await;
 
     let _ = terminal.show_cursor();
     ratatui::restore();
 
     // Once the screen is back, so that a failure is shown.
-    let saved = match config::config_path() {
-        Some(path) => config::save_look(&path, &look_at_start, &app.look),
-        None => Ok(()),
-    };
+    let saved = config::save_look(&config_path, &look_at_start, &app.look);
     result.and(saved.context("Theme not saved"))
 }
 
@@ -113,6 +112,7 @@ async fn run_loop(
     app: &mut App,
     rx: &mut mpsc::Receiver<AppEvent>,
     db: &Db,
+    config_path: &Path,
 ) -> Result<()> {
     loop {
         terminal.draw(|f| ui::draw(f, app))?;
@@ -122,17 +122,14 @@ async fn run_loop(
         match event {
             AppEvent::DbPoll => {
                 // Follows config.toml edits; mid-save, the last good list stays.
-                if let Some(names) = config::config_path().and_then(|p| reread_feed_names(&p)) {
-                    app.configured_feeds = Some(names);
+                if let Some(feeds) = reread_feeds(config_path) {
+                    app.configured_feeds = Some(feeds);
                 }
                 reload_items(db, app);
-                // Close the add-feed modal once the daemon has picked up the new
-                // feed (signalled by the next DbPoll after a successful config write).
-                app.add_feed.close_if_confirmed();
             }
             AppEvent::Tick => {}
             AppEvent::Terminal(ev) => {
-                if handle_input(ev, app, db) {
+                if handle_input(ev, app, db, config_path) {
                     break;
                 }
             }
@@ -187,28 +184,23 @@ fn configured_terminal_background(
     }
 }
 
-/// Every feed of the config, enabled or not: a disabled feed is paused, not removed.
-fn configured_feed_names(config: &Config) -> std::collections::HashSet<String> {
-    config.feeds.iter().map(|f| f.name.clone()).collect()
-}
-
 /// The feeds of config.toml as saved now, or `None` while it is being saved: an editor
 /// renames it away or truncates it before writing, and a missing, empty or unparsable
 /// file must not read as "no feed", which would hide every feed until the next poll.
-fn reread_feed_names(path: &std::path::Path) -> Option<std::collections::HashSet<String>> {
+fn reread_feeds(path: &Path) -> Option<Vec<FeedConfig>> {
     let text = std::fs::read_to_string(path).ok()?;
     if text.trim().is_empty() {
         return None;
     }
     let config: Config = text.parse().ok()?;
-    Some(configured_feed_names(&config))
+    Some(config.feeds)
 }
 
 fn reload_items(db: &Db, app: &mut App) {
     app.apply_reload(Reload::read(db, app.show_read));
 }
 
-fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
+fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db, config_path: &Path) -> bool {
     use crossterm::event::Event;
 
     let Event::Key(key) = ev else { return false };
@@ -246,7 +238,7 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
 
     // Add-feed modal
     if app.add_feed.active {
-        handle_add_feed_input(key, app);
+        handle_add_feed_input(key, app, config_path);
         return false;
     }
 
@@ -409,17 +401,8 @@ fn is_text(modifiers: KeyModifiers) -> bool {
     !modifiers.intersects(ctrl_alt) || modifiers.contains(ctrl_alt)
 }
 
-fn handle_add_feed_input(key: crossterm::event::KeyEvent, app: &mut App) {
-    let code = key.code;
-    // Once confirmed, the modal only waits for the next DB poll to close:
-    // a second Enter would append the same feed again.
-    if app.add_feed.status.is_some() {
-        if code == KeyCode::Esc {
-            app.add_feed = AddFeedState::default();
-        }
-        return;
-    }
-    match code {
+fn handle_add_feed_input(key: crossterm::event::KeyEvent, app: &mut App, config_path: &Path) {
+    match key.code {
         KeyCode::Esc => {
             app.add_feed = AddFeedState::default();
         }
@@ -435,34 +418,19 @@ fn handle_add_feed_input(key: crossterm::event::KeyEvent, app: &mut App) {
             app.add_feed.error = None;
         }
         KeyCode::Enter => {
-            // Move to name field if still on URL
-            if app.add_feed.field == AddFeedField::Url {
-                if app.add_feed.url.is_empty() {
-                    app.add_feed.error = Some("URL is required".to_string());
-                    return;
-                }
-                app.add_feed.switch_field();
+            let Some((name, url)) = app.submit_new_feed() else {
                 return;
-            }
-            // Confirm
-            let url = app.add_feed.url.trim().to_string();
-            let name = app.add_feed.name.trim().to_string();
-            if url.is_empty() {
-                app.add_feed.error = Some("URL is required".to_string());
-                app.add_feed.field = AddFeedField::Url;
-                return;
-            }
-            let name = if name.is_empty() { url.clone() } else { name };
-
-            match config::append_feed(&name, &url) {
-                Err(e) => {
-                    app.add_feed.error = Some(format!("Could not save: {}", e));
+            };
+            // The daemon sees the file change and fetches the new feed at once.
+            match config::add_feed(config_path, &name, &url) {
+                Ok(config) => {
+                    app.configured_feeds = Some(config.feeds);
+                    app.add_feed = AddFeedState::default();
+                    // Enter pressed once too often must not open the selected article.
+                    app.focus = Focus::Sources;
+                    app.confirm(format!("{name} added"));
                 }
-                Ok(()) => {
-                    // Daemon will detect the config change via its file watcher
-                    // and poll the new feed immediately. Modal closes on next DbPoll.
-                    app.add_feed.status = Some(format!("\"{}\" added", name));
-                }
+                Err(e) => app.add_feed.error = Some(format!("Not saved: {e}")),
             }
         }
         _ => {}

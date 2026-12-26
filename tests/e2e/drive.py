@@ -168,14 +168,11 @@ def scenario(tui):
     check("+ opens the Add Feed modal", ok)
     tui.send(f"{BASE}/feedB.xml".encode(), 0.5)
     tui.send(b"\t", 0.5)  # to the Name field, prefilled with a suggestion
-    first = len(tui.frames)
     tui.send(b"\r", 1.0)
-    # The confirmation reads `✓ "<name>" added`: the bare word also occurs in item titles.
-    tui.wait_for('" added', 5)
-    shown = sum("✓" in f and '" added' in f for f in tui.frames[first:])
     tui.shot("04-added")
-    check("the modal confirms the feed was added", shown > 0,
-          f"confirmation visible in {shown} of {len(tui.frames) - first} frames")
+    check("the modal closes and the status bar confirms the feed was added",
+          "Add Feed" not in tui.text() and " added" in tui.screen.display[-1],
+          tui.screen.display[-1].strip()[:60])
     config = open(CFG).read() if os.path.exists(CFG) else ""
     check("the feed is written to config.toml", f"{BASE}/feedB.xml" in config)
 
@@ -193,9 +190,10 @@ def scenario(tui):
     tui.shot("06-brew")
     check("a formula added to Homebrew's list is reported", found)
 
-    # Focus starts on Items: two Tabs reach Sources, where j then Enter filters on the
-    # first source (marked ►). Never Enter or `o` on Items: that opens the real browser.
-    for key in [b"j", b"j", b"k", b"\t", b"\t", b"j", b"\r"]:
+    # Adding a feed left the focus on Sources: one Tab reaches Items, two more come back to
+    # Sources, where j then Enter filters on the first source (marked ►). Never Enter or `o`
+    # on Items: that opens the real browser.
+    for key in [b"\t", b"j", b"j", b"k", b"\t", b"\t", b"j", b"\r"]:
         tui.send(key, 0.3)
     tui.shot("07-source-filter")
     check("Enter on a source in the Sources panel filters on it", "► " in tui.text())
