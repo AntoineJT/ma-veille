@@ -458,9 +458,22 @@ fn suggest_name_strips_trailing_slash() {
 }
 
 #[test]
-fn suggest_name_fallback_to_input() {
-    // Bare string with no slash → returned as-is
-    assert_eq!(suggest_name("not-a-url"), "not-a-url");
+fn a_suggested_name_holds_nothing_private_of_the_address() {
+    for url in [
+        "https://example.com?token=secret",
+        "HTTPS://example.com/rss?token=secret",
+        "https://me:secret@example.com/rss",
+        "https://example.com#secret",
+    ] {
+        assert_eq!(suggest_name(url), "example.com", "{url}");
+    }
+}
+
+#[test]
+fn no_name_is_suggested_for_what_is_not_a_web_address() {
+    for text in ["not-a-url", "https://me:sec/ret@example.com/rss"] {
+        assert_eq!(suggest_name(text), "", "{text}");
+    }
 }
 
 // ── AddFeedState ──────────────────────────────────────────────────────────

@@ -212,14 +212,11 @@ fn address_error(text: &str) -> Option<&'static str> {
     }
 }
 
-fn suggest_name(url: &str) -> String {
-    url.trim_start_matches("https://")
-        .trim_start_matches("http://")
-        .split('/')
-        .next()
-        .unwrap_or(url)
-        .trim_end_matches('/')
-        .to_string()
+/// The domain of the address in `text`, or nothing when it is not one.
+fn suggest_name(text: &str) -> String {
+    let url = web_address(text);
+    let domain = url.as_ref().and_then(Url::host_str);
+    domain.unwrap_or_default().to_string()
 }
 
 impl App {
@@ -314,7 +311,7 @@ impl App {
             return None;
         }
         let name = match self.add_feed.name.trim() {
-            "" => url.clone(),
+            "" => suggest_name(&url),
             name => name.to_string(),
         };
         // Items are stored under their source's name: two sources would be mixed up.
