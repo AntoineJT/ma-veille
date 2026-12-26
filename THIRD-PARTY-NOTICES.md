@@ -14,7 +14,7 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 
 ## Summary
 
-- MIT License (`MIT`) — 196 crate(s)
+- MIT License (`MIT`) — 199 crate(s)
 - Unicode License v3 (`Unicode-3.0`) — 19 crate(s)
 - Apache License 2.0 (`Apache-2.0`) — 3 crate(s)
 - BSD 3-Clause "New" or "Revised" License (`BSD-3-Clause`) — 2 crate(s)
@@ -204,6 +204,8 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 | [synstructure](https://github.com/mystor/synstructure) | MIT |
 | [tempfile](https://github.com/Stebalien/tempfile) | MIT OR Apache-2.0 |
 | [tendril](https://github.com/servo/html5ever) | MIT OR Apache-2.0 |
+| [terminal-colorsaurus](https://github.com/tautropfli/terminal-colorsaurus) | MIT OR Apache-2.0 |
+| [terminal-trx](https://github.com/tautropfli/terminal-trx) | MIT OR Apache-2.0 |
 | [thiserror](https://github.com/dtolnay/thiserror) | MIT OR Apache-2.0 |
 | [thiserror-impl](https://github.com/dtolnay/thiserror) | MIT OR Apache-2.0 |
 | [time](https://github.com/time-rs/time) | MIT OR Apache-2.0 |
@@ -238,6 +240,7 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 | [web_atoms](https://github.com/servo/html5ever) | MIT OR Apache-2.0 |
 | [winnow](https://github.com/winnow-rs/winnow) | MIT |
 | [writeable](https://github.com/unicode-org/icu4x) | Unicode-3.0 |
+| [xterm-color](https://github.com/tautropfli/terminal-colorsaurus) | MIT OR Apache-2.0 |
 | [yoke](https://github.com/unicode-org/icu4x) | Unicode-3.0 |
 | [yoke-derive](https://github.com/unicode-org/icu4x) | Unicode-3.0 |
 | [zerofrom](https://github.com/unicode-org/icu4x) | Unicode-3.0 |
@@ -3511,6 +3514,67 @@ Used by:
 MIT License
 
 Copyright (c) 2024 Josh McKinney
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+### MIT License
+
+Used by:
+
+- [terminal-trx](https://github.com/tautropfli/terminal-trx)
+
+```text
+MIT License
+
+Copyright (c) 2024 Tau
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+### MIT License
+
+Used by:
+
+- [terminal-colorsaurus](https://github.com/tautropfli/terminal-colorsaurus)
+- [xterm-color](https://github.com/tautropfli/terminal-colorsaurus)
+
+```text
+MIT License
+
+Copyright (c) 2024 Tau Gärtli
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

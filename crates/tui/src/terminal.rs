@@ -7,93 +7,15 @@
 
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 use ratatui::style::Color;
+use terminal_colorsaurus::{QueryOptions, background_color};
 
 /// The terminal's background color, or `None` when it does not say. Waits for the answer,
-/// a few milliseconds locally and a second at most. Needs raw mode, or the answer waits
-/// for Enter.
-#[cfg(unix)]
+/// a few milliseconds locally and a second at most.
 pub fn background() -> Option<Color> {
-    parse_background(&ask().ok()?)
-}
-
-#[cfg(not(unix))]
-pub fn background() -> Option<Color> {
-    None
-}
-
-#[cfg(unix)]
-fn ask() -> std::io::Result<Vec<u8>> {
-    use rustix::termios::{OptionalActions, SpecialCodeIndex, tcgetattr, tcsetattr};
-
-    let tty = std::fs::File::options()
-        .read(true)
-        .write(true)
-        .open("/dev/tty")?;
-    let before = tcgetattr(&tty)?;
-    // A read returns after a tenth of a second without input, instead of waiting for a
-    // key press when the terminal does not answer.
-    let mut timed = before.clone();
-    timed.special_codes[SpecialCodeIndex::VMIN] = 0;
-    timed.special_codes[SpecialCodeIndex::VTIME] = 1;
-    tcsetattr(&tty, OptionalActions::Now, &timed)?;
-    let reply = exchange(&tty);
-    tcsetattr(&tty, OptionalActions::Now, &before)?;
-    reply
-}
-
-/// Sends the question (OSC 11), then one that nearly every terminal answers (DA1), in
-/// order: once DA1's answer is there, no other is coming.
-#[cfg(unix)]
-fn exchange(mut tty: &std::fs::File) -> std::io::Result<Vec<u8>> {
-    use std::io::{Read, Write};
-    use std::time::{Duration, Instant};
-
-    tty.write_all(b"\x1b]11;?\x1b\\\x1b[c")?;
-    let deadline = Instant::now() + Duration::from_secs(1);
-    let mut reply = Vec::new();
-    let mut chunk = [0; 256];
-    while !has_device_attributes(&reply) && Instant::now() < deadline {
-        let n = tty.read(&mut chunk)?;
-        reply.extend_from_slice(&chunk[..n]);
-    }
-    Ok(reply)
-}
-
-/// Whether `reply` holds a whole answer to DA1: `ESC [ ? digits and semicolons c`.
-#[cfg(any(unix, test))]
-fn has_device_attributes(reply: &[u8]) -> bool {
-    reply.windows(3).enumerate().any(|(i, w)| {
-        w == b"\x1b[?"
-            && reply[i + 3..]
-                .iter()
-                .find(|b| !b.is_ascii_digit() && **b != b';')
-                == Some(&b'c')
-    })
-}
-
-/// The color in an answer to OSC 11: `ESC ] 11 ; rgb:RRRR/GGGG/BBBB`, or `rgba:` with an
-/// opacity after it, each component on one to four hexadecimal digits.
-#[cfg(any(unix, test))]
-fn parse_background(reply: &[u8]) -> Option<Color> {
-    let text = String::from_utf8_lossy(reply);
-    let (_, value) = text.split_once("\x1b]11;")?;
-    let value = value
-        .strip_prefix("rgb:")
-        .or_else(|| value.strip_prefix("rgba:"))?;
-    let end = value.find(['\x1b', '\x07'])?;
-    let mut parts = value[..end].split('/').map(component);
-    Some(Color::Rgb(parts.next()??, parts.next()??, parts.next()??))
-}
-
-/// A component scaled to 0–255: `f`, `ff` and `ffff` are all the maximum.
-#[cfg(any(unix, test))]
-fn component(hex: &str) -> Option<u8> {
-    if !(1..=4).contains(&hex.len()) {
-        return None;
-    }
-    let max = (1u32 << (4 * hex.len())) - 1;
-    let value = u32::from_str_radix(hex, 16).ok()?;
-    u8::try_from((value * 255 + max / 2) / max).ok()
+    let (r, g, b) = background_color(QueryOptions::default())
+        .ok()?
+        .scale_to_8bit();
+    Some(Color::Rgb(r, g, b))
 }
 
 /// Recognizes an answer to OSC 11 that came after the wait, among the key presses it is
