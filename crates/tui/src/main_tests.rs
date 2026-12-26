@@ -678,6 +678,30 @@ fn reload_selects_first_item_after_list_was_empty() {
     assert_eq!(app.items_state.selected(), Some(0));
 }
 
+// Regression: nothing stayed selected until the next poll, up to five seconds later.
+#[test]
+fn an_item_is_selected_as_soon_as_the_list_has_some_again() {
+    let db = db_with_titles(&["one", "two", "three"]);
+    let mut app = loaded_app(&db);
+    for back in [KeyCode::Backspace, KeyCode::Esc] {
+        press(&mut app, &db, KeyCode::Char('/'));
+        type_text(&mut app, &db, "x");
+        render(&mut app);
+        assert!(app.selected_item().is_none());
+        press(&mut app, &db, back);
+        assert!(app.selected_item().is_some(), "after {back:?}");
+        press(&mut app, &db, KeyCode::Esc);
+    }
+
+    app.toggle_hidden("A");
+    render(&mut app);
+    app.toggle_hidden("A");
+    assert!(
+        app.selected_item().is_some(),
+        "after the source is shown again"
+    );
+}
+
 // ── Layout across terminal sizes ─────────────────────────────────────────
 
 /// Generate one test per terminal size, so each size passes or fails on its own.

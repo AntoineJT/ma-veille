@@ -502,6 +502,7 @@ impl App {
                 self.source_filter = None;
             }
         }
+        self.clamp_item_selection();
     }
 
     /// The source of the selected sidebar entry; `None` on All or a section header.
@@ -626,8 +627,8 @@ impl App {
         }
     }
 
-    /// Keeps the item selection within the filtered list.
-    fn clamp_item_selection(&mut self) {
+    /// Keeps an item selected, within the filtered list, once that list changed.
+    pub fn clamp_item_selection(&mut self) {
         let len = self.filtered().count();
         if len == 0 {
             self.items_state.select(None);
