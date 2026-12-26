@@ -1,4 +1,4 @@
-name: Code scanning
+name: Workflow security
 
 # Static analysis of the workflows, whose findings go to the Security tab
 # (code scanning), visible only to collaborators with write access, rather than
@@ -22,7 +22,7 @@ jobs:
   # known-vulnerable actions, impostor commits… Rules are tuned in
   # .github/zizmor.yml. It runs on every change rather than only on workflow
   # ones: the run takes seconds.
-  zizmor:
+  workflow-security:
     runs-on: ubuntu-26.04
     permissions:
       contents: read
