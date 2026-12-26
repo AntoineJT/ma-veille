@@ -52,7 +52,7 @@ async fn main() -> Result<()> {
         let notify_rss = Arc::clone(&notify);
         tokio::spawn(async move {
             if let Err(e) = rss::run_rss_task(db_rss, poll_interval, feeds_rss, notify_rss).await {
-                eprintln!("[rss] Fatal: {}", e);
+                eprintln!("[rss] Fatal: {:#}", e);
             }
         })
     };
@@ -66,7 +66,7 @@ async fn main() -> Result<()> {
         let db_brew = Db::open()?;
         Some(tokio::task::spawn_blocking(move || {
             if let Err(e) = brew::run_brew_watcher(db_brew) {
-                eprintln!("[brew] Fatal: {}", e);
+                eprintln!("[brew] Fatal: {:#}", e);
             }
         }))
     } else {

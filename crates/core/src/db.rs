@@ -176,7 +176,7 @@ impl Db {
             match self.insert_item_if_new(item) {
                 Ok(true) => inserted += 1,
                 Ok(false) => {}
-                Err(e) => eprintln!("[{tag}] DB error for {}: {e}", item.guid),
+                Err(e) => eprintln!("[{tag}] DB error for {}: {e:#}", item.guid),
             }
         }
         inserted
