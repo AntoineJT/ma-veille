@@ -79,6 +79,7 @@ jobs:
         run: |
           cargo build --locked
           tests/e2e/run.sh --bin target/debug --work "$RUNNER_TEMP/e2e"
+          APP_TEST_VENV="$RUNNER_TEMP/e2e/venv" tests/e2e/run.test.sh
       - name: Keep the screens of a failed end-to-end test
         if: failure() && runner.os == 'Linux'
         uses: actions/upload-artifact@v7
