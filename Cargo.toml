@@ -42,6 +42,10 @@ codegen-units = 1      # single CGU lets LTO work harder
 [workspace.lints.rust]
 unsafe_code = "deny"
 
+[workspace.lints.cargo]
+# Cargo only warns by default, and clippy's -D warnings does not reach its lints.
+unused_dependencies = "deny"
+
 [workspace.lints.clippy]
 # A panic in the daemon stops the feeds; one in the TUI leaves the user's
 # terminal to restore. Tests may unwrap (clippy.toml).
