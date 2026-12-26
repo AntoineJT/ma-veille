@@ -175,3 +175,43 @@ fn kind_roundtrip_through_db() {
     let items = db.load_items(true).unwrap();
     assert_eq!(items[0].kind, SourceKind::Brew);
 }
+
+#[test]
+fn brew_known_names_are_kept_per_kind() {
+    let db = Db::open_in_memory().unwrap();
+    db.daemon()
+        .add_brew_known_names("formula", &["git".to_string()])
+        .unwrap();
+    db.daemon()
+        .add_brew_known_names("cask", &["zed".to_string()])
+        .unwrap();
+    assert_eq!(
+        db.daemon().brew_known_names("formula").unwrap(),
+        BTreeSet::from(["git".to_string()])
+    );
+    assert_eq!(
+        db.daemon().brew_known_names("cask").unwrap(),
+        BTreeSet::from(["zed".to_string()])
+    );
+}
+
+// A package whose insert failed must be reported by the next update, so it is not
+// recorded as seen.
+#[test]
+fn only_brew_names_whose_item_is_stored_become_known() {
+    let db = Db::open_in_memory().unwrap();
+    db.daemon()
+        .insert_item_if_new(&item(
+            &brew_guid("formula", "uv"),
+            "Homebrew",
+            SourceKind::Brew,
+        ))
+        .unwrap();
+    db.daemon()
+        .add_stored_brew_names("formula", &["uv".to_string(), "mise".to_string()])
+        .unwrap();
+    assert_eq!(
+        db.daemon().brew_known_names("formula").unwrap(),
+        BTreeSet::from(["uv".to_string()])
+    );
+}

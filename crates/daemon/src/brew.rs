@@ -325,47 +325,125 @@ pub fn load_legacy_metadata(jws_path: &Path, is_cask: bool) -> HashMap<String, S
 
 // ── Item construction ─────────────────────────────────────────────────────────
 
-fn read_name_set(path: &Path) -> BTreeSet<String> {
-    std::fs::read_to_string(path)
-        .unwrap_or_default()
-        .lines()
-        .map(|l| l.trim().to_string())
-        .filter(|l| !l.is_empty())
-        .collect()
-}
-
-fn diff_names(current: &Path, before: &Path) -> Vec<String> {
-    let before_set = read_name_set(before);
-    // A missing or empty before.txt is no baseline, not an empty Homebrew: Homebrew
-    // itself reports nothing then and only seeds the file. Diffing against it would
-    // report every package as new.
-    if before_set.is_empty() {
-        eprintln!(
-            "[brew] No baseline in {} yet; not reporting new packages",
-            before.display()
-        );
-        return Vec::new();
-    }
-    let current_set = read_name_set(current);
-    let new: Vec<String> = current_set.difference(&before_set).cloned().collect();
-    // More than this at once is not a brew update but a before.txt that does not
-    // match names.txt (half copied, or from an older Homebrew format): report nothing.
-    if new.len() > MAX_NEW_PER_UPDATE {
-        eprintln!(
-            "[brew] Warning: {} names in {} missing from {} — the two lists do not \
-             match; not reporting new packages",
-            new.len(),
-            current.display(),
-            before.display()
-        );
-        return Vec::new();
-    }
-    new
-}
-
-/// Most new names accepted from one diff, with a wide margin: the 79 `brew update` runs
+/// Most unknown names accepted at once, with a wide margin: the 79 `brew update` runs
 /// that added packages from June to December 2026 added 78 at most, 14.5 on average.
+/// More than this at once means Homebrew's list changed shape — or, at that pace,
+/// that the daemon was stopped for months — not that a thousand packages landed.
+///
+/// A count, not the share of known names still listed: Homebrew rewrites names.txt in
+/// place, so a read can catch it half-written, and a partial list must not replace
+/// the baseline.
 const MAX_NEW_PER_UPDATE: usize = 1000;
+
+/// The names listed in a Homebrew names file, or `None` when it is missing, unreadable
+/// or empty: Homebrew is rewriting it, or no longer writes it. Logged either way, so a
+/// change in Homebrew's cache shows up instead of silently stopping detection.
+fn read_names(path: &Path) -> Option<BTreeSet<String>> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) => {
+            eprintln!("[brew] Cannot read {}: {e:#}", path.display());
+            return None;
+        }
+    };
+    let names: BTreeSet<String> = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(String::from)
+        .collect();
+    if names.is_empty() {
+        eprintln!("[brew] {} lists no package", path.display());
+        return None;
+    }
+    Some(names)
+}
+
+/// How long a names file must stay unchanged before its list is taken.
+const SETTLE: Duration = Duration::from_millis(200);
+
+/// [`read_names`], taken only if a second read `settle` later gives the same list.
+///
+/// Homebrew rewrites names.txt in place (`Pathname#write`), so one read can catch it
+/// half written: a cut-off list would become the baseline, a cut-off last name would
+/// be reported as a package. When the two reads differ the file is still being
+/// written, and the write's own event, already queued, brings the complete list.
+fn read_settled_names(path: &Path, settle: Duration) -> Option<BTreeSet<String>> {
+    let first = read_names(path)?;
+    std::thread::sleep(settle);
+    let second = read_names(path)?;
+    if first != second {
+        eprintln!(
+            "[brew] {} changed while being read; waiting for its next change",
+            path.display()
+        );
+        return None;
+    }
+    Some(second)
+}
+
+/// What Homebrew's current list means against the names already seen.
+#[derive(Debug, PartialEq)]
+enum NamesChange {
+    /// No name seen yet: the list becomes the baseline, nothing is new.
+    FirstSight,
+    /// Names never seen before, to report.
+    New(Vec<String>),
+    /// This many unknown names at once cannot be real additions: they join the baseline,
+    /// nothing is reported.
+    Reshaped(usize),
+}
+
+fn classify(known: &BTreeSet<String>, current: &BTreeSet<String>) -> NamesChange {
+    if known.is_empty() {
+        return NamesChange::FirstSight;
+    }
+    let new: Vec<String> = current.difference(known).cloned().collect();
+    if new.len() > MAX_NEW_PER_UPDATE {
+        NamesChange::Reshaped(new.len())
+    } else {
+        NamesChange::New(new)
+    }
+}
+
+/// The `subkind` packages to report as new, none when the database fails. A baseline is
+/// recorded here; the new names themselves are recorded once their items are stored.
+///
+/// New means never seen by ma-veille, not absent from Homebrew's `*_names.before.txt`:
+/// Homebrew rotates that file for its own report and leaves it missing at times.
+fn new_names(cache_dir: &Path, db: &Db, subkind: &str) -> Vec<String> {
+    find_new_names(cache_dir, db, subkind).unwrap_or_else(|e| {
+        eprintln!("[brew] DB error for the {subkind} names: {e:#}");
+        Vec::new()
+    })
+}
+
+fn find_new_names(cache_dir: &Path, db: &Db, subkind: &str) -> Result<Vec<String>> {
+    let path = cache_dir.join(format!("{subkind}_names.txt"));
+    let Some(current) = read_settled_names(&path, SETTLE) else {
+        return Ok(Vec::new());
+    };
+    match classify(&db.daemon().brew_known_names(subkind)?, &current) {
+        NamesChange::FirstSight => {
+            eprintln!(
+                "[brew] Recorded {} {subkind} names as the baseline",
+                current.len()
+            );
+            db.daemon().add_brew_known_names(subkind, &current)?;
+            Ok(Vec::new())
+        }
+        NamesChange::Reshaped(count) => {
+            eprintln!(
+                "[brew] Warning: {count} unknown {subkind} names at once — Homebrew's list \
+                 changed shape, or the daemon was stopped for months. Recorded them, \
+                 reported none."
+            );
+            db.daemon().add_brew_known_names(subkind, &current)?;
+            Ok(Vec::new())
+        }
+        NamesChange::New(new) => Ok(new),
+    }
+}
 
 fn make_brew_items(names: Vec<String>, subkind: &str, meta: &HashMap<String, String>) -> Vec<Item> {
     let now = Utc::now();
@@ -387,22 +465,16 @@ fn make_brew_items(names: Vec<String>, subkind: &str, meta: &HashMap<String, Str
 }
 
 fn handle_update(cache_dir: &Path, db: &Db) -> Result<()> {
-    let new_formulae = diff_names(
-        &cache_dir.join("formula_names.txt"),
-        &cache_dir.join("formula_names.before.txt"),
-    );
-    let new_casks = diff_names(
-        &cache_dir.join("cask_names.txt"),
-        &cache_dir.join("cask_names.before.txt"),
-    );
+    let new_formulae = new_names(cache_dir, db, "formula");
+    let new_casks = new_names(cache_dir, db, "cask");
 
     // Load metadata from JWS cache (one-time cost per brew update, ~800ms total)
     let meta = load_brew_metadata(cache_dir);
 
     // Insert new packages
-    let all_items: Vec<Item> = make_brew_items(new_formulae, "formula", &meta.formulae)
+    let all_items: Vec<Item> = make_brew_items(new_formulae.clone(), "formula", &meta.formulae)
         .into_iter()
-        .chain(make_brew_items(new_casks, "cask", &meta.casks))
+        .chain(make_brew_items(new_casks.clone(), "cask", &meta.casks))
         .collect();
 
     // A failed insert is logged and skipped: it must not drop the rest of this update
@@ -410,6 +482,11 @@ fn handle_update(cache_dir: &Path, db: &Db) -> Result<()> {
     let inserted = db.daemon().insert_items(&all_items, "brew");
     if inserted > 0 {
         eprintln!("[brew] {} new package(s) detected", inserted);
+    }
+    for (subkind, names) in [("formula", &new_formulae), ("cask", &new_casks)] {
+        if let Err(e) = db.daemon().add_stored_brew_names(subkind, names) {
+            eprintln!("[brew] DB error for the {subkind} names: {e:#}");
+        }
     }
 
     // Refresh metadata for all existing brew items — versions/descriptions
