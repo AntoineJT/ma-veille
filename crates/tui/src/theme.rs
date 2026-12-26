@@ -171,7 +171,7 @@ impl Palette {
     /// The theme's palette for a terminal with or without 24-bit color.
     pub fn for_terminal(theme: ThemeMode, true_color: bool) -> Self {
         let p = Palette::from(theme);
-        if true_color { p } else { p.map(nearest_256) }
+        if true_color { p } else { p.map(to_256) }
     }
 
     /// The colors drawn on the background that have to be told from it: not the border of
@@ -263,32 +263,11 @@ fn luminance(c: Color) -> Option<f64> {
     Some(RED * linear(r) + GREEN * linear(g) + BLUE * linear(b))
 }
 
-/// The xterm 256-color entry closest to `c`, for terminals without 24-bit color.
-/// Searches the 6×6×6 color cube (16–231) and the gray ramp (232–255), the entries
-/// whose RGB values xterm defines; 0–15 are left out, as every terminal remaps them.
-pub fn nearest_256(c: Color) -> Color {
+/// The color of the xterm 256-color palette closest to `c`, for terminals without 24-bit
+/// color. Never one of the first 16, which every terminal remaps.
+fn to_256(c: Color) -> Color {
     let Color::Rgb(r, g, b) = c else { return c };
-    let dist = |(x, y, z): (u8, u8, u8)| {
-        let d = |a: u8, b: u8| (a as i32 - b as i32).pow(2);
-        d(r, x) + d(g, y) + d(b, z)
-    };
-    const LEVELS: [u8; 6] = [0, 95, 135, 175, 215, 255];
-    let level = |v: u8| {
-        (0..6)
-            .min_by_key(|&i| (LEVELS[i] as i32 - v as i32).abs())
-            .unwrap_or_default()
-    };
-    let (ri, gi, bi) = (level(r), level(g), level(b));
-    let cube = (LEVELS[ri], LEVELS[gi], LEVELS[bi]);
-    let cube_index = 16 + 36 * ri + 6 * gi + bi;
-    let gray_step = ((r as u32 + g as u32 + b as u32) / 3).saturating_sub(8) / 10;
-    let gray_step = gray_step.min(23) as u8;
-    let v = 8 + 10 * gray_step;
-    if dist((v, v, v)) < dist(cube) {
-        Color::Indexed(232 + gray_step)
-    } else {
-        Color::Indexed(cube_index as u8)
-    }
+    Color::Indexed(anstyle_lossy::rgb_to_xterm((r, g, b).into()).0)
 }
 
 impl From<ThemeMode> for Palette {

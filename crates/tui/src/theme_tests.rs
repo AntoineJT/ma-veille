@@ -86,10 +86,10 @@ fn without_true_color_every_theme_uses_the_256_color_palette() {
             "{theme:?}: {all:?}"
         );
     }
-    assert_eq!(nearest_256(Color::Rgb(0, 0, 0)), Color::Indexed(16));
-    assert_eq!(nearest_256(Color::Rgb(255, 255, 255)), Color::Indexed(231));
-    assert_eq!(nearest_256(Color::Rgb(28, 28, 28)), Color::Indexed(234));
-    assert_eq!(nearest_256(Color::Rgb(255, 96, 144)), Color::Indexed(204));
+    assert_eq!(to_256(Color::Rgb(0, 0, 0)), Color::Indexed(16));
+    assert_eq!(to_256(Color::Rgb(255, 255, 255)), Color::Indexed(231));
+    assert_eq!(to_256(Color::Rgb(28, 28, 28)), Color::Indexed(234));
+    assert_eq!(to_256(Color::Rgb(255, 96, 144)), Color::Indexed(204));
     assert_eq!(
         Palette::for_terminal(ThemeMode::Neon, true).bg,
         Palette::neon().bg
