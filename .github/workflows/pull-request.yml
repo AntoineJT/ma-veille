@@ -1,0 +1,100 @@
+name: Pull request commits
+
+# What the commits of a pull request are like, one by one. Whether its result
+# works is for ci.yml. No job here is required to merge: when one of the first
+# two fails, the pull request can still be squashed under a good subject, so that
+# a first contribution does not need clean commits.
+
+on:
+  pull_request:
+
+# Every job declares the permissions it needs; a job that forgets gets none,
+# rather than the repository's default token scope.
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # Each commit becomes a line of the release notes (cliff.toml), so its
+  # subject follows the conventional commits (commitlint.config.mjs). The
+  # commits are those the merge adds: between the merge commit's parents.
+  commit-messages:
+    runs-on: ubuntu-26.04
+    permissions: &read-only
+      contents: read
+    env:
+      # Pinned here rather than in a package.json, which this Rust project has
+      # none of; Renovate moves them (.renovaterc.json).
+      COMMITLINT_CLI: "@commitlint/cli@21.3.0"
+      COMMITLINT_CONFIG: "@commitlint/config-conventional@21.3.0"
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check the commit messages
+        # No install script of a package runs: commitlint needs none.
+        run: npx --yes --ignore-scripts -p "$COMMITLINT_CLI" -p "$COMMITLINT_CONFIG" commitlint --from HEAD^1 --to HEAD^2 --verbose
+
+  # Each commit of a pull request passes on its own, before it reaches main,
+  # where it cannot be changed: `git bisect` can then stop on any of them. The
+  # last one is what the test jobs of ci.yml check.
+  test-each-commit:
+    runs-on: ubuntu-26.04
+    permissions: *read-only
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # The cache of ci.yml's test-linux job, only read.
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ runner.os }}-test-linux-${{ hashFiles('Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-test-linux-
+      - name: Check every commit but the last
+        run: |
+          for commit in $(git rev-list --reverse HEAD^1..HEAD^2~1); do
+            git checkout --quiet --detach "$commit"
+            echo "::group::$(git log -1 --format='%h %s')"
+            cargo fmt --check
+            cargo clippy --locked --all-targets -- -D warnings
+            cargo test --locked
+            echo "::endgroup::"
+          done
+
+  # The lines a pull request will add to the next release notes, in the job's
+  # summary: a fix hidden in a chore shows there before the merge. Only
+  # git-cliff runs, with the pull request's own cliff.toml.
+  release-notes-preview:
+    runs-on: ubuntu-26.04
+    permissions: *read-only
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Set up git-cliff
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: git-cliff
+          cache: false
+      - name: Preview the release notes
+        run: |
+          # Not piped: a failure of git-cliff must fail the step.
+          lines=$(git cliff --config cliff.toml -- HEAD^1..HEAD^2)
+          printf '### Release notes preview\n\nThe lines this pull request adds to the next release notes:\n%s\n' \
+            "${lines:-_None._}" >> "$GITHUB_STEP_SUMMARY"
