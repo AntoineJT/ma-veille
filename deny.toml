@@ -25,6 +25,14 @@ exceptions = [
 wildcards = "deny"
 # ma-veille's own crates name each other by path, without a version to bump.
 allow-wildcard-paths = true
+# Each part has the libraries of its job only (docs/architecture.md): no other crate of
+# the project may depend on these.
+deny = [
+    { crate = "rusqlite", wrappers = ["ma-veille-core"], reason = "SQL lives in crates/core/ alone" },
+    { crate = "reqwest", wrappers = ["ma-veille-daemon"], reason = "only the daemon goes on the network" },
+    { crate = "feed-rs", wrappers = ["ma-veille-daemon"], reason = "only the daemon reads feeds" },
+    { crate = "ratatui", wrappers = ["ma-veille-tui", "xtask-screenshots"], reason = "only the TUI draws in a terminal" },
+]
 
 [sources]
 # Everything comes from crates.io (the default of allow-registry). A git dependency or
