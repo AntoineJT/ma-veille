@@ -23,13 +23,14 @@
   },
   "customManagers": [
     {
-      "description": "commitlint, run with npx by the commits job and pinned in the workflow: this Rust project has no package.json",
+      "description": "commitlint, run with npx by the commits job and the git hook, and pinned in both: this Rust project has no package.json",
       "customType": "regex",
       "managerFilePatterns": [
-        "/^\\.github/workflows/ci\\.yml$/"
+        "/^\\.github/workflows/ci\\.yml$/",
+        "/^lefthook\\.yml$/"
       ],
       "matchStrings": [
-        "COMMITLINT_[A-Z]+: \"(?<depName>@commitlint/[a-z-]+)@(?<currentValue>[^\"]+)\""
+        "\"(?<depName>@commitlint/[a-z-]+)@(?<currentValue>[^\"]+)\""
       ],
       "datasourceTemplate": "npm"
     }

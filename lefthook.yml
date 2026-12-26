@@ -1,0 +1,36 @@
+# Git hooks: what the CI would refuse, refused before the commit exists, whoever
+# or whatever makes it. Installed once per clone, worktrees included, with
+# `mise install`, then `lefthook install`. The tests wait for
+# `cargo xtask check` and the CI: too slow for each commit.
+#
+# They read the files on disk, a file left out of the commit included: a partial
+# commit can pass, or fail, because of it. The CI's each-commit job checks the
+# commit itself.
+min_version: 2.0.0
+# Without it, a commit made where lefthook is not found would go unchecked.
+assert_lefthook_installed: true
+
+pre-commit:
+  # One after the other: cargo locks its folder anyway.
+  piped: true
+  commands:
+    1_code:
+      glob: "*.{rs,toml}"
+      run: cargo xtask check format clippy
+    2_screenshots:
+      glob:
+        - "crates/{core,tui}/**/*.rs"
+        - "xtask/screenshots/src/main.rs"
+        - "docs/assets/screenshots/*.svg"
+        - "Cargo.lock"
+      run: cargo xtask check screenshots
+    3_notices:
+      glob: "{Cargo.lock,Cargo.toml,about.toml,THIRD-PARTY-NOTICES.md.hbs,THIRD-PARTY-NOTICES.md}"
+      run: cargo xtask check notices
+
+commit-msg:
+  commands:
+    commitlint:
+      # The same versions as in .github/workflows/ci.yml; Renovate moves both.
+      # Written out: Windows may have no shell to read variables.
+      run: npx --yes --ignore-scripts -p "@commitlint/cli@21.3.0" -p "@commitlint/config-conventional@21.3.0" commitlint --edit {1}

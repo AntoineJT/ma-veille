@@ -111,17 +111,20 @@ flowchart LR
 
 ## Development
 
-Building from a clone needs [Rust](https://rustup.rs) and, on Linux, a C compiler, `pkg-config` and
+You can contribute from Linux, macOS or Windows. Building from a clone needs
+[Rust](https://rustup.rs) and, on Linux, a C compiler, `pkg-config` and
 OpenSSL's headers (`build-essential pkg-config libssl-dev` on Debian and Ubuntu):
 
 ```sh
 cargo run --bin ma-veille-daemon   # the background program
 cargo run --bin ma-veille          # the terminal UI
-cargo test
+mise install                       # the tools the checks need (mise.jdx.dev)
+lefthook install                   # check each commit as you make it
+cargo xtask check                  # everything the CI checks that your machine can run
 cargo xtask screenshots            # redraw this page's screenshots, after changing the UI
 ```
 
-Every pull request is checked on Linux and macOS: format, lints, tests, screenshots, licenses
+Every pull request is checked on Linux, macOS and Windows: format, lints, tests, screenshots, licenses
 and known vulnerabilities. Commit subjects follow
 [Conventional Commits](https://www.conventionalcommits.org): each one can become a line of the
 release notes.
