@@ -16,6 +16,7 @@ path = "src/main.rs"
 anstyle-lossy.workspace = true
 anyhow.workspace = true
 chrono.workspace = true
+clap.workspace = true
 crossterm.workspace = true
 html2text.workspace = true
 ma-veille-core.workspace = true

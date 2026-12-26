@@ -14,7 +14,7 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 
 ## Summary
 
-- MIT License (`MIT`) — 214 crate(s)
+- MIT License (`MIT`) — 225 crate(s)
 - Unicode License v3 (`Unicode-3.0`) — 19 crate(s)
 - Apache License 2.0 (`Apache-2.0`) — 4 crate(s)
 - BSD 3-Clause "New" or "Revised" License (`BSD-3-Clause`) — 2 crate(s)
@@ -29,8 +29,12 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 | ----- | ------- |
 | [aho-corasick](https://github.com/BurntSushi/aho-corasick) | Unlicense OR MIT |
 | [allocator-api2](https://github.com/zakarumych/allocator-api2) | MIT OR Apache-2.0 |
+| [anstream](https://github.com/rust-cli/anstyle.git) | MIT OR Apache-2.0 |
 | [anstyle](https://github.com/rust-cli/anstyle.git) | MIT OR Apache-2.0 |
 | [anstyle-lossy](https://github.com/rust-cli/anstyle.git) | MIT OR Apache-2.0 |
+| [anstyle-parse](https://github.com/rust-cli/anstyle.git) | MIT OR Apache-2.0 |
+| [anstyle-query](https://github.com/rust-cli/anstyle.git) | MIT OR Apache-2.0 |
+| [anstyle-wincon](https://github.com/rust-cli/anstyle.git) | MIT OR Apache-2.0 |
 | [anyhow](https://github.com/dtolnay/anyhow) | MIT OR Apache-2.0 |
 | [atomic-waker](https://github.com/smol-rs/atomic-waker) | Apache-2.0 OR MIT |
 | [autocfg](https://github.com/cuviper/autocfg) | Apache-2.0 OR MIT |
@@ -41,6 +45,10 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 | [cc](https://github.com/rust-lang/cc-rs) | MIT OR Apache-2.0 |
 | [cfg-if](https://github.com/rust-lang/cfg-if) | MIT OR Apache-2.0 |
 | [chrono](https://github.com/chronotope/chrono) | MIT OR Apache-2.0 |
+| [clap](https://github.com/clap-rs/clap) | MIT OR Apache-2.0 |
+| [clap_builder](https://github.com/clap-rs/clap) | MIT OR Apache-2.0 |
+| [clap_lex](https://github.com/clap-rs/clap) | MIT OR Apache-2.0 |
+| [colorchoice](https://github.com/rust-cli/anstyle.git) | MIT OR Apache-2.0 |
 | [compact_str](https://github.com/ParkMyCar/compact_str) | MIT |
 | [convert_case](https://github.com/rutrum/convert-case) | MIT |
 | [core-foundation](https://github.com/servo/core-foundation-rs) | MIT OR Apache-2.0 |
@@ -112,6 +120,7 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 | [ipnet](https://github.com/krisprice/ipnet) | MIT OR Apache-2.0 |
 | [is-docker](https://github.com/TheLarkInn/is-docker) | MIT |
 | [is-wsl](https://github.com/TheLarkInn/is-wsl) | MIT |
+| [is_terminal_polyfill](https://github.com/polyfill-rs/is_terminal_polyfill) | MIT OR Apache-2.0 |
 | [itertools](https://github.com/rust-itertools/itertools) | MIT OR Apache-2.0 |
 | [itoa](https://github.com/dtolnay/itoa) | MIT OR Apache-2.0 |
 | [kasuari](https://github.com/ratatui/kasuari) | MIT OR Apache-2.0 |
@@ -140,6 +149,7 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 | [objc2-core-foundation](https://github.com/madsmtm/objc2) | Zlib OR Apache-2.0 OR MIT |
 | [objc2-core-services](https://github.com/madsmtm/objc2) | Zlib OR Apache-2.0 OR MIT |
 | [once_cell](https://github.com/matklad/once_cell) | MIT OR Apache-2.0 |
+| [once_cell_polyfill](https://github.com/polyfill-rs/once_cell_polyfill) | MIT OR Apache-2.0 |
 | [open](https://github.com/Byron/open-rs) | MIT |
 | [openssl](https://github.com/rust-openssl/rust-openssl) | Apache-2.0 |
 | [openssl-macros](https://github.com/rust-openssl/rust-openssl) | MIT OR Apache-2.0 |
@@ -237,6 +247,7 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 | [unicode-width](https://github.com/unicode-rs/unicode-width) | MIT OR Apache-2.0 |
 | [url](https://github.com/servo/rust-url) | MIT OR Apache-2.0 |
 | [utf8_iter](https://github.com/hsivonen/utf8_iter) | Apache-2.0 OR MIT |
+| [utf8parse](https://github.com/alacritty/vte) | Apache-2.0 OR MIT |
 | [utf_types](https://github.com/hsivonen/utf_types) | Apache-2.0 OR MIT |
 | [uuid](https://github.com/uuid-rs/uuid) | Apache-2.0 OR MIT |
 | [vcpkg](https://github.com/mcgoo/vcpkg-rs) | MIT OR Apache-2.0 |
@@ -1566,6 +1577,40 @@ Used by:
 
 ```text
 Copyright (c) 2016 Amanieu d'Antras
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+```
+### MIT License
+
+Used by:
+
+- [utf8parse](https://github.com/alacritty/vte)
+
+```text
+Copyright (c) 2016 Joe Wilm
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -2980,8 +3025,18 @@ SOFTWARE.
 
 Used by:
 
+- [anstream](https://github.com/rust-cli/anstyle.git)
 - [anstyle-lossy](https://github.com/rust-cli/anstyle.git)
+- [anstyle-parse](https://github.com/rust-cli/anstyle.git)
+- [anstyle-query](https://github.com/rust-cli/anstyle.git)
+- [anstyle-wincon](https://github.com/rust-cli/anstyle.git)
 - [anstyle](https://github.com/rust-cli/anstyle.git)
+- [clap](https://github.com/clap-rs/clap)
+- [clap_builder](https://github.com/clap-rs/clap)
+- [clap_lex](https://github.com/clap-rs/clap)
+- [colorchoice](https://github.com/rust-cli/anstyle.git)
+- [is_terminal_polyfill](https://github.com/polyfill-rs/is_terminal_polyfill)
+- [once_cell_polyfill](https://github.com/polyfill-rs/once_cell_polyfill)
 - [serde_spanned](https://github.com/toml-rs/toml)
 - [toml](https://github.com/toml-rs/toml)
 - [toml_datetime](https://github.com/toml-rs/toml)

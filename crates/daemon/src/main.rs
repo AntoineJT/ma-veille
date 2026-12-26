@@ -11,13 +11,8 @@ use tokio::sync::Notify;
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    if ma_veille_core::version_requested(std::env::args()) {
-        #[expect(clippy::print_stdout, reason = "--version answers on stdout")]
-        {
-            println!("ma-veille-daemon {}", env!("CARGO_PKG_VERSION"));
-        }
-        return Ok(());
-    }
+    // Before the config and the database: --version and --help need neither.
+    clap::command!("ma-veille-daemon").get_matches();
 
     let config = Config::load()?;
 
