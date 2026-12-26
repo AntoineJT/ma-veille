@@ -63,6 +63,11 @@ jobs:
         run: cargo clippy --locked --all-targets -- -D warnings
       - name: Run the tests
         run: cargo test --locked
+      # They use the user's real folders there, so a plain cargo test leaves
+      # them out.
+      - name: Run the daemon's end-to-end tests on Windows
+        if: runner.os == 'Windows'
+        run: cargo test --locked -p ma-veille-daemon --test daemon -- --ignored
       # The README screenshots are drawn from the TUI itself: a change to what
       # the TUI draws must come with them redrawn (cargo xtask screenshots).
       - name: Check that the screenshots match the TUI
@@ -85,8 +90,7 @@ jobs:
     steps: *rust-steps
 
   # The same steps on Windows, where ma-veille is experimental: a pull request
-  # does not wait for them, a release does, as it offers the programs. The
-  # daemon's end-to-end tests do not run there (crates/daemon/tests/daemon.rs).
+  # does not wait for them, a release does, as it offers the programs.
   test-windows:
     runs-on: windows-2025
     permissions: *read-only
