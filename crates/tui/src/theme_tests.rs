@@ -31,11 +31,6 @@ fn theme_names() {
 
 // ── theme contrast ───────────────────────────────────────────────────────
 
-fn contrast(a: Color, b: Color) -> f64 {
-    let (a, b) = (luminance(a).unwrap(), luminance(b).unwrap());
-    (a.max(b) + 0.05) / (a.min(b) + 0.05)
-}
-
 // Regression: themes left the background, and some text colors, to the terminal,
 // so the same theme was readable on one terminal and not on another: white on
 // yellow in 90s on a dark terminal, light gray on white in light.
@@ -64,7 +59,7 @@ fn every_theme_sets_its_own_colors_with_readable_contrast() {
             ("selection", p.highlight_fg, p.highlight_bg),
             ("status bar", p.status_fg, p.status_bg),
         ] {
-            let c = contrast(fg, bg);
+            let c = contrast(fg, bg).unwrap();
             assert!(c >= 4.5, "{theme:?}: {name} contrast {c:.2} < 4.5");
         }
         // Indicators and borders: 3:1.
@@ -72,7 +67,7 @@ fn every_theme_sets_its_own_colors_with_readable_contrast() {
             ("unread dot", p.unread_dot),
             ("focused border", p.focused_border),
         ] {
-            let c = contrast(fg, p.bg);
+            let c = contrast(fg, p.bg).unwrap();
             assert!(c >= 3.0, "{theme:?}: {name} contrast {c:.2} < 3");
         }
     }
@@ -117,55 +112,27 @@ const LIGHT_BACKGROUNDS: [(&str, Color); 3] = [
     ("Catppuccin Latte", Color::Rgb(0xef, 0xf1, 0xf5)),
 ];
 
-/// 4.5:1 for the main text and 3:1 for the rest: less than on a theme's own background,
-/// as many dark terminals are a little lighter than ours.
-fn assert_readable(theme: ThemeMode, name: &str, bg: Color) {
-    let p = Palette::from(theme);
-    let c = contrast(p.fg, bg);
-    assert!(c >= 4.5, "{theme:?} on {name}: text contrast {c:.2} < 4.5");
-    for fg in [
-        p.read_fg,
-        p.source_fg,
-        p.date_fg,
-        p.url_fg,
-        p.section_fg,
-        p.brew_fg,
-        p.unread_dot,
-        p.focused_border,
-    ] {
-        let c = contrast(fg, bg);
-        assert!(c >= 3.0, "{theme:?} on {name}: {fg:?} contrast {c:.2} < 3");
-    }
-}
-
+// The main text keeps 4.5:1 there, more than what is asked of the other colors.
 #[test]
-fn themes_stay_readable_on_the_terminal_backgrounds_they_suit() {
-    for (shade, backgrounds) in [
-        (Shade::Dark, &DARK_BACKGROUNDS[..]),
-        (Shade::Light, &LIGHT_BACKGROUNDS[..]),
+fn popular_terminal_backgrounds_get_the_themes_that_suit_them() {
+    for (backgrounds, themes) in [
+        (
+            &DARK_BACKGROUNDS[..],
+            &[ThemeMode::Dark, ThemeMode::Nineties][..],
+        ),
+        (&LIGHT_BACKGROUNDS[..], &[ThemeMode::Light][..]),
     ] {
-        for theme in shade.themes() {
-            for (name, bg) in backgrounds {
-                assert_readable(theme, name, *bg);
+        for &(name, bg) in backgrounds {
+            assert_eq!(ThemeMode::readable_on(bg), themes, "{name}");
+            for &theme in themes {
+                let c = contrast(Palette::from(theme).fg, bg).unwrap();
+                assert!(c >= 4.5, "{theme:?} on {name}: text contrast {c:.2} < 4.5");
             }
         }
     }
 }
 
 #[test]
-fn a_terminal_background_is_dark_light_or_neither() {
-    for (name, bg) in DARK_BACKGROUNDS {
-        assert_eq!(Shade::of(bg), Some(Shade::Dark), "{name}");
-    }
-    for (name, bg) in LIGHT_BACKGROUNDS {
-        assert_eq!(Shade::of(bg), Some(Shade::Light), "{name}");
-    }
-    assert_eq!(Shade::of(Color::Rgb(128, 128, 128)), None);
-    // Every gray given a shade suits its themes: the limits are not too generous.
-    for v in 0..=255 {
-        let gray = Color::Rgb(v, v, v);
-        for theme in Shade::of(gray).map(Shade::themes).unwrap_or_default() {
-            assert_readable(theme, &format!("gray {v}"), gray);
-        }
-    }
+fn no_theme_is_drawn_on_a_middle_gray_terminal() {
+    assert_eq!(ThemeMode::readable_on(Color::Rgb(128, 128, 128)), vec![]);
 }

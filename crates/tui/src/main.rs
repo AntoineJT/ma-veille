@@ -17,7 +17,7 @@ use ma_veille_tui::{
     app::{AddFeedField, AddFeedState, App, Focus, Reload},
     events::{AppEvent, spawn_input_task},
     terminal,
-    theme::{Shade, ThemeMode},
+    theme::ThemeMode,
     ui,
 };
 use ratatui::{Terminal, backend::CrosstermBackend, style::Color};
@@ -158,13 +158,10 @@ fn configured_terminal_background(
 ) -> (Vec<ThemeMode>, Option<String>) {
     match value {
         "off" => (Vec::new(), None),
-        "dark" => (Shade::Dark.themes(), None),
-        "light" => (Shade::Light.themes(), None),
+        "dark" => (vec![ThemeMode::Dark, ThemeMode::Nineties], None),
+        "light" => (vec![ThemeMode::Light], None),
         // Silent without an answer: this is the default, so nobody asked for it.
-        "auto" => {
-            let shade = ask().and_then(Shade::of);
-            (shade.map(Shade::themes).unwrap_or_default(), None)
-        }
+        "auto" => (ask().map(ThemeMode::readable_on).unwrap_or_default(), None),
         _ => (
             Vec::new(),
             Some(format!(

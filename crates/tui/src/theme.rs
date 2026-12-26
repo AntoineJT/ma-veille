@@ -42,34 +42,14 @@ impl ThemeMode {
     pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|t| t.name() == name)
     }
-}
 
-/// The two kinds of terminal background a theme can be drawn on.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Shade {
-    Dark,
-    Light,
-}
-
-impl Shade {
-    /// The shade of a background, or `None` for one in between, on which no theme is
-    /// readable. The limits are where the themes of each shade would fall below a
-    /// contrast of 3:1 (tested).
-    pub fn of(background: Color) -> Option<Self> {
-        match luminance(background)? {
-            l if l <= 0.038 => Some(Shade::Dark),
-            l if l >= 0.55 => Some(Shade::Light),
-            _ => None,
-        }
-    }
-
-    /// The themes that stay readable on a terminal background of this shade. Not neon,
-    /// whose accents are already pale on its own white.
-    pub fn themes(self) -> Vec<ThemeMode> {
-        match self {
-            Shade::Dark => vec![ThemeMode::Dark, ThemeMode::Nineties],
-            Shade::Light => vec![ThemeMode::Light],
-        }
+    /// The themes that stay readable on `background`, a terminal's own. None on a middle
+    /// gray, nor ever neon, whose accents are already pale on its own white.
+    pub fn readable_on(background: Color) -> Vec<Self> {
+        Self::ALL
+            .into_iter()
+            .filter(|&theme| Palette::from(theme).is_readable_on(background))
+            .collect()
     }
 }
 
@@ -194,6 +174,28 @@ impl Palette {
         if true_color { p } else { p.map(nearest_256) }
     }
 
+    /// The colors drawn on the background that have to be told from it: not the border of
+    /// the panels without focus, faint by design.
+    fn on_background(self) -> [Color; 9] {
+        [
+            self.fg,
+            self.read_fg,
+            self.source_fg,
+            self.date_fg,
+            self.url_fg,
+            self.section_fg,
+            self.brew_fg,
+            self.unread_dot,
+            self.focused_border,
+        ]
+    }
+
+    fn is_readable_on(self, background: Color) -> bool {
+        self.on_background()
+            .into_iter()
+            .all(|c| contrast(c, background).is_some_and(|ratio| ratio >= MIN_CONTRAST))
+    }
+
     /// Every color of the palette, `f` applied to each.
     fn map(self, mut f: impl FnMut(Color) -> Color) -> Self {
         Self {
@@ -227,19 +229,38 @@ impl Palette {
     }
 }
 
+/// The least contrast WCAG accepts for large text and for what is not text. A terminal's
+/// background is held to it rather than to the 4.5:1 of a theme's own: many dark
+/// terminals are a little lighter than ours.
+const MIN_CONTRAST: f64 = 3.0;
+
+/// The WCAG contrast ratio, from 1 (same color) to 21 (black on white); `None` when the
+/// terminal's own palette decides one of the colors.
+/// <https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio>
+fn contrast(a: Color, b: Color) -> Option<f64> {
+    const FLARE: f64 = 0.05; // the light a screen reflects, even on black
+    let (a, b) = (luminance(a)?, luminance(b)?);
+    Some((a.max(b) + FLARE) / (a.min(b) + FLARE))
+}
+
 /// WCAG relative luminance, from 0 (black) to 1 (white); `None` for a color the
-/// terminal's own palette decides.
+/// terminal's own palette decides. The numbers are the standard's: how sRGB encodes
+/// light, then how bright the eye sees each of red, green and blue.
+/// <https://www.w3.org/TR/WCAG22/#dfn-relative-luminance>
 fn luminance(c: Color) -> Option<f64> {
+    const RED: f64 = 0.2126;
+    const GREEN: f64 = 0.7152;
+    const BLUE: f64 = 0.0722;
     let Color::Rgb(r, g, b) = c else { return None };
-    let lin = |v: u8| {
-        let v = v as f64 / 255.0;
-        if v <= 0.03928 {
-            v / 12.92
+    let linear = |channel: u8| {
+        let encoded = f64::from(channel) / 255.0;
+        if encoded <= 0.03928 {
+            encoded / 12.92
         } else {
-            ((v + 0.055) / 1.055).powf(2.4)
+            ((encoded + 0.055) / 1.055).powf(2.4)
         }
     };
-    Some(0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b))
+    Some(RED * linear(r) + GREEN * linear(g) + BLUE * linear(b))
 }
 
 /// The xterm 256-color entry closest to `c`, for terminals without 24-bit color.
