@@ -64,15 +64,26 @@ pub struct FeedConfig {
     pub enabled: bool,
 }
 
+/// Why there is no config. The daemon logs it, so toml's own error is not in the message: it
+/// quotes the file, where the address of a private feed holds a token.
+#[derive(Debug, thiserror::Error)]
+pub enum ConfigError {
+    #[error("no folder for config.toml")]
+    NoFolder,
+    #[error("cannot read config.toml: {0}")]
+    Unreadable(std::io::Error),
+    #[error("config.toml has a mistake, start ma-veille to see where")]
+    Mistake(toml::de::Error),
+}
+
 impl Config {
-    pub fn load() -> Result<Self> {
-        let path = config_path().context("Could not determine config directory")?;
+    pub fn load() -> Result<Self, ConfigError> {
+        let path = config_path().ok_or(ConfigError::NoFolder)?;
         if !path.exists() {
             return Ok(Self::default());
         }
-        let content = std::fs::read_to_string(&path)
-            .with_context(|| format!("Failed to read config file: {}", path.display()))?;
-        toml::from_str(&content).context("Failed to parse config file")
+        let content = std::fs::read_to_string(&path).map_err(ConfigError::Unreadable)?;
+        toml::from_str(&content).map_err(ConfigError::Mistake)
     }
 
     pub fn enabled_feeds(&self) -> Vec<FeedConfig> {
