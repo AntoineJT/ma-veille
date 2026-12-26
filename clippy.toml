@@ -1,3 +1,8 @@
 # Tests may unwrap and expect: a panic there is a failed test, which is the point.
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
+
+disallowed-methods = [
+    { path = "std::env::args", reason = "clap reads the options, --help and mistakes included" },
+    { path = "std::env::args_os", reason = "clap reads the options, --help and mistakes included" },
+]
