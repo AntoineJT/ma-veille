@@ -25,6 +25,12 @@ wildcards = "deny"
 # ma-veille's own crates name each other by path, without a version to bump.
 allow-wildcard-paths = true
 
+[sources]
+# Everything comes from crates.io (the default of allow-registry). A git dependency or
+# another registry, only a warning by default, has no release age nor advisories.
+unknown-registry = "deny"
+unknown-git = "deny"
+
 [advisories]
 ignore = [
     # chrono is unmaintained, with no fixed release. It is both a direct dependency
