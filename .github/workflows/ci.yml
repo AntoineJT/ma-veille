@@ -84,9 +84,9 @@ jobs:
     permissions: *read-only
     steps: *rust-steps
 
-  # The same steps on Windows, where ma-veille is experimental: neither a pull
-  # request nor a release waits for them. The daemon's end-to-end tests do not
-  # run there (crates/daemon/tests/daemon.rs).
+  # The same steps on Windows, where ma-veille is experimental: a pull request
+  # does not wait for them, a release does, as it offers the programs. The
+  # daemon's end-to-end tests do not run there (crates/daemon/tests/daemon.rs).
   test-windows:
     runs-on: windows-2025
     permissions: *read-only
@@ -299,7 +299,7 @@ jobs:
   # code of the repository runs in a job holding a token that can write to it.
   release-notes:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [rust, rust-linux, supply-chain, malware]
+    needs: [rust, rust-linux, test-windows, supply-chain, malware]
     runs-on: ubuntu-26.04
     permissions: *read-only
 
@@ -391,8 +391,9 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file release-notes.md
             gh release upload "$TAG" programs/* --repo "$GITHUB_REPOSITORY" --clobber
+            # Published here if a failed run left it a draft.
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file release-notes.md --draft=false
           else
             prerelease=()
             [[ "$TAG" == *-* ]] && prerelease=(--prerelease)
