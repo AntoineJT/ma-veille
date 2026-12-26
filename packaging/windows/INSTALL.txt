@@ -1,0 +1,31 @@
+ma-veille for Windows (experimental)
+
+The programs are built and tested automatically, but few people have used them.
+Homebrew does not exist on Windows, so only feeds are collected.
+
+1. Extract the whole archive, if you have not yet.
+2. Right-click in the extracted folder and choose "Open in Terminal".
+3. Start the background program, which collects the news:
+
+       Start-Process -WindowStyle Hidden .\ma-veille-daemon.exe -RedirectStandardError daemon.log
+
+4. Start the app, and press + to add a feed:
+
+       .\ma-veille.exe
+
+The programs are not signed, so Windows may show "Windows protected your PC":
+choose "More info", then "Run anyway".
+
+The background program keeps running after you quit the app, until you sign out.
+Start it again the next time. To stop it:
+
+       Stop-Process -Name ma-veille-daemon
+
+What it did is in daemon.log. The settings are in %APPDATA%\ma-veille\ and the
+news in %LOCALAPPDATA%\ma-veille\: to uninstall, stop the background program and
+delete these two folders and this one.
+
+To update, stop the background program, then use the programs of the new
+version: the settings and the news are kept.
+
+Help and full documentation: https://github.com/AntoineJT/ma-veille

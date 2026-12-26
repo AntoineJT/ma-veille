@@ -20,7 +20,7 @@ On macOS, the config is `~/Library/Application Support/ma-veille/config.toml` (`
 - `main` takes changes only through pull requests, rebased or squashed. Four jobs of `.github/workflows/ci.yml` must pass: `rust-linux` (fmt, clippy, tests, screenshots, the oldest supported Rust), `supply-chain` (`cargo deny`, the notices), `malware` (osv-scanner on `Cargo.lock`) and `commits` (commitlint: conventional commits, as each becomes a line of the release notes). `rust`, the steps of `rust-linux` on macOS, is required by the release only: GitHub's short macOS capacity may leave it unstarted.
 - SonarQube Cloud (`.github/workflows/sonar.yml`, `sonar-project.properties`) analyses `main` and the pull requests with the test coverage and clippy's findings; its automatic analysis must stay off.
 - Tool versions are pinned in `.mise.toml`, third-party actions by hash (GitHub's own by tag, `.github/zizmor.yml`); Renovate (`.renovaterc.json`) moves both after 7 days.
-- A pushed `vX.Y.Z` tag publishes the GitHub Release, its notes written by git-cliff (`cliff.toml`). The `/release` skill prepares it; its gate (`.claude/skills/release/scripts/release-check.sh`) keeps what the CI cannot run: every commit gated on its own, the real Homebrew cache and the app end to end.
+- A pushed `vX.Y.Z` tag publishes the GitHub Release: the Linux and Windows programs with their instructions (`packaging/`), and notes written by git-cliff (`cliff.toml`). The `/release` skill prepares it; its gate (`.claude/skills/release/scripts/release-check.sh`) keeps what the CI cannot run: every commit gated on its own, the real Homebrew cache and the app end to end.
 
 ## Documentation
 

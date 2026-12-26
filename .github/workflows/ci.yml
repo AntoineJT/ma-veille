@@ -92,23 +92,21 @@ jobs:
     permissions: *read-only
     steps: *rust-steps
 
-  # Snapshots: the programs as main has them, to try a change before its
-  # release. Kept as artifacts of the run, never published: a release ships
-  # sources, which Homebrew builds. On main, or on a branch when the workflow
-  # is started by hand; a pull request does not wait for them. No cache is
-  # restored: what is handed out is built from the sources alone. A push to main
-  # cancels the run before it, whose snapshots may then be missing. A pull
-  # request can upload an artifact of the same name: docs/installation.md
-  # downloads from a run of main, never by name alone.
-  snapshot:
-    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.ref_type == 'branch')
-    name: snapshot-${{ matrix.system }}
+  # The programs for Linux and Windows, both experimental. For a release, they are
+  # its downloads. For main, or a branch when the workflow is started by hand,
+  # they are snapshots, to try a change before its release: artifacts of the run,
+  # never published. A pull request does not build them. No cache is restored:
+  # what is handed out is built from the sources alone. A push to main cancels
+  # the run before it, whose snapshots may then be missing. A pull request can
+  # upload an artifact of the same name: docs/installation.md downloads from a
+  # run of main, never by name alone.
+  programs:
+    if: github.event_name != 'pull_request'
+    name: programs-${{ matrix.system }}
     strategy:
-      fail-fast: false # a macOS runner may never come
+      fail-fast: false
       matrix:
         include:
-          - system: macos-arm64
-            runner: macos-26
           # Older than the tests' image: a binary runs on the glibc it was
           # linked to or a newer one.
           - system: linux-x86_64
@@ -117,8 +115,7 @@ jobs:
             runner: windows-2025
     runs-on: ${{ matrix.runner }}
     permissions: *read-only
-
-    steps:
+    steps: &programs-steps
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -126,17 +123,23 @@ jobs:
         run: cargo build --release --locked --bin ma-veille --bin ma-veille-daemon
       # In a tar, since an artifact's own zip drops the right to execute. Windows
       # has no such right: there the folder is enough, and opens with a click.
-      - name: Pack them with their licenses
+      - name: Pack them with their licenses and instructions
         shell: bash
         env:
           SYSTEM: ${{ matrix.system }}
         run: |
           target/release/ma-veille --version
           target/release/ma-veille-daemon --version
-          dir="ma-veille-${GITHUB_SHA::7}-$SYSTEM"
+          version=${GITHUB_SHA::7}
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
+          exe='' instructions=''
+          case "$RUNNER_OS" in
+            Linux) instructions=packaging/linux/INSTALL.txt ;;
+            Windows) instructions=packaging/windows/INSTALL.txt exe=.exe ;;
+          esac
+          dir="ma-veille-$version-${instructions:+experimental-}$SYSTEM"
           mkdir "$dir"
-          exe=''
-          if [ "$RUNNER_OS" = Windows ]; then exe=.exe; fi
+          if [ -n "$instructions" ]; then cp "$instructions" "$dir"; fi
           cp "target/release/ma-veille$exe" "target/release/ma-veille-daemon$exe" \
             COPYING THIRD-PARTY-NOTICES.md config.toml.example "$dir"
           if [ "$RUNNER_OS" != Windows ]; then tar -czf "$dir.tar.gz" "$dir"; fi
@@ -146,6 +149,20 @@ jobs:
           path: ${{ runner.os == 'Windows' && 'ma-veille-*/**' || 'ma-veille-*.tar.gz' }}
           if-no-files-found: error
           retention-days: 30
+
+  # The same for macOS, as a snapshot only: Homebrew builds a release from its
+  # sources, so a release does not wait for one more macOS runner.
+  programs-macos:
+    if: github.event_name != 'pull_request' && github.ref_type == 'branch'
+    name: programs-${{ matrix.system }}
+    strategy:
+      matrix:
+        include:
+          - system: macos-arm64
+            runner: macos-26
+    runs-on: ${{ matrix.runner }}
+    permissions: *read-only
+    steps: *programs-steps
 
   # The jobs below give the same result on any OS, so they run on Linux, whose
   # runners start at once: cargo deny checks every platform's dependencies,
@@ -327,17 +344,24 @@ jobs:
             git cliff --config cliff.toml > release-notes.md
           fi
           test -s release-notes.md
+          cat >> release-notes.md <<EOF
+
+          ### Install
+
+          - **macOS**: with [Homebrew](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/docs/installation.md#install).
+          - **Linux** and **Windows**, experimental: download the file for your system below, extract it, and follow its \`INSTALL.txt\`.
+          EOF
       - uses: actions/upload-artifact@v7
         with:
           name: release-notes
           path: release-notes.md
           retention-days: 1
 
-  # Creates the release of the tag, or replaces its notes when it exists: a
-  # re-run from the tag. `--verify-tag` makes gh fail rather than create a tag.
-  # A tag with a `-` is a prerelease.
+  # Creates the release of the tag with its programs, or replaces both when it
+  # exists: a re-run from the tag. `--verify-tag` makes gh fail rather than
+  # create a tag. A tag with a `-` is a prerelease.
   release:
-    needs: release-notes
+    needs: [release-notes, programs]
     runs-on: ubuntu-26.04
     permissions:
       contents: write # creates the release, or edits its notes
@@ -346,6 +370,21 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: release-notes
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: ma-veille-*
+          path: programs
+          merge-multiple: true
+      # Linux's tar is ready; Windows' folder becomes a zip, which it opens by
+      # itself.
+      - name: Pack the Windows programs
+        run: |
+          cd programs
+          for dir in ma-veille-*-windows-*/; do
+            zip -qr "${dir%/}.zip" "$dir"
+            rm -r "$dir"
+          done
+          ls -l
       - name: Create or update the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -353,9 +392,10 @@ jobs:
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file release-notes.md
+            gh release upload "$TAG" programs/* --repo "$GITHUB_REPOSITORY" --clobber
           else
             prerelease=()
             [[ "$TAG" == *-* ]] && prerelease=(--prerelease)
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            gh release create "$TAG" programs/* --repo "$GITHUB_REPOSITORY" --verify-tag \
               --title "$TAG" --notes-file release-notes.md "${prerelease[@]}"
           fi
