@@ -11,16 +11,16 @@ cargo xtask screenshots              # redraw the README screenshots (--check: c
 cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md   # after a dependency change
 ```
 
-After a change to what the TUI draws (layout, panels, themes), redraw the screenshots and look at them before committing: the CI and the release gate fail while they are stale.
+After a change to what the TUI draws (layout, panels, themes), redraw the screenshots and look at them before committing: the CI and `cargo xtask release-check` fail while they are stale.
 
 On macOS, the config is `~/Library/Application Support/ma-veille/config.toml` (`config.toml.example` is a commented start) and the DB, created automatically, `ma-veille.db` beside it. `cargo run` uses both, as an installed copy does: the `/run-app` skill runs the app without touching them.
 
 ## CI and releases
 
-- `main` takes changes only through pull requests, rebased or squashed. Five jobs of `.github/workflows/ci.yml` must pass: `test-linux` (fmt, clippy, tests, screenshots, the oldest supported Rust), `test-windows` (the first four of these steps, plus the daemon's end-to-end tests), `supply-chain` (`cargo deny`, the notices), `malware` (osv-scanner on `Cargo.lock`) and `commits` (commitlint: conventional commits, as each becomes a line of the release notes). `test-macos`, the same first four steps, is required by the release only: GitHub's short macOS capacity may leave it unstarted.
+- `main` takes changes only through pull requests, rebased or squashed. Six jobs of `.github/workflows/ci.yml` must pass: `test-linux` (fmt, clippy, tests, screenshots, the app end to end, the oldest supported Rust), `test-windows` (the first four of these steps, plus the daemon's end-to-end tests), `supply-chain` (`cargo deny`, the notices), `malware` (osv-scanner on `Cargo.lock`), `commits` (commitlint: conventional commits, as each becomes a line of the release notes) and `each-commit` (fmt, clippy and tests on each commit but the last, which `test-linux` checks). `test-macos`, the same first four steps, is required by the release only: GitHub's short macOS capacity may leave it unstarted.
 - SonarQube Cloud (`.github/workflows/sonar.yml`, `sonar-project.properties`) analyses `main` and the pull requests with the test coverage and clippy's findings; its automatic analysis must stay off.
 - Tool versions are pinned in `.mise.toml`, third-party actions by hash (GitHub's own by tag, `.github/zizmor.yml`); Renovate (`.renovaterc.json`) moves both after 7 days.
-- A pushed `vX.Y.Z` tag publishes the GitHub Release: the Linux and Windows programs with their instructions (`packaging/`), and notes written by git-cliff (`cliff.toml`). The `/release` skill prepares it; its gate (`.claude/skills/release/scripts/release-check.sh`) keeps what the CI cannot run: every commit gated on its own, the real Homebrew cache and the app end to end.
+- A pushed `vX.Y.Z` tag publishes the GitHub Release: the Linux and Windows programs with their instructions (`packaging/`), and notes written by git-cliff (`cliff.toml`). The `/release` skill prepares it; its gate (`cargo xtask release-check`) adds what the CI cannot run: the real Homebrew cache and the app end to end on macOS (`tests/e2e/run.sh`, which the CI runs on Linux).
 
 ## Documentation
 
