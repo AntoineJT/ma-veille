@@ -24,15 +24,3 @@ accepted = [
     "CC0-1.0",
     "MPL-2.0",
 ]
-
-# Crate-specific configuration.
-[ma-veille-core]
-accepted = ["GPL-3.0-or-later"]
-[ma-veille-daemon]
-accepted = ["GPL-3.0-or-later"]
-[ma-veille-tui]
-accepted = ["GPL-3.0-or-later"]
-[xtask]
-accepted = ["GPL-3.0-or-later"]
-[xtask-screenshots]
-accepted = ["GPL-3.0-or-later"]
