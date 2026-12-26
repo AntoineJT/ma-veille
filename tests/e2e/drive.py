@@ -51,14 +51,19 @@ def check(name, ok, detail=""):
     print(f"{'OK' if ok else 'KO'}  {name}{(' — ' + detail) if detail else ''}", flush=True)
 
 
-def scalar(query):
+def row(query):
     if not os.path.exists(DB):
         return None
     con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=10)
     try:
-        return con.execute(query).fetchone()[0]
+        return con.execute(query).fetchone()
     finally:
         con.close()
+
+
+def scalar(query):
+    found = row(query)
+    return found and found[0]
 
 
 def daemon_log_text():
@@ -222,6 +227,10 @@ def scenario(tui):
           f"wait status {tui.status}")
 
 
+# What an upgrade must keep, as it was before the new version opened the database.
+OLD_ITEMS = "select count(*), sum(read), max(id) from items"
+old_items = row(OLD_ITEMS) if SCENARIO == "upgrade" else None
+
 # Its own session and no stdout: the daemon never holds the caller's pipe, so even a
 # daemon left behind could not hang `run.sh | tail`. It is stopped in every case.
 with open(DAEMON_LOG, "w") as log:
@@ -258,6 +267,11 @@ finally:
         except subprocess.TimeoutExpired:
             daemon.kill()
             daemon.wait()
+
+if old_items:
+    kept = row(f"{OLD_ITEMS} where id <= {old_items[2] or 0}")
+    check("the items of the older database are kept, and those read stay read",
+          kept == old_items, f"{old_items} before, {kept} after")
 
 fatal = [l for l in daemon_log_text().splitlines() if "Fatal" in l or "panicked" in l]
 check("no Fatal or panic in the daemon log", not fatal, "; ".join(fatal[:3]))
