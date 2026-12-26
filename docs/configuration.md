@@ -1,6 +1,6 @@
 # Configuration
 
-Config file location: `~/Library/Application Support/ma-veille/config.toml`
+Config file location: `~/Library/Application Support/ma-veille/config.toml` on macOS, `~/.config/ma-veille/config.toml` on Linux.
 
 See `config.toml.example` at the repo root for a ready-to-copy template.
 

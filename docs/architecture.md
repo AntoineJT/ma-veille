@@ -17,11 +17,12 @@ The two programs:
   Homebrew, polls RSS feeds, and writes what it finds to a local database. `brew services`
   starts it at login.
 - **`ma-veille`** (`crates/tui/src/main.rs`) — the terminal UI. It only reads the database, every
-  5 seconds, and writes back one thing: whether an item is read.
+  5 seconds, and writes back one thing: whether an item is read. A feed added with `+` goes
+  in `config.toml`.
 
-The two never talk to each other: the database is their only link. Either can be stopped,
-restarted or upgraded without the other noticing, and the UI shows whatever the daemon
-stored while it was closed.
+The two never talk to each other: they only share the database and `config.toml`, where the
+daemon finds the feeds added from the UI. Either can be stopped, restarted or upgraded
+without the other noticing, and the UI shows whatever the daemon stored while it was closed.
 
 ```mermaid
 flowchart LR
@@ -43,6 +44,7 @@ flowchart LR
     daemon -->|"new items, descriptions"| db
     db -->|"read every 5 s"| tui
     tui -->|"read / unread"| db
+    tui -->|"feeds added with +"| config
     you -->|"keys"| tui
     you -.->|"brew update, edits"| brew
     you -.-> config
@@ -137,5 +139,5 @@ startup are not new.
 
 One local database (`crates/core/src/db.rs`) holds the items (`crates/core/src/models.rs`), each
 with a unique key (a feed item's id, or the Homebrew package name and kind) so that
-nothing is stored twice. Configuration lives in `config.toml`. Both sit in the platform's
-application data directory; the Homebrew cache is only ever read.
+nothing is stored twice. Configuration lives in `config.toml`. Each sits in the platform's
+usual directory for it, the same one on macOS; the Homebrew cache is only ever read.
