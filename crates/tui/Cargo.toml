@@ -20,11 +20,9 @@ html2text.workspace = true
 ma-veille-core.workspace = true
 open.workspace = true
 ratatui.workspace = true
+terminal-colorsaurus.workspace = true
 tokio.workspace = true
 toml.workspace = true
-
-[target.'cfg(unix)'.dependencies]
-rustix.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

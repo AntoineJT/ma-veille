@@ -2,55 +2,6 @@
 
 use super::*;
 
-#[test]
-fn background_is_read_from_every_form_terminals_answer_with() {
-    for (reply, expected) in [
-        // WezTerm, kitty, Ghostty: four digits, closed by ST.
-        (
-            &b"\x1b]11;rgb:1e1e/1e1e/2e2e\x1b\\\x1b[?65;4c"[..],
-            (30, 30, 46),
-        ),
-        // Terminal.app closes with BEL.
-        (b"\x1b]11;rgb:ffff/ffff/ffff\x07\x1b[?1;2c", (255, 255, 255)),
-        (b"\x1b]11;rgb:28/2a/36\x1b\\\x1b[?6c", (40, 42, 54)),
-        // A translucent background comes with its opacity.
-        (b"\x1b]11;rgba:0000/8080/ffff/cccc\x07", (0, 128, 255)),
-        // A key pressed meanwhile.
-        (b"j\x1b]11;rgb:f/0/f\x07", (255, 0, 255)),
-    ] {
-        let (r, g, b) = expected;
-        assert_eq!(
-            parse_background(reply),
-            Some(Color::Rgb(r, g, b)),
-            "{}",
-            reply.escape_ascii()
-        );
-    }
-}
-
-#[test]
-fn an_answer_without_a_whole_color_is_none() {
-    for reply in [
-        &b""[..],
-        b"\x1b[?65;4c",
-        b"\x1b]11;rgb:1e1e/1e1e\x1b\\",
-        b"\x1b]11;rgb:1e1e/1e1e/2e",
-        b"\x1b]11;rgb:zz/00/00\x07",
-        b"\x1b]11;rgb:11111/00/00\x07",
-        b"\x1b]10;rgb:ff/ff/ff\x07",
-    ] {
-        assert_eq!(parse_background(reply), None, "{}", reply.escape_ascii());
-    }
-}
-
-#[test]
-fn the_wait_ends_at_a_whole_device_attributes_answer_only() {
-    assert!(has_device_attributes(b"\x1b]11;rgb:0/0/0\x07\x1b[?65;1;9c"));
-    assert!(!has_device_attributes(b"\x1b]11;rgb:c/c/c\x07"));
-    assert!(!has_device_attributes(b"\x1b]11;rgb:0/0/0\x07\x1b[?65;1"));
-    assert!(!has_device_attributes(b"\x1b[?997;1n"));
-}
-
 /// The keys an answer to OSC 11 reads as, once it reaches the input: ESC and the next
 /// character make Alt and that character, BEL is Ctrl+G.
 fn answer_as_keys(answer: &str) -> Vec<Event> {
