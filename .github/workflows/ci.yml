@@ -32,8 +32,8 @@ jobs:
   #
   # macOS is the one system ma-veille supports fully, but GitHub's free macOS arm64
   # runners are short: a job may wait, then be cancelled unstarted ("not
-  # acquired by Runner … even after multiple attempts"). So the check a pull
-  # request must pass is test-linux, and test-macos is required only by the
+  # acquired by Runner … even after multiple attempts"). So a pull request
+  # must pass test-linux and test-windows, and test-macos is required only by the
   # release. One macOS job rather than four, so that it waits once.
   test-macos:
     runs-on: macos-26
@@ -90,7 +90,7 @@ jobs:
     steps: *test-steps
 
   # The same steps on Windows, where ma-veille is experimental: a pull request
-  # does not wait for them, a release does, as it offers the programs.
+  # must pass them too, as a release offers the programs.
   test-windows:
     runs-on: windows-2025
     permissions: *read-only
