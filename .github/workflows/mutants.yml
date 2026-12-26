@@ -52,4 +52,9 @@ jobs:
             echo '```'
             cat mutants.out/missed.txt
             echo '```'
+            # Noticed, though by a test that never ended.
+            echo "### Changes that made the tests hang"
+            echo '```'
+            cat mutants.out/timeout.txt
+            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

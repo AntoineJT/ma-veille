@@ -3,3 +3,5 @@
 
 # The repository's own tools have no tests: the CI runs them.
 exclude_globs = ["xtask/**"]
+# Much of the core crate is tested by the programs that use it.
+test_workspace = true
