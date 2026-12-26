@@ -629,6 +629,41 @@ fn a_config_change_that_leaves_the_feeds_alone_fetches_nothing() {
         .expect("the feed added next was not fetched");
 }
 
+/// Regression: where a symlinked `config.toml` leads was looked up at the start only. Once
+/// the file was moved to a dotfiles folder, its later changes were not seen.
+#[test]
+#[cfg(unix)]
+fn daemon_follows_a_config_replaced_by_a_symlink() {
+    let home = home_with_config(NO_FEED);
+    let config = config_file(home.path());
+    let mut daemon = start_daemon(home.path());
+    daemon
+        .watch_stderr_for("Watching for config changes")
+        .recv_timeout(STARTUP_TIMEOUT)
+        .expect("daemon never watched its config");
+
+    let dotfiles = home.path().join("dotfiles");
+    std::fs::create_dir_all(&dotfiles).unwrap();
+    let target = dotfiles.join("ma-veille.toml");
+    let (port, fetched) = spawn_feed_server();
+    let mut text = format!("{NO_FEED}{}", feed_entry(port));
+    std::fs::write(&target, &text).unwrap();
+    std::fs::remove_file(&config).unwrap();
+    std::os::unix::fs::symlink(&target, &config).unwrap();
+    fetched
+        .recv_timeout(FETCH_TIMEOUT)
+        .expect("the symlink that replaced the config was not seen");
+
+    for save in ["first", "second"] {
+        let (port, fetched) = spawn_feed_server();
+        text.push_str(&feed_entry(port));
+        save_by_replacing(&target, &text);
+        fetched
+            .recv_timeout(FETCH_TIMEOUT)
+            .unwrap_or_else(|_| panic!("the {save} save behind the new symlink was not seen"));
+    }
+}
+
 /// Regression: the daemon awaited the RSS poller and the brew watcher in a `select!`,
 /// so the brew watcher stopping — Homebrew's cache without its names files, say, as
 /// with `HOMEBREW_NO_INSTALL_FROM_API` — ended `main` and cancelled the RSS poller.
