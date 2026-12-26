@@ -9,7 +9,8 @@
 #             the daemon does not reload its config in a loop while config.toml is absent
 #   --bin     use these binaries instead of building `cargo build --release`
 #   --db      database to copy for `upgrade` (default: the user's own, read-only copy;
-#             a new empty database when it does not exist; a given path must exist)
+#             that of ma-veille 0.5.0, ma-veille-0.5.0.sql, when there is none; a given
+#             path must exist)
 #   --work    working directory (default: a new temporary one, kept for inspection);
 #             must be empty or one this script made before, as its scenario folders
 #             are deleted and recreated
@@ -124,7 +125,10 @@ for scenario in "${scenarios[@]}"; do
                 || { rm -f "$snap"; echo "cannot copy $db (locked or corrupt?)" >&2; exit 2; }
             mv "$snap" "$home/$data_dir/ma-veille.db"
         else
-            echo "no database at $db: upgrade runs on an empty one"
+            echo "no database at $db: upgrade starts from that of ma-veille 0.5.0"
+            python3 -I -c 'import sqlite3, sys
+con = sqlite3.connect(sys.argv[2])
+con.executescript(open(sys.argv[1]).read())' "$here/ma-veille-0.5.0.sql" "$home/$data_dir/ma-veille.db"
         fi
         printf '[app]\nterminal_background = "off"\n\n[[feeds]]\nname = "Feed A"\nurl = "http://127.0.0.1:%s/feedA.xml"\n' "$port" > "$home/$config_dir/config.toml"
     fi
