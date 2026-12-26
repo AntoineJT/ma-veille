@@ -270,7 +270,8 @@ jobs:
 
   # Each commit becomes a line of the release notes (cliff.toml), so its
   # subject follows the conventional commits (commitlint.config.mjs). The
-  # commits are those the merge adds: between the merge commit's parents.
+  # commits are those the merge adds: between the merge commit's parents. Not
+  # required: a contributor's pull request can be squashed under a good subject.
   commits:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-26.04
@@ -292,7 +293,8 @@ jobs:
 
   # Each commit of a pull request passes on its own, before it reaches main,
   # where it cannot be changed: `git bisect` can then stop on any of them. The
-  # last one is what the test jobs check.
+  # last one is what the test jobs check. Not required: a pull request whose
+  # commits do not all pass can still be squashed.
   each-commit:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-26.04
