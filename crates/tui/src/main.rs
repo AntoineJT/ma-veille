@@ -266,6 +266,7 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db, config_path
             }
             _ => {}
         }
+        app.clamp_item_selection();
         return false;
     }
 
@@ -329,9 +330,11 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db, config_path
         KeyCode::Char('/') => {
             app.filtering = true;
             app.filter_text.clear();
+            app.clamp_item_selection();
         }
         KeyCode::Esc => {
             app.filter_text.clear();
+            app.clamp_item_selection();
         }
         KeyCode::Char('o') => open_selected_url(app),
         KeyCode::Enter => match app.focus {
