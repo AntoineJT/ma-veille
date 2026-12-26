@@ -764,3 +764,67 @@ fn an_unreachable_feed_is_logged_with_the_reason() {
         .recv_timeout(STARTUP_TIMEOUT)
         .expect("the log does not say why the feed could not be fetched");
 }
+
+/// Regression: what was fetched while an editor saved config.toml was dropped, as the file is
+/// empty for a moment.
+#[test]
+#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
+fn a_feed_fetched_while_the_config_is_being_saved_is_stored() {
+    let (port, asked, answer) = spawn_slow_feed_server();
+    let config = format!("{NO_FEED}{}", feed_entry(port));
+    let home = home_with_config(&config);
+    let mut daemon = start_daemon(home.path());
+    let stored_one = daemon.watch_stderr_for("[rss] 1 new item(s)");
+
+    asked.recv_timeout(STARTUP_TIMEOUT).unwrap();
+    std::fs::write(config_file(home.path()), "").unwrap();
+    answer.send(()).unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    std::fs::write(config_file(home.path()), config).unwrap();
+    stored_one
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the item fetched during the save was dropped");
+}
+
+/// Serves one feed, once: says when it is asked for, and answers when told.
+fn spawn_slow_feed_server() -> (u16, Receiver<()>, mpsc::Sender<()>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (asked, was_asked) = mpsc::channel();
+    let (answer, answers) = mpsc::channel::<()>();
+    std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let _ = stream.read(&mut [0u8; 2048]);
+        asked.send(()).unwrap();
+        answers.recv().unwrap();
+        let length = FEED_BODY.len();
+        let _ = write!(
+            stream,
+            "HTTP/1.1 200 OK\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n{FEED_BODY}"
+        );
+    });
+    (port, was_asked, answer)
+}
+
+/// A feed removed while it is being fetched must stay without its items: the TUI may have
+/// just deleted them, as the user asked.
+#[test]
+#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
+fn a_feed_removed_while_it_is_fetched_stores_nothing() {
+    const OTHER_FEED: &str = r#"<rss version="2.0"><channel><title>Kept</title>
+        <item><title>Kept</title><guid>kept-1</guid></item></channel></rss>"#;
+    let (slow_port, slow_feed_asked, answer) = spawn_slow_feed_server();
+    let (port, _requests) = spawn_server("200 OK", OTHER_FEED);
+    let settings = "[app]\npoll_interval_secs = 3600\n\n[brew]\nenabled = false\n";
+    let kept = format!("{settings}{}", feed_entry(port).replace("Test", "Kept"));
+    let home = home_with_config(&format!("{kept}{}", feed_entry(slow_port)));
+    let mut daemon = start_daemon(home.path());
+    let stored_one = daemon.watch_stderr_for("[rss] 1 new item(s)");
+
+    slow_feed_asked.recv_timeout(STARTUP_TIMEOUT).unwrap();
+    save_by_replacing(&config_file(home.path()), &kept);
+    answer.send(()).unwrap();
+    stored_one
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the items of the removed feed were stored with those of the other");
+}

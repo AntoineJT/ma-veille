@@ -8,9 +8,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use tempfile::NamedTempFile;
-use toml_edit::{
-    ArrayOfTables, DocumentMut, InlineTable, Item, Table, TableLike, TomlError, Value,
-};
+use toml_edit::{ArrayOfTables, DocumentMut, Item, RawString, Table, TableLike, TomlError, Value};
 
 use crate::look::{Background, Look, ThemeMode};
 
@@ -97,6 +95,8 @@ pub enum SaveError {
     Mistake(#[from] TomlError),
     #[error("{0} is not a section in config.toml")]
     NotASection(&'static str),
+    #[error("this feed is no longer in config.toml")]
+    FeedGone,
     #[error("config.toml cannot be written")]
     Unwritable(#[source] io::Error),
 }
@@ -142,11 +142,27 @@ pub fn add_feed(path: &Path, name: &str, url: &str) -> Result<Config, SaveError>
     })
 }
 
-/// The feeds of `doc`, as `[[feeds]]` sections. Those written as `feeds = [ … ]` become so.
+/// The feeds of `doc`, as `[[feeds]]` sections. Those written as `feeds = [ … ]` become so,
+/// with their comments.
 fn feeds(doc: &mut DocumentMut) -> Result<&mut ArrayOfTables, SaveError> {
-    if let Some(Item::Value(Value::Array(list))) = doc.get("feeds") {
-        let list = list.iter().filter_map(Value::as_inline_table).cloned();
-        let sections = list.map(InlineTable::into_table).collect();
+    if let Some((key, Item::Value(Value::Array(list)))) = doc.get_key_value("feeds") {
+        let mut above = text(key.leaf_decor().prefix()).to_string();
+        let mut sections = ArrayOfTables::new();
+        for feed in list {
+            let Some(table) = feed.as_inline_table() else {
+                continue;
+            };
+            let mut table = table.clone().into_table();
+            above.push('\n');
+            above.push_str(&comments(text(feed.decor().prefix())));
+            table.decor_mut().set_prefix(std::mem::take(&mut above));
+            sections.push(table);
+        }
+        let below = above + &comments(text(Some(list.trailing())));
+        if !below.is_empty() {
+            let end = format!("{}\n{below}", text(Some(doc.trailing())));
+            doc.set_trailing(end);
+        }
         doc.remove("feeds");
         doc.insert("feeds", Item::ArrayOfTables(sections));
     }
@@ -199,6 +215,94 @@ fn set(section: &mut dyn TableLike, key: &str, new: impl Into<Value>) {
     } else {
         section.insert(key, Item::Value(new));
     }
+}
+
+/// Removes `feed` from the config file at `path`, with the comment right above it. A
+/// comment that a blank line sets apart stays: it may be about the feeds that follow, or
+/// be a feed commented out.
+pub fn remove_feed(path: &Path, feed: &FeedConfig) -> Result<Config, SaveError> {
+    edit(path, |doc| {
+        let feeds = feeds(doc)?;
+        let Some(index) = feeds.iter().position(|table| is_feed(table, feed)) else {
+            return Ok(()); // already removed, by hand for example
+        };
+        let removed = feeds.remove(index);
+        let removed_above = text(removed.decor().prefix());
+        // What comes before a table belongs to it: the kept comments go to the next one.
+        let next = doc
+            .iter_mut()
+            .flat_map(|(_, item)| match item {
+                Item::Table(table) => vec![table],
+                Item::ArrayOfTables(tables) => tables.iter_mut().collect(),
+                _ => Vec::new(),
+            })
+            .filter(|table| table.position() > removed.position())
+            .min_by_key(|table| table.position());
+        if let Some(next) = next {
+            let above = keep_comments(removed_above, text(next.decor().prefix()));
+            next.decor_mut().set_prefix(above);
+        } else {
+            let end = keep_comments(removed_above, text(Some(doc.trailing())));
+            doc.set_trailing(end);
+        }
+        Ok(())
+    })
+}
+
+/// The comments of `raw`, what is around a feed in a list, without their indentation. The
+/// blank lines that follow them stay, as they set them apart from the feed below.
+fn comments(raw: &str) -> String {
+    // The last line is the feed's own indentation.
+    let lines = raw.rsplit_once('\n').map_or("", |(lines, _)| lines);
+    let lines: String = lines
+        .split('\n')
+        .map(|line| line.trim().to_owned() + "\n")
+        .collect();
+    lines.trim_start_matches('\n').to_owned()
+}
+
+fn text(raw: Option<&RawString>) -> &str {
+    raw.and_then(RawString::as_str).unwrap_or_default()
+}
+
+/// What stays above a feed being removed, then what is `below` it. A blank line stays
+/// below them: they would otherwise go with the next feed removed.
+fn keep_comments(above: &str, below: &str) -> String {
+    let is_blank = |line: &&str| line.trim().is_empty();
+    // Without the last piece, when it is the feed's own indentation.
+    let lines: Vec<&str> = above
+        .split_inclusive('\n')
+        .filter(|line| line.ends_with('\n'))
+        .collect();
+    let blank = lines.iter().rposition(is_blank).unwrap_or(0);
+    let first_below = below.split_inclusive('\n').next();
+    let end = if blank == 0 || first_below.is_some_and(|line| is_blank(&line)) {
+        blank
+    } else {
+        blank + 1
+    };
+    lines[..end].concat() + below
+}
+
+/// Pauses `feed` in the config file at `path`, or resumes it.
+pub fn set_feed_enabled(
+    path: &Path,
+    feed: &FeedConfig,
+    enabled: bool,
+) -> Result<Config, SaveError> {
+    edit(path, |doc| {
+        let mut feeds = feeds(doc)?.iter_mut();
+        let table = feeds.find(|table| is_feed(table, feed));
+        set(table.ok_or(SaveError::FeedGone)?, "enabled", enabled);
+        Ok(())
+    })
+}
+
+/// Whether `table` is `feed`. By name and address: a file written by hand can hold the same
+/// name twice.
+fn is_feed(table: &Table, feed: &FeedConfig) -> bool {
+    let text = |key| table.get(key).and_then(Item::as_str);
+    text("name") == Some(&feed.name) && text("url") == Some(&feed.url)
 }
 
 /// Applies `change` to the config file at `path`, keeping its comments and layout, and

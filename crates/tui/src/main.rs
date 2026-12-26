@@ -14,7 +14,7 @@ use ma_veille_core::{
     db::Db,
 };
 use ma_veille_tui::{
-    app::{AddFeedState, App, Focus, Reload},
+    app::{AddFeedState, App, FeedRemoval, Focus, Reload},
     events::{AppEvent, spawn_input_task},
     theme::{ThemeMode, themes_readable_on},
     ui,
@@ -92,7 +92,7 @@ async fn main() -> Result<()> {
     // background: it would take the answer for key presses.
     spawn_input_task(tx.clone());
 
-    app.configured_feeds = Some(config.feeds);
+    app.set_feeds(config.feeds);
 
     // Initial load
     reload_items(&db, &mut app);
@@ -123,7 +123,7 @@ async fn run_loop(
             AppEvent::DbPoll => {
                 // Follows config.toml edits; mid-save, the last good list stays.
                 if let Some(feeds) = reread_feeds(config_path) {
-                    app.configured_feeds = Some(feeds);
+                    app.set_feeds(feeds);
                 }
                 reload_items(db, app);
             }
@@ -238,7 +238,13 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db, config_path
 
     // Add-feed modal
     if app.add_feed.active {
-        handle_add_feed_input(key, app, config_path);
+        handle_add_feed_input(key, app, db, config_path);
+        return false;
+    }
+
+    // Under the Add Feed modal, which it can open
+    if app.feeds_window.is_some() {
+        handle_feeds_input(key, app, db, config_path);
         return false;
     }
 
@@ -338,6 +344,7 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db, config_path
         KeyCode::Char('+') => {
             app.add_feed = AddFeedState::open();
         }
+        KeyCode::Char('f') => app.open_feeds_window(),
         _ => {}
     }
 
@@ -401,7 +408,87 @@ fn is_text(modifiers: KeyModifiers) -> bool {
     !modifiers.intersects(ctrl_alt) || modifiers.contains(ctrl_alt)
 }
 
-fn handle_add_feed_input(key: crossterm::event::KeyEvent, app: &mut App, config_path: &Path) {
+fn handle_feeds_input(key: crossterm::event::KeyEvent, app: &mut App, db: &Db, config_path: &Path) {
+    let Some(window) = &mut app.feeds_window else {
+        return;
+    };
+    if let Some(removal) = &mut window.removal {
+        match key.code {
+            KeyCode::Esc => window.removal = None,
+            // Without items to delete, the box is not shown.
+            KeyCode::Char(' ') if removal.items > 0 => {
+                removal.delete_items = !removal.delete_items;
+            }
+            KeyCode::Enter => {
+                if let Some(removal) = window.removal.take() {
+                    remove_feed(&removal, app, db, config_path);
+                }
+            }
+            _ => {}
+        }
+        return;
+    }
+    match key.code {
+        KeyCode::Esc | KeyCode::Char('f') => app.feeds_window = None,
+        KeyCode::Char('j') | KeyCode::Down => window.table.select_next(),
+        KeyCode::Char('k') | KeyCode::Up => window.table.select_previous(),
+        KeyCode::Char('+') => app.add_feed = AddFeedState::open(),
+        KeyCode::Char('x') => app.ask_feed_removal(),
+        KeyCode::Char('p') => pause_selected_feed(app, config_path),
+        KeyCode::Enter => app.show_selected_feed(),
+        _ => {}
+    }
+}
+
+/// Pauses the feed the Feeds window is on, or resumes it: the daemon sees the file change.
+fn pause_selected_feed(app: &mut App, config_path: &Path) {
+    let Some(feed) = app.selected_feed().cloned() else {
+        return;
+    };
+    match config::set_feed_enabled(config_path, &feed, !feed.enabled) {
+        Ok(config) => {
+            app.set_feeds(config.feeds);
+            let done = if feed.enabled { "paused" } else { "resumed" };
+            app.confirm(format!("{} {done}", feed.name));
+        }
+        Err(e) => app.status_message = Some(format!("Not saved: {e}")),
+    }
+}
+
+fn remove_feed(removal: &FeedRemoval, app: &mut App, db: &Db, config_path: &Path) {
+    let name = &removal.feed.name;
+    // The file may have changed while the removal waited to be confirmed.
+    let name_stays = match config::remove_feed(config_path, &removal.feed) {
+        Ok(config) => {
+            let stays = config.feeds.iter().any(|feed| feed.name == *name);
+            app.set_feeds(config.feeds);
+            stays
+        }
+        Err(e) => {
+            app.status_message = Some(format!("Not removed: {e}"));
+            return;
+        }
+    };
+    app.confirm(format!("{name} removed"));
+    // Once the feed is out of the config: the daemon would store its items again.
+    if removal.delete_items {
+        let failed = if name_stays {
+            Some("another feed has this name".to_string())
+        } else {
+            db.delete_feed_items(name).err().map(|e| e.to_string())
+        };
+        app.status_message =
+            failed.map(|reason| format!("{name} removed, but not its items: {reason}"));
+    }
+    reload_items(db, app);
+}
+
+fn handle_add_feed_input(
+    key: crossterm::event::KeyEvent,
+    app: &mut App,
+    db: &Db,
+    config_path: &Path,
+) {
     match key.code {
         KeyCode::Esc => {
             app.add_feed = AddFeedState::default();
@@ -424,11 +511,13 @@ fn handle_add_feed_input(key: crossterm::event::KeyEvent, app: &mut App, config_
             // The daemon sees the file change and fetches the new feed at once.
             match config::add_feed(config_path, &name, &url) {
                 Ok(config) => {
-                    app.configured_feeds = Some(config.feeds);
+                    app.set_feeds(config.feeds);
+                    app.select_feed(&name, &url);
                     app.add_feed = AddFeedState::default();
                     // Enter pressed once too often must not open the selected article.
                     app.focus = Focus::Sources;
                     app.confirm(format!("{name} added"));
+                    reload_items(db, app); // it may have items from before
                 }
                 Err(e) => app.add_feed.error = Some(format!("Not saved: {e}")),
             }

@@ -7,7 +7,7 @@ use chrono::{DateTime, FixedOffset, Local, Utc};
 
 use ratatui::style::Color;
 use ratatui::widgets::{ListState, TableState};
-use url::Url;
+use url::{Position, Url};
 
 use crate::theme::{Palette, ThemeMode};
 use ma_veille_core::config::FeedConfig;
@@ -131,9 +131,9 @@ pub struct App {
     pub source_counts: HashMap<String, (usize, usize)>,
     /// Sources excluded from the items list (session-only, highlight still applies)
     pub hidden_sources: HashSet<String>,
-    /// The feeds of config.toml, paused ones included; RSS sources outside it are not
-    /// shown (their items stay in the DB). `None` shows every source, as before the
-    /// config is read.
+    /// The feeds of config.toml by name, paused ones included (see `set_feeds`). RSS
+    /// sources outside it are not shown (their items stay in the DB). `None` shows every
+    /// source, as before the config is read.
     pub configured_feeds: Option<Vec<FeedConfig>>,
     pub show_help: bool,
     /// One-off explanation shown in the status bar until the next key press
@@ -144,6 +144,23 @@ pub struct App {
     /// First visible line of the help overlay, when it is taller than the terminal
     pub help_scroll: u16,
     pub add_feed: AddFeedState,
+    pub feeds_window: Option<FeedsWindow>,
+}
+
+/// The window that lists the feeds of config.toml.
+#[derive(Default)]
+pub struct FeedsWindow {
+    pub table: TableState,
+    pub removal: Option<FeedRemoval>,
+}
+
+/// The removal the user is asked to confirm. It holds the feed itself: the list under it
+/// follows config.toml, and may move meanwhile.
+pub struct FeedRemoval {
+    pub feed: FeedConfig,
+    /// How many items can be deleted with it.
+    pub items: usize,
+    pub delete_items: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -212,6 +229,25 @@ fn address_error(text: &str) -> Option<&'static str> {
     }
 }
 
+/// The address of a feed as shown on screen: without its parameters nor its login, which can
+/// be secret.
+pub fn shown_address(text: &str) -> String {
+    let Some(url) = web_address(text) else {
+        return "not a web address".to_string();
+    };
+    let scheme = if url.scheme() == "https" {
+        ""
+    } else {
+        "http://"
+    };
+    let has_login = !url[Position::BeforeUsername..Position::BeforeHost].is_empty();
+    let login = if has_login { "…@" } else { "" };
+    let address = &url[Position::BeforeHost..Position::AfterPath];
+    let has_more = !url[Position::AfterPath..].is_empty();
+    let more = if has_more { "?…" } else { "" };
+    format!("{scheme}{login}{address}{more}")
+}
+
 /// The domain of the address in `text`, or nothing when it is not one.
 fn suggest_name(text: &str) -> String {
     let url = web_address(text);
@@ -257,6 +293,7 @@ impl App {
             confirmation: None,
             help_scroll: 0,
             add_feed: AddFeedState::default(),
+            feeds_window: None,
         }
     }
 
@@ -292,6 +329,83 @@ impl App {
         self.set_theme(self.look.theme, self.true_color);
     }
 
+    pub fn feeds(&self) -> &[FeedConfig] {
+        self.configured_feeds.as_deref().unwrap_or_default()
+    }
+
+    /// Takes in the feeds of config.toml. The Feeds window stays on the same feed or, once
+    /// it is removed, on the same row.
+    pub fn set_feeds(&mut self, mut feeds: Vec<FeedConfig>) {
+        feeds.sort_by(|a, b| a.name.cmp(&b.name)); // as in the sidebar
+        let selected = self.selected_feed().cloned();
+        self.configured_feeds = Some(feeds);
+        if let Some(feed) = selected {
+            self.select_feed(&feed.name, &feed.url);
+        }
+    }
+
+    /// Selects a feed in the Feeds window, when it is open and has that feed.
+    pub fn select_feed(&mut self, name: &str, url: &str) {
+        let index = self
+            .feeds()
+            .iter()
+            .position(|feed| feed.name == name && feed.url == url);
+        if let (Some(window), Some(index)) = (&mut self.feeds_window, index) {
+            window.table.select(Some(index));
+        }
+    }
+
+    pub fn open_feeds_window(&mut self) {
+        let mut window = FeedsWindow::default();
+        window.table.select(Some(0));
+        self.feeds_window = Some(window);
+    }
+
+    /// The feed the Feeds window is on; `None` when it is closed or empty.
+    pub fn selected_feed(&self) -> Option<&FeedConfig> {
+        let row = self.feeds_window.as_ref()?.table.selected()?;
+        self.feeds().get(row).or(self.feeds().last())
+    }
+
+    /// Asks to confirm the removal of the selected feed.
+    pub fn ask_feed_removal(&mut self) {
+        let Some(feed) = self.selected_feed().cloned() else {
+            return;
+        };
+        // Items are stored by name: those of a name used twice, in a file written by hand,
+        // may be the other feed's, and are not offered for deletion.
+        let shared = self.feeds().iter().filter(|f| f.name == feed.name).count() > 1;
+        let items = match self.source_counts.get(&feed.name) {
+            Some((_, total)) if !shared => *total,
+            _ => 0,
+        };
+        if let Some(window) = &mut self.feeds_window {
+            window.removal = Some(FeedRemoval {
+                feed,
+                items,
+                delete_items: false,
+            });
+        }
+    }
+
+    /// Closes the Feeds window on the items of the selected feed, whatever their titles.
+    /// Without any, it stays open and says so, rather than show an empty list.
+    pub fn show_selected_feed(&mut self) {
+        let Some(name) = self.selected_feed().map(|feed| feed.name.clone()) else {
+            return;
+        };
+        if self.source_counts.contains_key(&name) {
+            self.feeds_window = None;
+            self.filter_text.clear();
+            self.filter_on(Some(name.clone()));
+            if self.filtered().next().is_none() {
+                self.status_message = Some(format!("{name}: everything is read, [u] shows it"));
+            }
+        } else {
+            self.status_message = Some(format!("{name} has no items yet"));
+        }
+    }
+
     /// Shows `message` in the status bar for a moment.
     pub fn confirm(&mut self, message: String) {
         self.confirmation = Some((message, Instant::now()));
@@ -319,8 +433,7 @@ impl App {
             self.add_feed.error = Some(format!("{name} is built in: choose another name"));
             return None;
         }
-        let feeds = self.configured_feeds.as_deref().unwrap_or_default();
-        if has_feed(feeds, &name) {
+        if has_feed(self.feeds(), &name) {
             self.add_feed.error = Some("You already have a feed with this name".to_string());
             return None;
         }
@@ -413,6 +526,12 @@ impl App {
             Some(SidebarEntry::Source(name) | SidebarEntry::Builtin(name)) => Some(name.clone()),
             Some(SidebarEntry::Header(_)) | None => return false,
         };
+        self.filter_on(source);
+        true
+    }
+
+    /// Filters the item list on `source`, or on none, and moves to the list's top.
+    fn filter_on(&mut self, source: Option<String>) {
         // Selecting a hidden source means wanting to see it.
         if let Some(name) = &source {
             self.hidden_sources.remove(name);
@@ -421,7 +540,6 @@ impl App {
         self.focus = Focus::Items;
         self.jump_top();
         self.clamp_item_selection();
-        true
     }
 
     /// Marks item `id` read or unread in the list, and moves its source's unread count

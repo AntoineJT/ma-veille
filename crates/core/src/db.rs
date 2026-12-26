@@ -75,6 +75,16 @@ impl Db {
         Ok(())
     }
 
+    /// Deletes every item of the feed `name`, read or not, for good. Never those of a
+    /// built-in source, which a feed added by hand to config.toml may be named after.
+    pub fn delete_feed_items(&self, name: &str) -> Result<()> {
+        self.conn.execute(
+            "DELETE FROM items WHERE kind = 'rss' AND source_name = ?1",
+            params![name],
+        )?;
+        Ok(())
+    }
+
     /// Every item, newest first; only the unread ones unless `show_read`. Filtering by
     /// source happens in memory (`App::filtered_items`), so the sidebar counts stay
     /// right for every source at once.

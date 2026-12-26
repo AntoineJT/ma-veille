@@ -167,6 +167,10 @@ fn ctrl_c_quits_from_every_mode() {
     let mut app = loaded_app(&db);
     press(&mut app, &db, KeyCode::Char('?'));
     assert!(ctrl_c(&mut app, &db), "from the help overlay");
+
+    let mut app = loaded_app(&db);
+    press(&mut app, &db, KeyCode::Char('f'));
+    assert!(ctrl_c(&mut app, &db), "from the Feeds window");
 }
 
 // ── adding a feed ────────────────────────────────────────────────────────
@@ -191,7 +195,8 @@ impl Session {
 
     /// As at each poll.
     fn reloaded(mut self) -> Self {
-        self.app.configured_feeds = reread_feeds(&self.config_path()).or(Some(vec![]));
+        self.app
+            .set_feeds(reread_feeds(&self.config_path()).unwrap_or_default());
         reload_items(&self.db, &mut self.app);
         self
     }
@@ -360,6 +365,301 @@ fn the_mistake_that_refuses_a_feed_is_shown_whole() {
         let said = format!("Not saved: config.toml has a mistake: {why}");
         assert!(words.join(" ").contains(&said), "{}", s.screen());
     }
+}
+
+// ── the Feeds window ─────────────────────────────────────────────────────
+
+const THREE_FEEDS: &str = r#"# Mine
+[[feeds]]
+name = "LWN"
+url = "https://lwn.net/headlines/rss"
+
+[[feeds]]
+name = "Rust Blog"
+url = "https://blog.rust-lang.org/feed.xml"
+enabled = false
+
+[[feeds]]
+name = "Empty"
+url = "https://example.com/rss"
+"#;
+
+/// The Feeds window open on Empty, LWN (two items) and Rust Blog (one, paused).
+fn feeds_window() -> Session {
+    let mut s = Session::new(THREE_FEEDS);
+    for (guid, source) in [("1", "LWN"), ("2", "LWN"), ("3", "Rust Blog")] {
+        let item = Item {
+            guid: guid.to_string(),
+            source_name: source.to_string(),
+            ..test_item()
+        };
+        store(&s.db, item);
+    }
+    s = s.reloaded();
+    s.press(KeyCode::Char('f'));
+    s
+}
+
+#[test]
+fn the_feeds_window_hides_the_parameters_of_an_address() {
+    let mut s = Session::new(
+        "[[feeds]]\nname = \"Git\"\nurl = \"https://git.example/a.atom?feed_token=secret\"\n",
+    );
+    s.press(KeyCode::Char('f'));
+    let screen = s.screen();
+    assert!(screen.contains("git.example/a.atom?…"), "{screen}");
+    assert!(!screen.contains("secret"), "{screen}");
+}
+
+fn selected(s: &Session) -> &str {
+    &s.app.selected_feed().unwrap().name
+}
+
+fn stored(s: &Session) -> usize {
+    s.db.load_items(true).unwrap().len()
+}
+
+#[test]
+fn the_feeds_window_lists_every_feed_even_one_without_items() {
+    let screen = feeds_window().screen();
+    for text in [
+        "Feeds (3)",
+        "0/0        example.com/rss",
+        "2/2        lwn.net/headlines/rss",
+        "1/1        paused  blog.rust-lang.org/feed.xml",
+    ] {
+        assert!(screen.contains(text), "{text:?} missing:\n{screen}");
+    }
+}
+
+#[test]
+fn the_feeds_window_says_how_to_start_when_there_is_no_feed() {
+    let mut s = Session::new("");
+    s.press(KeyCode::Char('f'));
+    assert!(s.screen().contains("No feeds yet. Press +"));
+    for key in ['x', 'p', 'j', 'k'] {
+        s.press(KeyCode::Char(key)); // nothing to act on
+    }
+    s.press(KeyCode::Enter);
+    assert!(s.app.feeds_window.is_some());
+    s.press(KeyCode::Esc);
+    assert!(s.app.feeds_window.is_none());
+}
+
+#[test]
+fn a_removed_feed_keeps_its_items_unless_asked() {
+    let mut s = feeds_window();
+    s.press(KeyCode::Down);
+    s.press(KeyCode::Char('x'));
+    let screen = s.screen();
+    assert!(screen.contains("Remove LWN from your feeds?"), "{screen}");
+    assert!(screen.contains("[ ] Also delete its 2 items"), "{screen}");
+    let explained = screen.contains("Otherwise hidden until you add it again");
+    assert!(explained, "cut off by the window: {screen}");
+    s.press(KeyCode::Enter);
+    assert!(s.screen().contains("LWN removed"));
+    assert!(!s.config().contains("LWN") && s.config().contains("Rust Blog"));
+    assert_eq!(stored(&s), 3);
+    assert_eq!(s.app.items.len(), 1, "hidden at once");
+
+    s.press(KeyCode::Esc);
+    s.add("https://lwn.net/headlines/rss", "LWN");
+    assert_eq!(s.app.items.len(), 3, "back at once with the feed");
+}
+
+#[test]
+fn the_items_of_a_removed_feed_are_deleted_when_the_box_is_checked() {
+    let mut s = feeds_window();
+    s.press(KeyCode::Down);
+    s.press(KeyCode::Char('x'));
+    s.press(KeyCode::Char(' '));
+    assert!(s.screen().contains("[x] Also delete its 2 items"));
+    s.press(KeyCode::Enter);
+    let left = s.db.load_items(true).unwrap();
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].source_name, "Rust Blog");
+}
+
+// Items are stored by name: deleting them would take those of the feed that stays.
+#[test]
+fn deleting_the_items_is_not_offered_while_another_feed_has_the_name() {
+    let twin = "[[feeds]]\nname = \"LWN\"\nurl = \"https://lwn.net/other\"\n";
+    let s = feeds_window();
+    std::fs::write(s.config_path(), format!("{THREE_FEEDS}\n{twin}")).unwrap();
+    let mut s = s.reloaded();
+    s.press(KeyCode::Down);
+    s.press(KeyCode::Char('x'));
+    assert!(!s.screen().contains("Also delete"));
+    s.press(KeyCode::Char(' '));
+    s.press(KeyCode::Enter);
+    assert_eq!(s.config().matches("LWN").count(), 1);
+    assert_eq!(stored(&s), 3);
+}
+
+// The file can change while the removal waits to be confirmed.
+#[test]
+fn items_are_kept_when_another_feed_took_the_name_meanwhile() {
+    let twin = "[[feeds]]\nname = \"LWN\"\nurl = \"https://lwn.net/other\"\n";
+    let mut s = feeds_window();
+    s.press(KeyCode::Down);
+    s.press(KeyCode::Char('x'));
+    s.press(KeyCode::Char(' '));
+    std::fs::write(s.config_path(), format!("{THREE_FEEDS}\n{twin}")).unwrap();
+    s.press(KeyCode::Enter);
+    assert_eq!(s.config().matches("LWN").count(), 1);
+    assert_eq!(stored(&s), 3);
+    let screen = s.screen();
+    assert!(screen.contains("another feed has this name"), "{screen}");
+}
+
+#[test]
+fn the_status_bar_shows_under_a_long_list_of_feeds() {
+    let config: String = (10..60)
+        .map(|i| format!("[[feeds]]\nname = \"feed {i}\"\nurl = \"https://example.com/{i}\"\n"))
+        .collect();
+    let mut s = Session::new(&config);
+    s.press(KeyCode::Char('f'));
+    s.press(KeyCode::Char('p'));
+    let status = status_row(&mut s.app, 80, 24);
+    assert!(status.contains("feed 10 paused"), "{status}");
+}
+
+// Regression: the window closed on an empty list, without a word.
+#[test]
+fn enter_on_a_feed_whose_items_are_all_read_says_how_to_see_them() {
+    let mut s = feeds_window();
+    s.app.show_read = false;
+    s.app.filter_text = "none of its titles".to_string();
+    for item in s.db.load_items(true).unwrap() {
+        s.db.mark_read(item.id, true).unwrap();
+    }
+    s = s.reloaded();
+    s.press(KeyCode::Down);
+    s.press(KeyCode::Enter);
+    let screen = s.screen();
+    assert!(
+        screen.contains("LWN: everything is read, [u] shows it"),
+        "{screen}"
+    );
+    s.press(KeyCode::Char('u'));
+    assert_eq!(s.app.filtered_items().len(), 2);
+}
+
+#[test]
+fn a_canceled_removal_changes_nothing() {
+    let mut s = feeds_window();
+    s.press(KeyCode::Char('x'));
+    assert!(!s.screen().contains("Also delete"), "it has no items");
+    s.press(KeyCode::Char(' '));
+    s.press(KeyCode::Esc);
+    assert!(s.app.feeds_window.is_some(), "back to the list");
+    assert_eq!(s.config(), THREE_FEEDS);
+    assert_eq!(stored(&s), 3);
+}
+
+// What the user asked for is done, whoever removed the feed.
+#[test]
+fn a_feed_already_removed_by_hand_is_removed_without_an_error() {
+    let mut s = feeds_window();
+    s.press(KeyCode::Down);
+    s.press(KeyCode::Char('x'));
+    s.press(KeyCode::Char(' '));
+    std::fs::write(s.config_path(), "# none left\n").unwrap();
+    s.press(KeyCode::Enter);
+    let screen = s.screen();
+    assert!(screen.contains("LWN removed"), "{screen}");
+    assert!(screen.contains("No feeds yet"), "{screen}");
+    assert_eq!(s.config(), "# none left\n");
+    assert_eq!(stored(&s), 1, "its items go, as asked");
+}
+
+#[test]
+fn items_stay_when_the_feed_cannot_be_removed_from_the_config() {
+    let mut s = feeds_window();
+    s.press(KeyCode::Down);
+    s.press(KeyCode::Char('x'));
+    s.press(KeyCode::Char(' '));
+    std::fs::write(s.config_path(), "[app\n").unwrap();
+    s.press(KeyCode::Enter);
+    assert!(
+        s.screen()
+            .contains("Not removed: config.toml has a mistake")
+    );
+    assert_eq!(stored(&s), 3);
+}
+
+#[test]
+fn items_that_cannot_be_deleted_are_said() {
+    let mut s = feeds_window();
+    s.press(KeyCode::Down);
+    s.press(KeyCode::Char('x'));
+    s.press(KeyCode::Char(' '));
+    s.db.refuse_writes().unwrap();
+    s.press(KeyCode::Enter);
+    assert!(s.screen().contains("LWN removed, but not its items"));
+}
+
+#[test]
+fn p_pauses_a_feed_then_resumes_it() {
+    let mut s = feeds_window();
+    s.press(KeyCode::Down);
+    s.press(KeyCode::Char('p'));
+    let screen = s.screen();
+    assert!(screen.contains("LWN paused"), "{screen}");
+    assert!(screen.contains("paused  lwn.net"), "{screen}");
+    let config: Config = s.config().parse().unwrap();
+    assert_eq!(config.enabled_feeds().len(), 1);
+
+    s.press(KeyCode::Char('p'));
+    assert!(s.screen().contains("LWN resumed"));
+    let config: Config = s.config().parse().unwrap();
+    assert_eq!(config.enabled_feeds().len(), 2);
+}
+
+#[test]
+fn enter_shows_the_items_of_the_feed_even_hidden() {
+    let mut s = feeds_window();
+    s.app.toggle_hidden("LWN");
+    s.press(KeyCode::Down);
+    s.press(KeyCode::Enter);
+    assert!(s.app.feeds_window.is_none());
+    assert_eq!(s.app.source_filter.as_deref(), Some("LWN"));
+    assert_eq!(s.app.filtered_items().len(), 2);
+
+    let mut s = feeds_window();
+    s.press(KeyCode::Enter);
+    assert!(s.app.feeds_window.is_some());
+    assert!(s.screen().contains("Empty has no items yet"));
+}
+
+#[test]
+fn a_feed_added_from_the_window_is_selected() {
+    let mut s = feeds_window();
+    s.add("https://m.example.com/rss", "Mid");
+    assert!(s.app.feeds_window.is_some());
+    assert_eq!(selected(&s), "Mid");
+}
+
+#[test]
+fn the_window_follows_its_feed_when_the_config_changes() {
+    let mut s = feeds_window();
+    s.press(KeyCode::Down);
+    let config = format!("{THREE_FEEDS}\n[[feeds]]\nname = \"A\"\nurl = \"https://a.com\"\n");
+    std::fs::write(s.config_path(), config).unwrap();
+    let mut s = s.reloaded();
+    assert_eq!(selected(&s), "LWN");
+
+    // Past the last row, then removed: on the one that is now the last.
+    for _ in 0..9 {
+        s.press(KeyCode::Down);
+    }
+    assert_eq!(selected(&s), "Rust Blog");
+    s.press(KeyCode::Char('x'));
+    s.press(KeyCode::Enter);
+    assert_eq!(selected(&s), "LWN");
+    s.screen(); // drawn between two keys, which brings the selection back in the list
+    s.press(KeyCode::Up);
+    assert_eq!(selected(&s), "Empty", "one step up moves at once");
 }
 
 // Regression: when the list went empty, ratatui cleared the selection, and
@@ -572,6 +872,12 @@ for_sizes!(screens_do_not_panic_on_tiny_terminals, |w, h| {
         press(&mut app, &db, KeyCode::Esc);
         press(&mut app, &db, KeyCode::Char('+'));
         render_at(&mut app, w, h);
+        press(&mut app, &db, KeyCode::Esc);
+        app.set_feeds(vec![feed("A")]);
+        press(&mut app, &db, KeyCode::Char('f'));
+        render_at(&mut app, w, h);
+        press(&mut app, &db, KeyCode::Char('x'));
+        render_at(&mut app, w, h);
     }, tiny_40x10: (40, 10), minimal_1x1: (1, 1));
 
 /// The status bar is the screen's last row.
@@ -599,7 +905,7 @@ const STATUS_HINTS: [&str; 12] = [
     "[r] Read",
     "[u] Unread",
     "[h] Hide",
-    "[+] Add feed",
+    "[f] Manage feeds",
     "[/] Filter",
     "[T] Theme (dark)",
     "[d] Dates (rel)",
@@ -1227,7 +1533,7 @@ fn a_feed_added_back_to_the_config_shows_its_items_again() {
     let mut app = app_with_config(&[]);
     reload_items(&db, &mut app);
     assert!(app.items.is_empty());
-    app.configured_feeds = Some(vec![feed("A")]);
+    app.set_feeds(vec![feed("A")]);
     reload_items(&db, &mut app);
     assert_eq!(app.items.len(), 1, "the items stay in the DB and come back");
     assert!(
@@ -1243,7 +1549,7 @@ fn the_filter_on_a_feed_removed_from_the_config_is_cleared() {
     let mut app = app_with_config(&["A", "Gone"]);
     reload_items(&db, &mut app);
     app.source_filter = Some("Gone".to_string());
-    app.configured_feeds = Some(vec![feed("A")]);
+    app.set_feeds(vec![feed("A")]);
     reload_items(&db, &mut app);
     assert_eq!(
         app.source_filter, None,
@@ -1323,13 +1629,20 @@ fn every_theme_paints_every_cell_including_popups() {
     use ratatui::style::Color;
     let db = db_with_titles(&["one", "two"]);
     for theme in ThemeMode::ALL {
-        for popup in ["none", "help", "add feed"] {
+        for popup in ["none", "help", "add feed", "feeds", "remove feed"] {
             let mut app = App::new(true, theme);
             reload_items(&db, &mut app);
             match popup {
                 "help" => app.show_help = true,
                 "add feed" => {
                     press(&mut app, &db, KeyCode::Char('+'));
+                }
+                "feeds" | "remove feed" => {
+                    app.set_feeds(vec![feed("A")]);
+                    press(&mut app, &db, KeyCode::Char('f'));
+                    if popup == "remove feed" {
+                        press(&mut app, &db, KeyCode::Char('x'));
+                    }
                 }
                 _ => {}
             }

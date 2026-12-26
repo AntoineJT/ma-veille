@@ -8,7 +8,7 @@ use std::time::Duration;
 use tokio::sync::watch;
 
 use feed_rs::model::FeedType;
-use ma_veille_core::config::FeedConfig;
+use ma_veille_core::config::{Config, FeedConfig};
 use ma_veille_core::db::Db;
 use ma_veille_core::models::{Item, SourceKind};
 
@@ -124,6 +124,9 @@ async fn fetch_all(feeds: &[FeedConfig], client: &Client) -> Vec<Item> {
     items
 }
 
+/// More than an editor takes to save config.toml.
+const SAVE_TIME: Duration = Duration::from_secs(1);
+
 /// Run the RSS polling loop.
 /// `feeds` comes from the config watcher: a change is polled immediately.
 pub async fn run_rss_task(
@@ -140,7 +143,18 @@ pub async fn run_rss_task(
 
         // Every feed, those just added to config.toml included: a change
         // ends the sleep below, so a new feed is polled at once.
-        let items = fetch_all(&current_feeds, &client).await;
+        let mut items = fetch_all(&current_feeds, &client).await;
+        // A feed may have been removed meanwhile, and its items deleted: they must not come
+        // back. Asked of the file, as the config watcher may not have seen the change yet.
+        let mut config = Config::load();
+        if config.as_ref().is_ok_and(|config| config.feeds.is_empty()) {
+            // Either the last feed was removed, or an editor has emptied the file to save it.
+            tokio::time::sleep(SAVE_TIME).await;
+            config = Config::load();
+        }
+        if let Ok(config) = config {
+            items.retain(|item| config.feeds.iter().any(|f| f.name == item.source_name));
+        }
         let n = db.daemon().insert_items(&items, "rss");
         if n > 0 {
             eprintln!("[rss] {} new item(s)", n);
