@@ -116,6 +116,8 @@ The modal has two fields:
 - **URL** — the RSS/Atom feed URL (required)
 - **Name** — display name shown in the sidebar; auto-suggested from the URL domain when you press `Tab` from the URL field
 
+What is not a valid `https://` or `http://` address is refused, and so is a name already taken by another feed or by Homebrew: items are stored under their source's name, so the two would be mixed up.
+
 `Tab` switches between fields. `Enter` on the URL field moves to the Name field; `Enter` on the Name field confirms. `Esc` cancels at any time.
 
 On confirmation:

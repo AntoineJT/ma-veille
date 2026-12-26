@@ -7,12 +7,13 @@ use chrono::{DateTime, FixedOffset, Local, Utc};
 
 use ratatui::style::Color;
 use ratatui::widgets::{ListState, TableState};
+use url::Url;
 
 use crate::theme::{Palette, ThemeMode};
 use ma_veille_core::config::FeedConfig;
 use ma_veille_core::db::Db;
 use ma_veille_core::look::{Background, Look};
-use ma_veille_core::models::{Item, SourceKind};
+use ma_veille_core::models::{BREW_SOURCE, Item, SourceKind};
 
 /// How long a sidebar source stays highlighted after receiving new items (ms).
 pub const HIGHLIGHT_DURATION_MS: u128 = 1500;
@@ -194,12 +195,21 @@ fn has_feed(feeds: &[FeedConfig], name: &str) -> bool {
     feeds.iter().any(|feed| feed.name == name)
 }
 
-/// What is wrong with the address of a feed to add, if anything.
-fn address_error(url: &str) -> Option<&'static str> {
-    if url.is_empty() {
+/// The web address in `text`, if it is one, read as the daemon does to fetch it.
+fn web_address(text: &str) -> Option<Url> {
+    let url = Url::parse(text).ok()?;
+    matches!(url.scheme(), "http" | "https").then_some(url)
+}
+
+/// Why a feed cannot have `text` as its address.
+fn address_error(text: &str) -> Option<&'static str> {
+    if text.is_empty() {
         return Some("URL is required");
     }
-    None
+    match web_address(text) {
+        Some(_) => None,
+        None => Some("Not a web address, like https://example.com/rss"),
+    }
 }
 
 fn suggest_name(url: &str) -> String {
@@ -307,6 +317,16 @@ impl App {
             "" => url.clone(),
             name => name.to_string(),
         };
+        // Items are stored under their source's name: two sources would be mixed up.
+        if name == BREW_SOURCE {
+            self.add_feed.error = Some(format!("{name} is built in: choose another name"));
+            return None;
+        }
+        let feeds = self.configured_feeds.as_deref().unwrap_or_default();
+        if has_feed(feeds, &name) {
+            self.add_feed.error = Some("You already have a feed with this name".to_string());
+            return None;
+        }
         Some((name, url))
     }
 
