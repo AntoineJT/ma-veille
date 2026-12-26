@@ -62,18 +62,29 @@ fn test_item() -> Item {
     }
 }
 
+/// Stores `item`, as the daemon would.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the tests need items, which only the daemon writes"
+)]
+fn store(db: &Db, item: Item) {
+    db.daemon().insert_item_if_new(&item).unwrap();
+}
+
 /// An in-memory DB holding one RSS item per title, all from source "A".
 fn db_with_titles(titles: &[&str]) -> Db {
     let db = Db::open_in_memory().unwrap();
     for (i, title) in titles.iter().enumerate() {
-        db.insert_item_if_new(&Item {
-            guid: format!("guid-{}", i),
-            source_name: "A".to_string(),
-            title: title.to_string(),
-            fetched_at: chrono::Utc::now(),
-            ..test_item()
-        })
-        .unwrap();
+        store(
+            &db,
+            Item {
+                guid: format!("guid-{}", i),
+                source_name: "A".to_string(),
+                title: title.to_string(),
+                fetched_at: chrono::Utc::now(),
+                ..test_item()
+            },
+        );
     }
     db
 }
@@ -468,15 +479,17 @@ fn db_with_long_summary(lines: usize) -> Db {
     let summary: Vec<String> = (1..=lines)
         .map(|i| format!("summary line {i}<br>"))
         .collect();
-    db.insert_item_if_new(&Item {
-        guid: "long".to_string(),
-        source_name: "A".to_string(),
-        title: "Long item".to_string(),
-        summary: Some(summary.join("\n")),
-        fetched_at: chrono::Utc::now(),
-        ..test_item()
-    })
-    .unwrap();
+    store(
+        &db,
+        Item {
+            guid: "long".to_string(),
+            source_name: "A".to_string(),
+            title: "Long item".to_string(),
+            summary: Some(summary.join("\n")),
+            fetched_at: chrono::Utc::now(),
+            ..test_item()
+        },
+    );
     db
 }
 
@@ -565,15 +578,17 @@ fn detail_short_content_does_not_scroll() {
 fn detail_scroll_counts_wrapped_lines() {
     let db = Db::open_in_memory().unwrap();
     let words: Vec<String> = (1..=300).map(|i| format!("w{i}")).collect();
-    db.insert_item_if_new(&Item {
-        guid: "wrapped".to_string(),
-        source_name: "A".to_string(),
-        title: "Wrapped item".to_string(),
-        summary: Some(words.join(" ")),
-        fetched_at: chrono::Utc::now(),
-        ..test_item()
-    })
-    .unwrap();
+    store(
+        &db,
+        Item {
+            guid: "wrapped".to_string(),
+            source_name: "A".to_string(),
+            title: "Wrapped item".to_string(),
+            summary: Some(words.join(" ")),
+            fetched_at: chrono::Utc::now(),
+            ..test_item()
+        },
+    );
     let mut app = detail_focused(&db);
     for _ in 0..200 {
         press(&mut app, &db, KeyCode::Char('j'));
@@ -587,18 +602,20 @@ fn detail_scroll_counts_wrapped_lines() {
 // ── Sidebar cursor across reloads ────────────────────────────────────────
 
 fn add_item(db: &Db, source: &str, kind: SourceKind) {
-    db.insert_item_if_new(&Item {
-        guid: format!(
-            "{source}-{}",
-            chrono::Utc::now().timestamp_nanos_opt().unwrap()
-        ),
-        source_name: source.to_string(),
-        title: format!("item from {source}"),
-        fetched_at: chrono::Utc::now(),
-        kind,
-        ..test_item()
-    })
-    .unwrap();
+    store(
+        db,
+        Item {
+            guid: format!(
+                "{source}-{}",
+                chrono::Utc::now().timestamp_nanos_opt().unwrap()
+            ),
+            source_name: source.to_string(),
+            title: format!("item from {source}"),
+            fetched_at: chrono::Utc::now(),
+            kind,
+            ..test_item()
+        },
+    );
 }
 
 fn selected_entry(app: &App) -> String {
@@ -665,16 +682,18 @@ fn sidebar_cursor_follows_its_source_when_the_feeds_section_appears() {
 fn db_with_urls(urls: &[&str]) -> Db {
     let db = Db::open_in_memory().unwrap();
     for (i, url) in urls.iter().enumerate() {
-        db.insert_item_if_new(&Item {
-            guid: format!("url-{i}"),
-            source_name: "A".to_string(),
-            title: format!("item {i}"),
-            url: Some(url.to_string()),
-            published_at: Some(chrono::Utc::now() - chrono::Duration::minutes(i as i64)),
-            fetched_at: chrono::Utc::now(),
-            ..test_item()
-        })
-        .unwrap();
+        store(
+            &db,
+            Item {
+                guid: format!("url-{i}"),
+                source_name: "A".to_string(),
+                title: format!("item {i}"),
+                url: Some(url.to_string()),
+                published_at: Some(chrono::Utc::now() - chrono::Duration::minutes(i as i64)),
+                fetched_at: chrono::Utc::now(),
+                ..test_item()
+            },
+        );
     }
     db
 }
@@ -1021,15 +1040,17 @@ fn configured_feed_names_include_disabled_feeds() {
 #[test]
 fn feed_titles_and_links_carry_no_control_characters_to_the_screen() {
     let db = Db::open_in_memory().unwrap();
-    db.insert_item_if_new(&Item {
-        guid: "evil".to_string(),
-        source_name: "A".to_string(),
-        title: "Evil \u{1b}]52;c;Zm9v\u{7} title \u{9b}31m".to_string(),
-        url: Some("https://example.com/\u{1b}[2J".to_string()),
-        fetched_at: chrono::Utc::now(),
-        ..test_item()
-    })
-    .unwrap();
+    store(
+        &db,
+        Item {
+            guid: "evil".to_string(),
+            source_name: "A".to_string(),
+            title: "Evil \u{1b}]52;c;Zm9v\u{7} title \u{9b}31m".to_string(),
+            url: Some("https://example.com/\u{1b}[2J".to_string()),
+            fetched_at: chrono::Utc::now(),
+            ..test_item()
+        },
+    );
     let mut app = loaded_app(&db);
     let cells: String = buffer_at(&mut app, 120, 30)
         .content()

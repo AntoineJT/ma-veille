@@ -9,6 +9,8 @@ use std::path::PathBuf;
 
 use crate::models::{Item, brew_guid};
 
+/// The database, as a user interface has it: everything to read, and only what the user
+/// decides to write. What fills it is apart, in [`DaemonDb`].
 pub struct Db {
     conn: Connection,
 }
@@ -52,24 +54,10 @@ impl Db {
         Ok(())
     }
 
-    /// Returns true if the item was inserted, false if it already existed.
-    pub fn insert_item_if_new(&self, item: &Item) -> Result<bool> {
-        let rows = self.conn.execute(
-            "INSERT OR IGNORE INTO items
-                (guid, source_name, title, url, summary, published_at, fetched_at, read, kind)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8)",
-            params![
-                item.guid,
-                item.source_name,
-                item.title,
-                item.url,
-                item.summary,
-                item.published_at.map(|dt| dt.timestamp()),
-                item.fetched_at.timestamp(),
-                item.kind.as_str(),
-            ],
-        )?;
-        Ok(rows == 1)
+    /// The writes of the daemon. A user interface has no business there: clippy refuses
+    /// this call in its crate (`crates/tui/clippy.toml`).
+    pub fn daemon(&self) -> DaemonDb<'_> {
+        DaemonDb(self)
     }
 
     pub fn mark_read(&self, id: i64, read: bool) -> Result<()> {
@@ -163,6 +151,31 @@ impl Db {
             .collect::<rusqlite::Result<_>>()?;
         Ok(counts)
     }
+}
+
+/// What the daemon alone writes, reached with [`Db::daemon`].
+pub struct DaemonDb<'a>(&'a Db);
+
+impl DaemonDb<'_> {
+    /// Returns true if the item was inserted, false if it already existed.
+    pub fn insert_item_if_new(&self, item: &Item) -> Result<bool> {
+        let rows = self.0.conn.execute(
+            "INSERT OR IGNORE INTO items
+                (guid, source_name, title, url, summary, published_at, fetched_at, read, kind)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8)",
+            params![
+                item.guid,
+                item.source_name,
+                item.title,
+                item.url,
+                item.summary,
+                item.published_at.map(|dt| dt.timestamp()),
+                item.fetched_at.timestamp(),
+                item.kind.as_str(),
+            ],
+        )?;
+        Ok(rows == 1)
+    }
 
     /// Inserts the items not stored yet and returns how many were. A failed insert is
     /// logged under `[tag]` and skipped: one bad item must not drop the rest of a poll
@@ -187,7 +200,7 @@ impl Db {
         formula_meta: &HashMap<String, String>,
         cask_meta: &HashMap<String, String>,
     ) -> Result<()> {
-        let tx = self.conn.unchecked_transaction()?;
+        let tx = self.0.conn.unchecked_transaction()?;
         for (subkind, meta) in [("formula", formula_meta), ("cask", cask_meta)] {
             for (name, summary) in meta {
                 tx.execute(
