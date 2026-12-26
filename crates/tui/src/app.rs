@@ -4,15 +4,11 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Instant;
 
 use chrono::{DateTime, FixedOffset, Local, Utc};
-
-use ratatui::style::Color;
-use ratatui::widgets::{ListState, TableState};
 use url::{Position, Url};
 
-use crate::theme::{Palette, ThemeMode};
 use ma_veille_core::config::FeedConfig;
 use ma_veille_core::db::Db;
-use ma_veille_core::look::{Background, Look};
+use ma_veille_core::look::{Background, Look, ThemeMode};
 use ma_veille_core::models::{BREW_SOURCE, Item, SourceKind};
 
 /// How long a sidebar source stays highlighted after receiving new items (ms).
@@ -88,15 +84,6 @@ pub enum Focus {
     Detail,
 }
 
-/// The Detail panel's summary as last converted to text, with what it was converted
-/// from: the panel is drawn several times a second, and an HTML summary of 40 KB takes
-/// milliseconds to lay out.
-pub struct RenderedSummary {
-    pub summary: String,
-    pub width: usize,
-    pub text: String,
-}
-
 pub struct App {
     pub items: Vec<Item>,
     pub sidebar_entries: Vec<SidebarEntry>,
@@ -110,14 +97,12 @@ pub struct App {
     pub filter_text: String,
     pub filtering: bool,
     pub focus: Focus,
-    pub sources_state: ListState,
-    pub items_state: TableState,
+    /// The selected row of the Sources panel, section headers counted.
+    pub source_row: usize,
+    /// The selected row of the filtered item list.
+    pub item_row: usize,
     pub detail_scroll: u16,
     pub look: Look,
-    pub palette: Palette,
-    /// Whether the terminal shows 24-bit color; without it the palette is reduced to
-    /// the 256 xterm colors.
-    pub true_color: bool,
     /// The themes drawn on the terminal's background, unless the user chose otherwise.
     pub terminal_background: Vec<ThemeMode>,
     /// Sources that recently received new items → highlighted in sidebar for 1.5s
@@ -125,8 +110,6 @@ pub struct App {
     /// Highest item id loaded so far; `None` until the first load. Ids only grow, so an
     /// item above it is new, whatever the read filter or the counts did meanwhile.
     pub last_seen_id: Option<i64>,
-    /// Cache of the selected item's summary text, see [`RenderedSummary`].
-    pub rendered_summary: std::cell::RefCell<Option<RenderedSummary>>,
     /// Per source: (unread, total) over the whole database, for the sidebar
     pub source_counts: HashMap<String, (usize, usize)>,
     /// Sources excluded from the items list (session-only, highlight still applies)
@@ -150,7 +133,8 @@ pub struct App {
 /// The window that lists the feeds of config.toml.
 #[derive(Default)]
 pub struct FeedsWindow {
-    pub table: TableState,
+    /// The selected row.
+    pub row: usize,
     pub removal: Option<FeedRemoval>,
 }
 
@@ -257,11 +241,6 @@ fn suggest_name(text: &str) -> String {
 
 impl App {
     pub fn new(show_read: bool, theme: ThemeMode) -> Self {
-        let palette = Palette::for_terminal(theme, true);
-        let mut sources_state = ListState::default();
-        sources_state.select(Some(0));
-        let mut items_state = TableState::default();
-        items_state.select(Some(0));
         Self {
             items: vec![],
             sidebar_entries: vec![SidebarEntry::All],
@@ -270,21 +249,18 @@ impl App {
             filter_text: String::new(),
             filtering: false,
             focus: Focus::Items,
-            sources_state,
-            items_state,
+            source_row: 0,
+            item_row: 0,
             detail_scroll: 0,
             look: Look {
                 theme,
                 backgrounds: BTreeMap::new(),
             },
-            palette,
-            true_color: true,
             terminal_background: Vec::new(),
             relative_dates: true,
             fixed_now: None,
             highlight_sources: HashMap::new(),
             last_seen_id: None,
-            rendered_summary: std::cell::RefCell::new(None),
             source_counts: HashMap::new(),
             hidden_sources: HashSet::new(),
             configured_feeds: None,
@@ -294,17 +270,6 @@ impl App {
             help_scroll: 0,
             add_feed: AddFeedState::default(),
             feeds_window: None,
-        }
-    }
-
-    /// Switches the theme or the terminal's color depth. After startup the palette
-    /// is only set here, so it always matches both.
-    pub fn set_theme(&mut self, theme: ThemeMode, true_color: bool) {
-        self.look.theme = theme;
-        self.true_color = true_color;
-        self.palette = Palette::for_terminal(theme, true_color);
-        if self.uses_terminal_background() {
-            self.palette.bg = Color::Reset;
         }
     }
 
@@ -326,7 +291,6 @@ impl App {
         };
         self.look.backgrounds.insert(self.look.theme, chosen);
         self.confirm(format!("{}: on {shown} background", self.look.theme.name()));
-        self.set_theme(self.look.theme, self.true_color);
     }
 
     pub fn feeds(&self) -> &[FeedConfig] {
@@ -338,6 +302,9 @@ impl App {
     pub fn set_feeds(&mut self, mut feeds: Vec<FeedConfig>) {
         feeds.sort_by(|a, b| a.name.cmp(&b.name)); // as in the sidebar
         let selected = self.selected_feed().cloned();
+        if let Some(window) = &mut self.feeds_window {
+            window.row = window.row.min(feeds.len().saturating_sub(1));
+        }
         self.configured_feeds = Some(feeds);
         if let Some(feed) = selected {
             self.select_feed(&feed.name, &feed.url);
@@ -351,20 +318,30 @@ impl App {
             .iter()
             .position(|feed| feed.name == name && feed.url == url);
         if let (Some(window), Some(index)) = (&mut self.feeds_window, index) {
-            window.table.select(Some(index));
+            window.row = index;
         }
     }
 
     pub fn open_feeds_window(&mut self) {
-        let mut window = FeedsWindow::default();
-        window.table.select(Some(0));
-        self.feeds_window = Some(window);
+        self.feeds_window = Some(FeedsWindow::default());
+    }
+
+    pub fn next_feed(&mut self) {
+        let last = self.feeds().len().saturating_sub(1);
+        if let Some(window) = &mut self.feeds_window {
+            window.row = (window.row + 1).min(last);
+        }
+    }
+
+    pub fn prev_feed(&mut self) {
+        if let Some(window) = &mut self.feeds_window {
+            window.row = window.row.saturating_sub(1);
+        }
     }
 
     /// The feed the Feeds window is on; `None` when it is closed or empty.
     pub fn selected_feed(&self) -> Option<&FeedConfig> {
-        let row = self.feeds_window.as_ref()?.table.selected()?;
-        self.feeds().get(row).or(self.feeds().last())
+        self.feeds().get(self.feeds_window.as_ref()?.row)
     }
 
     /// Asks to confirm the removal of the selected feed.
@@ -507,10 +484,7 @@ impl App {
 
     /// The source of the selected sidebar entry; `None` on All or a section header.
     pub fn selected_sidebar_source(&self) -> Option<&str> {
-        match self
-            .sidebar_entries
-            .get(self.sources_state.selected().unwrap_or(0))?
-        {
+        match self.sidebar_entries.get(self.source_row)? {
             SidebarEntry::Source(name) | SidebarEntry::Builtin(name) => Some(name),
             SidebarEntry::All | SidebarEntry::Header(_) => None,
         }
@@ -519,10 +493,7 @@ impl App {
     /// Filters the item list on the selected sidebar entry (All clears the filter) and
     /// moves to the list's top. Returns false, changing nothing, on a section header.
     pub fn filter_on_selected_source(&mut self) -> bool {
-        let source = match self
-            .sidebar_entries
-            .get(self.sources_state.selected().unwrap_or(0))
-        {
+        let source = match self.sidebar_entries.get(self.source_row) {
             Some(SidebarEntry::All) => None,
             Some(SidebarEntry::Source(name) | SidebarEntry::Builtin(name)) => Some(name.clone()),
             Some(SidebarEntry::Header(_)) | None => return false,
@@ -600,23 +571,14 @@ impl App {
         }
         // The list is rebuilt in alphabetical order, so a new source can shift the
         // selected one: keep the cursor on the same entry, not the same row.
-        let selected = self
-            .sources_state
-            .selected()
-            .and_then(|i| self.sidebar_entries.get(i))
-            .map(sidebar_key);
+        let selected = self.sidebar_entries.get(self.source_row).map(sidebar_key);
         self.sidebar_entries = build_sidebar_entries(&rss, &builtins);
-        if let Some(i) = selected.and_then(|key| {
-            self.sidebar_entries
-                .iter()
-                .position(|e| sidebar_key(e) == key)
-        }) {
-            self.sources_state.select(Some(i));
-        } else if let Some(i) = self.sources_state.selected() {
+        let mut keys = self.sidebar_entries.iter().map(sidebar_key);
+        self.source_row = match keys.position(|key| Some(key) == selected) {
+            Some(row) => row,
             // The selected source is gone: stay on the same row, within the list.
-            self.sources_state
-                .select(Some(i.min(self.sidebar_entries.len().saturating_sub(1))));
-        }
+            None => self.source_row.min(self.sidebar_entries.len() - 1),
+        };
         // A filter on a source no longer listed would show an empty list.
         if self
             .source_filter
@@ -627,86 +589,55 @@ impl App {
         }
     }
 
-    /// Keeps an item selected, within the filtered list, once that list changed.
+    /// Keeps the item selection within the filtered list, once that list changed.
     pub fn clamp_item_selection(&mut self) {
-        let len = self.filtered().count();
-        if len == 0 {
-            self.items_state.select(None);
-        } else {
-            match self.items_state.selected() {
-                None => self.items_state.select(Some(0)),
-                Some(i) if i >= len => self.items_state.select(Some(len - 1)),
-                Some(_) => {}
-            }
-        }
+        let last = self.filtered().count().saturating_sub(1);
+        self.item_row = self.item_row.min(last);
     }
 
     pub fn selected_item(&self) -> Option<&Item> {
-        let idx = self.items_state.selected()?;
-        self.filtered().nth(idx)
+        self.filtered().nth(self.item_row)
     }
 
     pub fn next_item(&mut self) {
-        let len = self.filtered_items().len();
-        if len == 0 {
-            return;
-        }
-        let i = match self.items_state.selected() {
-            Some(i) => (i + 1).min(len - 1),
-            None => 0,
-        };
-        self.items_state.select(Some(i));
+        self.item_row += 1;
+        self.clamp_item_selection();
         self.detail_scroll = 0;
     }
 
     pub fn prev_item(&mut self) {
-        let i = match self.items_state.selected() {
-            Some(0) | None => 0,
-            Some(i) => i - 1,
-        };
-        self.items_state.select(Some(i));
+        self.item_row = self.item_row.saturating_sub(1);
         self.detail_scroll = 0;
     }
 
     pub fn jump_top(&mut self) {
-        self.items_state.select(Some(0));
+        self.item_row = 0;
         self.detail_scroll = 0;
     }
 
     pub fn jump_bottom(&mut self) {
-        let len = self.filtered_items().len();
-        if len > 0 {
-            self.items_state.select(Some(len - 1));
-        }
+        self.item_row = self.filtered().count().saturating_sub(1);
         self.detail_scroll = 0;
     }
 
     pub fn next_source(&mut self) {
-        let len = self.sidebar_entries.len();
-        if len == 0 {
-            return;
-        }
-        let start = match self.sources_state.selected() {
-            Some(i) => (i + 1).min(len - 1),
-            None => 0,
-        };
-        // Advance past any consecutive headers; if none found, stay put.
-        if let Some(i) =
-            (start..len).find(|&j| !matches!(self.sidebar_entries[j], SidebarEntry::Header(_)))
-        {
-            self.sources_state.select(Some(i));
+        // Past the section headers; below the last source, stay put.
+        let is_source =
+            |row: &usize| !matches!(self.sidebar_entries[*row], SidebarEntry::Header(_));
+        let mut below = self.source_row + 1..self.sidebar_entries.len();
+        if let Some(row) = below.find(is_source) {
+            self.source_row = row;
         }
     }
 
     pub fn prev_source(&mut self) {
-        let mut i = match self.sources_state.selected() {
-            Some(0) | None => 0,
-            Some(i) => i - 1,
-        };
-        if matches!(self.sidebar_entries.get(i), Some(SidebarEntry::Header(_))) {
-            i = i.saturating_sub(1);
+        self.source_row = self.source_row.saturating_sub(1);
+        if matches!(
+            self.sidebar_entries.get(self.source_row),
+            Some(SidebarEntry::Header(_))
+        ) {
+            self.source_row = self.source_row.saturating_sub(1);
         }
-        self.sources_state.select(Some(i));
     }
 }
 

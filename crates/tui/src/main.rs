@@ -17,7 +17,7 @@ use ma_veille_tui::{
     app::{AddFeedState, App, FeedRemoval, Focus, Reload},
     events::{AppEvent, spawn_input_task},
     theme::{ThemeMode, themes_readable_on},
-    ui,
+    ui::{self, View},
 };
 use ratatui::{Terminal, backend::CrosstermBackend, style::Color};
 use std::io;
@@ -84,7 +84,6 @@ async fn main() -> Result<()> {
         configured_terminal_background(&config.app.terminal_background, ask_terminal_background);
     app.terminal_background = terminal_background;
     app.look.backgrounds = config.app.backgrounds.clone();
-    app.set_theme(theme, true_color);
     app.status_message = theme_warning.or(background_warning);
     let look_at_start = app.look.clone();
 
@@ -97,7 +96,8 @@ async fn main() -> Result<()> {
     // Initial load
     reload_items(&db, &mut app);
 
-    let result = run_loop(&mut terminal, &mut app, &mut rx, &db, &config_path).await;
+    let view = View::new(true_color);
+    let result = run_loop(&mut terminal, view, &mut app, &mut rx, &db, &config_path).await;
 
     let _ = terminal.show_cursor();
     ratatui::restore();
@@ -109,13 +109,14 @@ async fn main() -> Result<()> {
 
 async fn run_loop(
     terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
+    mut view: View,
     app: &mut App,
     rx: &mut mpsc::Receiver<AppEvent>,
     db: &Db,
     config_path: &Path,
 ) -> Result<()> {
     loop {
-        terminal.draw(|f| ui::draw(f, app))?;
+        terminal.draw(|f| ui::draw(f, app, &mut view))?;
 
         let Some(event) = rx.recv().await else { break };
 
@@ -311,7 +312,7 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db, config_path
             reload_items(db, app);
         }
         KeyCode::Char('T') => {
-            app.set_theme(app.look.theme.toggle(), app.true_color);
+            app.look.theme = app.look.theme.toggle();
         }
         KeyCode::Char('b') => app.toggle_terminal_background(),
         KeyCode::Char('d') => {
@@ -330,11 +331,9 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db, config_path
         KeyCode::Char('/') => {
             app.filtering = true;
             app.filter_text.clear();
-            app.clamp_item_selection();
         }
         KeyCode::Esc => {
             app.filter_text.clear();
-            app.clamp_item_selection();
         }
         KeyCode::Char('o') => open_selected_url(app),
         KeyCode::Enter => match app.focus {
@@ -433,8 +432,8 @@ fn handle_feeds_input(key: crossterm::event::KeyEvent, app: &mut App, db: &Db, c
     }
     match key.code {
         KeyCode::Esc | KeyCode::Char('f') => app.feeds_window = None,
-        KeyCode::Char('j') | KeyCode::Down => window.table.select_next(),
-        KeyCode::Char('k') | KeyCode::Up => window.table.select_previous(),
+        KeyCode::Char('j') | KeyCode::Down => app.next_feed(),
+        KeyCode::Char('k') | KeyCode::Up => app.prev_feed(),
         KeyCode::Char('+') => app.add_feed = AddFeedState::open(),
         KeyCode::Char('x') => app.ask_feed_removal(),
         KeyCode::Char('p') => pause_selected_feed(app, config_path),

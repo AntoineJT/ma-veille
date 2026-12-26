@@ -4,20 +4,71 @@ use chrono::{DateTime, TimeZone, Utc};
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},
-    style::{Modifier, Style},
+    style::{Color, Modifier, Style},
     text::{Line, Span, Text},
-    widgets::{Block, Borders, Cell, Clear, List, ListItem, Padding, Paragraph, Row, Table, Wrap},
+    widgets::{
+        Block, Borders, Cell, Clear, List, ListItem, ListState, Padding, Paragraph, Row, Table,
+        TableState, Wrap,
+    },
 };
 
 use crate::app::{
-    AddFeedField, App, CONFIRMATION_DURATION_MS, FeedRemoval, Focus, HIGHLIGHT_DURATION_MS,
-    RenderedSummary, SidebarEntry, shown_address,
+    AddFeedField, App, CONFIRMATION_DURATION_MS, FeedRemoval, FeedsWindow, Focus,
+    HIGHLIGHT_DURATION_MS, SidebarEntry, shown_address,
 };
+use crate::theme::Palette;
 use ma_veille_core::models::SourceKind;
 
-pub fn draw(f: &mut Frame, app: &mut App) {
+/// What drawing needs from the terminal and from one frame to the next: the state of the
+/// app itself is in [`App`], which knows nothing of the terminal.
+pub struct View {
+    /// Whether the terminal shows 24-bit color; without it the palette is reduced to
+    /// the 256 xterm colors.
+    true_color: bool,
+    sources: ListState,
+    items: TableState,
+    feeds: TableState,
+    pub summary: Option<RenderedSummary>,
+}
+
+/// The Detail panel's summary as last converted to text, with what it was converted
+/// from: the panel is drawn several times a second, and an HTML summary of 40 KB takes
+/// milliseconds to lay out.
+pub struct RenderedSummary {
+    summary: String,
+    width: usize,
+    pub text: String,
+}
+
+impl View {
+    pub fn new(true_color: bool) -> Self {
+        Self {
+            true_color,
+            sources: ListState::default(),
+            items: TableState::default(),
+            feeds: TableState::default(),
+            summary: None,
+        }
+    }
+
+    /// The colors `app` is drawn with.
+    pub fn palette(&self, app: &App) -> Palette {
+        let mut palette = Palette::for_terminal(app.look.theme, self.true_color);
+        if app.uses_terminal_background() {
+            palette.bg = Color::Reset;
+        }
+        palette
+    }
+}
+
+pub fn draw(f: &mut Frame, app: &mut App, view: &mut View) {
     let area = f.area();
-    paint(f, app, area);
+    let palette = &view.palette(app);
+    view.sources.select(Some(app.source_row));
+    view.items.select(Some(app.item_row));
+    view.feeds
+        .select(app.feeds_window.as_ref().map(|window| window.row));
+    paint(f, palette, area);
 
     // Outer vertical split: main area + status bar
     let vertical = Layout::default()
@@ -35,53 +86,55 @@ pub fn draw(f: &mut Frame, app: &mut App) {
         ])
         .split(vertical[0]);
 
-    draw_sources(f, app, horizontal[0]);
-    draw_items(f, app, horizontal[1]);
-    draw_detail(f, app, horizontal[2]);
-    draw_status(f, app, vertical[1]);
+    draw_sources(f, app, palette, &mut view.sources, horizontal[0]);
+    draw_items(f, app, palette, &mut view.items, horizontal[1]);
+    draw_detail(f, app, palette, &mut view.summary, horizontal[2]);
+    draw_status(f, app, palette, vertical[1]);
 
     if app.show_help {
-        draw_help(f, app, area);
+        draw_help(f, app, palette, area);
     }
     // Above the status bar, which says what its keys did.
-    draw_feeds_window(f, app, vertical[0]);
+    if let Some(window) = &app.feeds_window {
+        draw_feeds_window(f, app, palette, window, &mut view.feeds, vertical[0]);
+    }
     if app.add_feed.active {
-        draw_add_feed(f, app, area);
+        draw_add_feed(f, app, palette, area);
     }
 }
 
 /// Fills `area` with the palette's background and text color, which every widget drawn
 /// on top keeps unless it sets its own: the terminal's background shows only when the
 /// palette asks for it, its text color never.
-fn paint(f: &mut Frame, app: &App, area: Rect) {
-    let base = Style::default().bg(app.palette.bg).fg(app.palette.fg);
+fn paint(f: &mut Frame, palette: &Palette, area: Rect) {
+    let base = Style::default().bg(palette.bg).fg(palette.fg);
     f.render_widget(Block::default().style(base), area);
 }
 
 /// A focused panel's title takes the accent of its border; an unfocused one stays in
 /// the text color, the border being drawn in a color too faint for text.
-fn title_style(app: &App, pane: Focus) -> Style {
+fn title_style(app: &App, palette: &Palette, pane: Focus) -> Style {
     if app.focus == pane {
-        Style::default().fg(app.palette.focused_border)
+        Style::default().fg(palette.focused_border)
     } else {
-        Style::default().fg(app.palette.fg)
+        Style::default().fg(palette.fg)
     }
 }
 
-fn border_style(app: &App, pane: Focus) -> Style {
+fn border_style(app: &App, palette: &Palette, pane: Focus) -> Style {
     if app.focus == pane {
-        Style::default().fg(app.palette.focused_border)
+        Style::default().fg(palette.focused_border)
     } else {
-        Style::default().fg(app.palette.border_fg)
+        Style::default().fg(palette.border_fg)
     }
 }
 
-fn draw_sources(f: &mut Frame, app: &mut App, area: Rect) {
+fn draw_sources(f: &mut Frame, app: &App, palette: &Palette, state: &mut ListState, area: Rect) {
     let block = Block::default()
         .title(" Sources ")
         .borders(Borders::ALL)
-        .border_style(border_style(app, Focus::Sources))
-        .title_style(title_style(app, Focus::Sources));
+        .border_style(border_style(app, palette, Focus::Sources))
+        .title_style(title_style(app, palette, Focus::Sources));
 
     // Counted by the database over every item: the loaded list lacks the read ones
     // when they are hidden.
@@ -90,14 +143,14 @@ fn draw_sources(f: &mut Frame, app: &mut App, area: Rect) {
         .values()
         .fold((0, 0), |(u, t), &(su, st)| (u + su, t + st));
 
-    let section_style = Style::default().fg(app.palette.section_fg);
-    let brew_style = Style::default().fg(app.palette.brew_fg);
-    let hidden_style = Style::default().fg(app.palette.read_fg);
+    let section_style = Style::default().fg(palette.section_fg);
+    let brew_style = Style::default().fg(palette.brew_fg);
+    let hidden_style = Style::default().fg(palette.read_fg);
     let active_style = Style::default()
-        .fg(app.palette.focused_border)
+        .fg(palette.focused_border)
         .add_modifier(Modifier::BOLD);
     let highlight_style = Style::default()
-        .fg(app.palette.unread_dot)
+        .fg(palette.unread_dot)
         .add_modifier(Modifier::BOLD);
 
     let is_highlighted = |name: &str| -> bool {
@@ -165,16 +218,16 @@ fn draw_sources(f: &mut Frame, app: &mut App, area: Rect) {
         .block(block)
         .highlight_style(
             Style::default()
-                .bg(app.palette.highlight_bg)
-                .fg(app.palette.highlight_fg)
+                .bg(palette.highlight_bg)
+                .fg(palette.highlight_fg)
                 .add_modifier(Modifier::BOLD),
         )
         .highlight_symbol("> ");
 
-    f.render_stateful_widget(list, area, &mut app.sources_state);
+    f.render_stateful_widget(list, area, state);
 }
 
-fn draw_items(f: &mut Frame, app: &mut App, area: Rect) {
+fn draw_items(f: &mut Frame, app: &App, palette: &Palette, state: &mut TableState, area: Rect) {
     let block = Block::default()
         .title(if app.filtering || !app.filter_text.is_empty() {
             format!(" Items  / {} ", app.filter_text)
@@ -182,16 +235,15 @@ fn draw_items(f: &mut Frame, app: &mut App, area: Rect) {
             " Items ".to_string()
         })
         .borders(Borders::ALL)
-        .border_style(border_style(app, Focus::Items))
-        .title_style(title_style(app, Focus::Items));
+        .border_style(border_style(app, palette, Focus::Items))
+        .title_style(title_style(app, palette, Focus::Items));
 
-    let unread_dot_color = app.palette.unread_dot;
-    let read_fg = app.palette.read_fg;
-    let source_fg = app.palette.source_fg;
-    let date_fg = app.palette.date_fg;
-    let brew_fg = app.palette.brew_fg;
+    let unread_dot_color = palette.unread_dot;
+    let read_fg = palette.read_fg;
+    let source_fg = palette.source_fg;
+    let date_fg = palette.date_fg;
+    let brew_fg = palette.brew_fg;
 
-    // Collect rows without holding a borrow on app (needed for items_state later)
     let rows: Vec<Row> = {
         let filtered = app.filtered_items();
         filtered
@@ -238,20 +290,26 @@ fn draw_items(f: &mut Frame, app: &mut App, area: Rect) {
         .block(block)
         .row_highlight_style(
             Style::default()
-                .bg(app.palette.highlight_bg)
-                .fg(app.palette.highlight_fg),
+                .bg(palette.highlight_bg)
+                .fg(palette.highlight_fg),
         )
         .highlight_symbol("▶ ");
 
-    f.render_stateful_widget(table, area, &mut app.items_state);
+    f.render_stateful_widget(table, area, state);
 }
 
-fn draw_detail(f: &mut Frame, app: &mut App, area: Rect) {
+fn draw_detail(
+    f: &mut Frame,
+    app: &mut App,
+    palette: &Palette,
+    cache: &mut Option<RenderedSummary>,
+    area: Rect,
+) {
     let block = Block::default()
         .title(" Detail ")
         .borders(Borders::ALL)
-        .border_style(border_style(app, Focus::Detail))
-        .title_style(title_style(app, Focus::Detail));
+        .border_style(border_style(app, palette, Focus::Detail))
+        .title_style(title_style(app, palette, Focus::Detail));
 
     let Some(item) = app.selected_item() else {
         f.render_widget(Paragraph::new("No item selected").block(block), area);
@@ -268,9 +326,9 @@ fn draw_detail(f: &mut Frame, app: &mut App, area: Rect) {
         .format("%Y-%m-%d %H:%M")
         .to_string();
 
-    let label_style = Style::default().fg(app.palette.source_fg);
-    let url_style = Style::default().fg(app.palette.url_fg);
-    let divider_style = Style::default().fg(app.palette.section_fg);
+    let label_style = Style::default().fg(palette.source_fg);
+    let url_style = Style::default().fg(palette.url_fg);
+    let divider_style = Style::default().fg(palette.section_fg);
 
     let mut lines: Vec<Line> = vec![
         Line::from(vec![
@@ -303,7 +361,6 @@ fn draw_detail(f: &mut Frame, app: &mut App, area: Rect) {
 
     if let Some(summary) = &item.summary {
         let width = area.width.saturating_sub(2) as usize;
-        let mut cache = app.rendered_summary.borrow_mut();
         let rendered = match cache.take() {
             Some(c) if c.width == width && c.summary == *summary => c,
             _ => RenderedSummary {
@@ -334,7 +391,7 @@ fn draw_detail(f: &mut Frame, app: &mut App, area: Rect) {
     f.render_widget(paragraph.scroll((app.detail_scroll, 0)), area);
 }
 
-fn draw_status(f: &mut Frame, app: &mut App, area: Rect) {
+fn draw_status(f: &mut Frame, app: &App, palette: &Palette, area: Rect) {
     let confirmation = app
         .confirmation
         .as_ref()
@@ -368,11 +425,8 @@ fn draw_status(f: &mut Frame, app: &mut App, area: Rect) {
         ];
         fit_hints(&hints, area.width as usize)
     };
-    let para = Paragraph::new(keys).style(
-        Style::default()
-            .bg(app.palette.status_bg)
-            .fg(app.palette.status_fg),
-    );
+    let para =
+        Paragraph::new(keys).style(Style::default().bg(palette.status_bg).fg(palette.status_fg));
     f.render_widget(para, area);
 }
 
@@ -414,7 +468,7 @@ fn centered_rect(width: u16, height: u16, area: Rect) -> Rect {
     }
 }
 
-fn draw_help(f: &mut Frame, app: &mut App, area: Rect) {
+fn draw_help(f: &mut Frame, app: &mut App, palette: &Palette, area: Rect) {
     let lines: Vec<Line> = vec![
         Line::from(Span::styled(
             "  Navigation",
@@ -497,7 +551,7 @@ fn draw_help(f: &mut Frame, app: &mut App, area: Rect) {
     let mut block = Block::default()
         .title(format!(" Help — ma-veille {} ", env!("CARGO_PKG_VERSION")))
         .borders(Borders::ALL)
-        .border_style(Style::default().fg(app.palette.focused_border));
+        .border_style(Style::default().fg(palette.focused_border));
     if max_scroll > 0 {
         let hint = match (app.help_scroll > 0, app.help_scroll < max_scroll) {
             (false, _) => " ↓ more  j/k ↑↓ ",
@@ -508,7 +562,7 @@ fn draw_help(f: &mut Frame, app: &mut App, area: Rect) {
     }
 
     f.render_widget(Clear, popup_area);
-    paint(f, app, popup_area);
+    paint(f, palette, popup_area);
     f.render_widget(
         Paragraph::new(Text::from(lines))
             .block(block)
@@ -517,14 +571,17 @@ fn draw_help(f: &mut Frame, app: &mut App, area: Rect) {
     );
 }
 
-fn draw_feeds_window(f: &mut Frame, app: &mut App, area: Rect) {
+fn draw_feeds_window(
+    f: &mut Frame,
+    app: &App,
+    palette: &Palette,
+    window: &FeedsWindow,
+    state: &mut TableState,
+    area: Rect,
+) {
     const NAME_WIDTH: u16 = 22;
     const UNREAD_WIDTH: u16 = 10;
     const PAUSED: &str = "paused  ";
-    // Taken out while it is drawn: the rows borrow the rest of the app.
-    let Some(mut window) = app.feeds_window.take() else {
-        return;
-    };
     let feeds = app.feeds();
     // Around the feeds: the borders, the column titles, a blank line and the keys.
     let height = u16::try_from(feeds.len().max(3)).unwrap_or(u16::MAX);
@@ -532,7 +589,7 @@ fn draw_feeds_window(f: &mut Frame, app: &mut App, area: Rect) {
     let block = Block::default()
         .title(format!(" Feeds ({}) ", feeds.len()))
         .borders(Borders::ALL)
-        .border_style(Style::default().fg(app.palette.focused_border));
+        .border_style(Style::default().fg(palette.focused_border));
     let [list, _, keys] = Layout::vertical([
         Constraint::Min(0),
         Constraint::Length(1),
@@ -541,10 +598,10 @@ fn draw_feeds_window(f: &mut Frame, app: &mut App, area: Rect) {
     .areas(block.inner(popup_area));
 
     f.render_widget(Clear, popup_area);
-    paint(f, app, popup_area);
+    paint(f, palette, popup_area);
     f.render_widget(block, popup_area);
 
-    let dim = Style::default().fg(app.palette.section_fg);
+    let dim = Style::default().fg(palette.section_fg);
     let hints: &[(u8, &str)] = if feeds.is_empty() {
         let text = "\n  No feeds yet. Press + and paste the address of an RSS or Atom feed.";
         f.render_widget(Paragraph::new(text).wrap(Wrap { trim: false }), list);
@@ -560,10 +617,10 @@ fn draw_feeds_window(f: &mut Frame, app: &mut App, area: Rect) {
                 Line::from(truncate_chars(&feed.name, usize::from(NAME_WIDTH) - 1)),
                 Line::from(format!("{unread}/{total}")),
                 Line::from(vec![
-                    Span::styled(paused, Style::default().fg(app.palette.unread_dot)),
+                    Span::styled(paused, Style::default().fg(palette.unread_dot)),
                     Span::styled(
                         truncate_chars(&address, width),
-                        Style::default().fg(app.palette.url_fg),
+                        Style::default().fg(palette.url_fg),
                     ),
                 ]),
             ]);
@@ -578,11 +635,11 @@ fn draw_feeds_window(f: &mut Frame, app: &mut App, area: Rect) {
             .header(Row::new(["Name", "Unread", "Address"]).style(dim))
             .row_highlight_style(
                 Style::default()
-                    .bg(app.palette.highlight_bg)
-                    .fg(app.palette.highlight_fg),
+                    .bg(palette.highlight_bg)
+                    .fg(palette.highlight_fg),
             )
             .highlight_symbol("▶ ");
-        f.render_stateful_widget(table, list, &mut window.table);
+        f.render_stateful_widget(table, list, state);
         &[
             (2, "[+] Add"),
             (1, "[x] Remove"),
@@ -594,13 +651,12 @@ fn draw_feeds_window(f: &mut Frame, app: &mut App, area: Rect) {
     let hints = fit_hints(hints, keys.width.into());
     f.render_widget(Paragraph::new(hints).style(dim), keys);
     if let Some(removal) = &window.removal {
-        draw_feed_removal(f, app, removal, area);
+        draw_feed_removal(f, palette, removal, area);
     }
-    app.feeds_window = Some(window);
 }
 
-fn draw_feed_removal(f: &mut Frame, app: &App, removal: &FeedRemoval, area: Rect) {
-    let dim = Style::default().fg(app.palette.section_fg);
+fn draw_feed_removal(f: &mut Frame, palette: &Palette, removal: &FeedRemoval, area: Rect) {
+    let dim = Style::default().fg(palette.section_fg);
     let name = truncate_chars(&removal.feed.name, 28);
     let mut lines = vec![
         Line::from(""),
@@ -629,19 +685,19 @@ fn draw_feed_removal(f: &mut Frame, app: &App, removal: &FeedRemoval, area: Rect
     let block = Block::default()
         .title(" Remove Feed ")
         .borders(Borders::ALL)
-        .border_style(Style::default().fg(app.palette.unread_dot));
+        .border_style(Style::default().fg(palette.unread_dot));
     f.render_widget(Clear, popup_area);
-    paint(f, app, popup_area);
+    paint(f, palette, popup_area);
     f.render_widget(Paragraph::new(lines).block(block), popup_area);
 }
 
-fn draw_add_feed(f: &mut Frame, app: &App, area: Rect) {
+fn draw_add_feed(f: &mut Frame, app: &App, palette: &Palette, area: Rect) {
     let s = &app.add_feed;
     let url_active = s.field == AddFeedField::Url;
     let active_style = Style::default()
-        .fg(app.palette.focused_border)
+        .fg(palette.focused_border)
         .add_modifier(Modifier::BOLD);
-    let inactive_style = Style::default().fg(app.palette.read_fg);
+    let inactive_style = Style::default().fg(palette.read_fg);
 
     // Modal inner width = 56 - 2 borders - 2 of padding = 52. Label = 5 chars. Cursor = 1
     // char. Max text visible = 52 - 5 - 1 = 46 chars. Truncate from the left so the
@@ -698,12 +754,12 @@ fn draw_add_feed(f: &mut Frame, app: &App, area: Rect) {
     if let Some(err) = &s.error {
         lines.push(Line::from(Span::styled(
             format!("⚠ {err}"),
-            Style::default().fg(app.palette.unread_dot),
+            Style::default().fg(palette.unread_dot),
         )));
     } else {
         lines.push(Line::from(Span::styled(
             "[Tab] switch field  [Enter] confirm  [Esc] cancel",
-            Style::default().fg(app.palette.section_fg),
+            Style::default().fg(palette.section_fg),
         )));
     }
 
@@ -711,7 +767,7 @@ fn draw_add_feed(f: &mut Frame, app: &App, area: Rect) {
         .title(" Add Feed ")
         .borders(Borders::ALL)
         .padding(Padding::left(2))
-        .border_style(Style::default().fg(app.palette.focused_border));
+        .border_style(Style::default().fg(palette.focused_border));
     // An error can take several lines. line_count includes the borders.
     let modal = Paragraph::new(lines)
         .block(block)
@@ -719,7 +775,7 @@ fn draw_add_feed(f: &mut Frame, app: &App, area: Rect) {
     let popup_area = centered_rect(56, modal.line_count(52) as u16, area);
 
     f.render_widget(Clear, popup_area);
-    paint(f, app, popup_area);
+    paint(f, palette, popup_area);
     f.render_widget(modal, popup_area);
 }
 
