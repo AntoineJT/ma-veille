@@ -437,7 +437,6 @@ fn draw_help(f: &mut Frame, app: &mut App, area: Rect) {
         )),
         Line::from("  Enter         Filter by source"),
         Line::from("  h             Hide / show source"),
-        Line::from("  +             Add a new feed"),
         Line::from(""),
         Line::from(Span::styled(
             "  Add Feed modal",
@@ -465,6 +464,7 @@ fn draw_help(f: &mut Frame, app: &mut App, area: Rect) {
             }
         )),
         Line::from(""),
+        Line::from("  +             Add a new feed"),
         Line::from("  ?             Toggle this help"),
         Line::from("  q / Ctrl+C    Quit"),
         Line::from(""),
