@@ -3,7 +3,7 @@
 # and the real TUI in isolated HOMEs, against feeds served locally, and checks what
 # a user would see. Never touches the user's own config, database or Homebrew.
 #
-# Usage: app-test.sh [--bin DIR] [--db PATH] [--work DIR] [scenario...]
+# Usage: run.sh [--bin DIR] [--db PATH] [--work DIR] [scenario...]
 #   scenario  upgrade (default with fresh): a copy of an existing database
 #             fresh: no config, no database, as right after `brew install`; also checks
 #             the daemon does not reload its config in a loop while config.toml is absent
@@ -14,12 +14,12 @@
 #             must be empty or one this script made before, as its scenario folders
 #             are deleted and recreated
 # Env: APP_TEST_VENV — a venv that has pyte; otherwise one is created in the work
-#      directory and pyte installed (needs the network).
+#      directory and requirements.txt installed in it (needs the network).
 # Exit status: 0 when every check of every scenario passed, 1 when a check failed,
 # 2 when the test could not run (usage, binaries, pyte, feed server).
 set -euo pipefail
 # The app's paths here are macOS's; elsewhere XDG paths could reach the user's own files.
-[[ "$(uname)" = Darwin ]] || { echo "app-test.sh runs on macOS only" >&2; exit 2; }
+[[ "$(uname)" = Darwin ]] || { echo "run.sh runs on macOS only" >&2; exit 2; }
 need() { [[ $# -ge 2 ]] || { echo "$1 needs a value" >&2; exit 2; }; }
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -41,7 +41,7 @@ db=${db:-"$HOME/Library/Application Support/ma-veille/ma-veille.db"}
 work=${work:-$(mktemp -d "${TMPDIR:-/tmp}/ma-veille-app-test.XXXXXX")}
 mkdir -p "$work"
 if [[ -n "$(ls -A "$work")" ]] && [[ ! -f "$work/.ma-veille-app-test" ]]; then
-    echo "--work $work is not empty and was not made by app-test.sh: give an empty directory" >&2
+    echo "--work $work is not empty and was not made by run.sh: give an empty directory" >&2
     exit 2
 fi
 touch "$work/.ma-veille-app-test"
@@ -60,7 +60,7 @@ done
 venv="${APP_TEST_VENV:-$work/venv}"
 if ! "$venv/bin/python" -I -c "import pyte" 2>/dev/null; then
     python3 -m venv "$venv"
-    "$venv/bin/pip" install --quiet pyte \
+    "$venv/bin/pip" install --quiet --require-hashes --requirement "$here/requirements.txt" \
         || { echo "cannot install pyte (offline?): set APP_TEST_VENV to a venv that has it" >&2; exit 2; }
 fi
 

@@ -1,0 +1,5 @@
+# What run.sh installs to read the TUI's screen: pyte, a terminal emulator, and what it needs.
+pyte==0.8.2 \
+    --hash=sha256:85db42a35798a5aafa96ac4d8da78b090b2c933248819157fc0e6f78876a0135
+wcwidth==0.9.6 \
+    --hash=sha256:a1e564ff7fc57c735e8d798048c2be7ccad6f6e8caa5e2e44979ec56b98aa85c

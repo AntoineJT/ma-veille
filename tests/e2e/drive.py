@@ -7,7 +7,7 @@ Usage: drive.py <bin_dir> <home> <scenario> <feed_base_url>
 Prints one `OK`/`KO` line per check and a `SUMMARY` line, saves the screen after each
 step under <home>/screens/, and exits non-zero when a check fails. A TUI that exits
 before the end is a KO, never a traceback; the daemon is stopped in every case.
-Needs `pyte` (a terminal emulator) importable: app-test.sh provides it.
+Needs `pyte` (a terminal emulator) importable: run.sh provides it.
 """
 
 import fcntl
@@ -219,7 +219,7 @@ def scenario(tui):
 
 
 # Its own session and no stdout: the daemon never holds the caller's pipe, so even a
-# daemon left behind could not hang `app-test.sh | tail`. It is stopped in every case.
+# daemon left behind could not hang `run.sh | tail`. It is stopped in every case.
 with open(DAEMON_LOG, "w") as log:
     daemon = subprocess.Popen([os.path.join(BIN, "ma-veille-daemon")], env=ENV, stderr=log,
                               stdout=subprocess.DEVNULL, start_new_session=True)

@@ -5,11 +5,11 @@
 # a Cargo.lock that cargo leaves as it is;
 # (2) cargo deny check; (3) THIRD-PARTY-NOTICES.md against Cargo.lock; (4) the README
 # screenshots against what the TUI draws; (5) the ignored real_homebrew_cache test; (6) the
-# run-app end-to-end test.
+# end-to-end test.
 #
 # Usage: release-check.sh [--from REF] [--skip-app]
 #   --from      first commit excluded from the per-commit gate (default: the latest v* tag)
-#   --skip-app  do not run the end-to-end app test (run-app skill)
+#   --skip-app  do not run the end-to-end app test (tests/e2e/run.sh)
 # Prints `HEAD vs origin/main: ahead A, behind B` (no fetch), one OK/KO line per check,
 # then `gated: N commit(s) since REF`. Exits 1 when a
 # check fails, 2 on bad usage, an unknown ref, a dirty tree or no clippy. Needs cargo-deny and
@@ -42,8 +42,7 @@ if lr=$(git rev-list --left-right --count "$head...origin/main" 2>/dev/null); th
 else
     echo "HEAD vs origin/main: unknown (no origin/main)"
 fi
-here=$(cd "$(dirname "$0")" && pwd)
-app_test="$here/../../run-app/scripts/app-test.sh"
+app_test="$repo/tests/e2e/run.sh"
 
 failed=0
 report() { # $1: OK|KO, $2: text
@@ -138,10 +137,9 @@ else
 fi
 
 # 6. The app, end to end.
-#    The run-app script beside this skill, not the checked-out commit's: the gate is the
-#    same whatever commit it runs on. Its work directory goes away with $tmp.
+#    Its work directory goes away with $tmp.
 if [[ "$skip_app" -eq 0 ]] && [[ ! -x "$app_test" ]]; then
-    report KO "end-to-end app test — no run-app skill beside this one: $app_test"
+    report KO "end-to-end app test — missing: $app_test"
 elif [[ "$skip_app" -eq 0 ]]; then
     if (cd "$wt" && cargo build --release --quiet) >"$tmp/app.log" 2>&1 \
         && "$app_test" --bin "$CARGO_TARGET_DIR/release" --work "$tmp/app" >"$tmp/app.log" 2>&1; then

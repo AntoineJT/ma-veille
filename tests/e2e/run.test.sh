@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Suite for app-test.sh: argument handling. The scenarios themselves are proven by
-# running app-test.sh against the real binaries (it builds them, so it is slow).
-# Usage: bash app-test.test.sh   — prints one line per case, exits 1 on a failure.
+# Suite for run.sh: argument handling. The scenarios themselves are proven by
+# running run.sh against the real binaries (it builds them, so it is slow).
+# Usage: bash run.test.sh   — prints one line per case, exits 1 on a failure.
 set -u
-script="$(cd "$(dirname "$0")/.." && pwd)/app-test.sh"
+script="$(cd "$(dirname "$0")" && pwd)/run.sh"
 fail=0
 out=$(bash "$script" --bogus 2>&1); code=$?
 if [[ "$code" -eq 2 ]] && printf '%s' "$out" | grep -qF "unknown argument: --bogus"; then
@@ -26,7 +26,7 @@ else
 fi
 mkdir -p "$work/foreign"; touch "$work/foreign/keep"
 out=$(bash "$script" upgrade --bin /nonexistent/bin --work "$work/foreign" 2>&1); code=$?
-if [[ "$code" -eq 2 ]] && printf '%s' "$out" | grep -qF "not made by app-test.sh" && [[ -f "$work/foreign/keep" ]]; then
+if [[ "$code" -eq 2 ]] && printf '%s' "$out" | grep -qF "not made by run.sh" && [[ -f "$work/foreign/keep" ]]; then
     echo "ok   a non-empty --work it did not make is refused, untouched"
 else
     echo "FAIL foreign --work — exit $code, output: $out"; fail=1
