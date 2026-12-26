@@ -41,6 +41,39 @@ fn insert_items_skips_duplicates() {
     );
 }
 
+// Every poll brings back items already stored: each one was written to disk again.
+#[test]
+fn items_already_stored_write_nothing() {
+    let db = Db::open_in_memory().unwrap();
+    let known = [
+        item("a", "Feed", SourceKind::Rss),
+        item("b", "Feed", SourceKind::Rss),
+    ];
+    db.daemon().insert_items(&known, "test");
+    db.daemon().insert_items(&known, "test");
+    db.daemon()
+        .insert_items(&[item("c", "Feed", SourceKind::Rss)], "test");
+    assert_eq!(db.max_item_id().unwrap(), Some(3), "ids were used up");
+}
+
+// A full disk makes SQLite cancel the whole transaction, the items before it included.
+#[test]
+fn an_item_that_cancels_the_transaction_does_not_drop_the_others() {
+    let db = Db::open_in_memory().unwrap();
+    db.conn
+        .execute_batch(
+            "CREATE TRIGGER full BEFORE INSERT ON items WHEN NEW.guid = 'bad'
+             BEGIN SELECT RAISE(ROLLBACK, 'disk full'); END",
+        )
+        .unwrap();
+    let items = ["a", "bad", "c"].map(|guid| item(guid, "Feed", SourceKind::Rss));
+    assert_eq!(db.daemon().insert_items(&items, "test"), 2);
+    let stored = db.load_items(true).unwrap();
+    let mut guids: Vec<&str> = stored.iter().map(|i| i.guid.as_str()).collect();
+    guids.sort();
+    assert_eq!(guids, ["a", "c"]);
+}
+
 #[test]
 fn insert_items_returns_zero_for_empty_slice() {
     let db = Db::open_in_memory().unwrap();

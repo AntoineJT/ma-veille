@@ -158,9 +158,12 @@ impl DaemonDb<'_> {
     /// Returns true if the item was inserted, false if it already existed.
     pub fn insert_item_if_new(&self, item: &Item) -> Result<bool> {
         let rows = self.0.conn.execute(
+            // Not left to OR IGNORE alone: it uses up an id, so it writes, for each item
+            // already stored.
             "INSERT OR IGNORE INTO items
                 (guid, source_name, title, url, summary, published_at, fetched_at, read, kind)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8)",
+             SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8
+             WHERE NOT EXISTS (SELECT 1 FROM items WHERE guid = ?1)",
             params![
                 item.guid,
                 item.source_name,
@@ -179,11 +182,29 @@ impl DaemonDb<'_> {
     /// logged under `[tag]` and skipped: one bad item must not drop the rest of a poll
     /// or a `brew update`.
     pub fn insert_items(&self, items: &[Item], tag: &str) -> usize {
+        self.insert_together(items).unwrap_or_else(|e| {
+            eprintln!("[{tag}] DB error, storing the items one by one: {e:#}");
+            self.insert_one_by_one(items, tag)
+        })
+    }
+
+    /// In one transaction: written to disk once, rather than once per item. All of them
+    /// or, on any error, none.
+    fn insert_together(&self, items: &[Item]) -> Result<usize> {
+        let tx = self.0.conn.unchecked_transaction()?;
+        let mut inserted = 0;
+        for item in items {
+            inserted += usize::from(self.insert_item_if_new(item)?);
+        }
+        tx.commit()?;
+        Ok(inserted)
+    }
+
+    fn insert_one_by_one(&self, items: &[Item], tag: &str) -> usize {
         let mut inserted = 0;
         for item in items {
             match self.insert_item_if_new(item) {
-                Ok(true) => inserted += 1,
-                Ok(false) => {}
+                Ok(new) => inserted += usize::from(new),
                 Err(e) => eprintln!("[{tag}] DB error for {}: {e:#}", item.guid),
             }
         }
