@@ -10,7 +10,7 @@
 #   --bin     use these binaries instead of building `cargo build --release`
 #   --db      database to copy for `upgrade` (default: the user's own, read-only copy;
 #             that of ma-veille 0.5.0, ma-veille-0.5.0.sql, when there is none; a given
-#             path must exist)
+#             path must exist). The copy is deleted once the scenario has passed
 #   --work    working directory (default: a new temporary one, kept for inspection);
 #             must be empty or one this script made before, as its scenario folders
 #             are deleted and recreated
@@ -136,7 +136,12 @@ con.executescript(open(sys.argv[1]).read())' "$here/ma-veille-0.5.0.sql" "$home/
     # In the background, so a signal to this script reaches it through the trap.
     "$venv/bin/python" -I "$here/drive.py" "$bin" "$home" "$scenario" "http://127.0.0.1:$port" &
     drive=$!
-    wait $drive || failed=1
+    if wait $drive; then
+        # It may be a copy of the user's own, which nobody needs any more.
+        rm -f "$home/$data_dir/ma-veille.db"*
+    else
+        failed=1
+    fi
     drive=""
 done
 echo "work directory: $work"
