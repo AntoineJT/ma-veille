@@ -169,7 +169,7 @@ Press `d` to toggle between relative dates ("2h ago", "yesterday") and absolute 
 
 ## Data persistence
 
-- All items are stored in a local SQLite database (`~/Library/Application Support/ma-veille/ma-veille.db`).
+- All items are stored in a local SQLite database (`~/Library/Application Support/ma-veille/ma-veille.db` on macOS, `~/.local/share/ma-veille/ma-veille.db` on Linux).
 - The TUI only ever writes `read` status back to the DB — everything else is written by the daemon.
 - Hidden sources, show-read toggle, relative dates, active theme and the background chosen with `b` are session-only (not persisted).
 - There is no sync, no cloud, no account.
