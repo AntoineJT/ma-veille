@@ -9,17 +9,9 @@ allow = [
     "Unicode-3.0",
     "Zlib",
 ]
-exceptions = [
-    # ma-veille's own license. Scoped to its crates so the `allow` list above stays
-    # a statement about third-party code: a GPL dependency is compatible with a
-    # GPL-3.0-or-later binary, but it should still be a deliberate choice rather
-    # than something that slips in unnoticed. Mirrors `[ma-veille-*]` in about.toml.
-    {name = "ma-veille-core", allow = ["GPL-3.0-or-later"]},
-    {name = "ma-veille-daemon", allow = ["GPL-3.0-or-later"]},
-    {name = "ma-veille-tui", allow = ["GPL-3.0-or-later"]},
-    {name = "xtask", allow = ["GPL-3.0-or-later"]},
-    {name = "xtask-screenshots", allow = ["GPL-3.0-or-later"]},
-]
+# ma-veille's own crates (publish = false) are GPL and not checked. No GPL in the list
+# above: a GPL dependency would be compatible, but should be a deliberate choice.
+private = { ignore = true }
 
 [bans]
 wildcards = "deny"
