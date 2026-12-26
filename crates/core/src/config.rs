@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use directories::ProjectDirs;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::fs::Metadata;
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::str::FromStr;
 use tempfile::NamedTempFile;
 use toml_edit::{ArrayOfTables, DocumentMut, Item, RawString, Table, TableLike, TomlError, Value};
 
 use crate::look::{Background, Look, ThemeMode};
+use crate::paths::config_path;
 
 /// A missing key, or a missing section, takes its value from the `Default` impls
 /// below, the one place each default is written.
@@ -124,10 +124,6 @@ impl Config {
     pub fn enabled_feeds(&self) -> Vec<FeedConfig> {
         self.feeds.iter().filter(|f| f.enabled).cloned().collect()
     }
-}
-
-pub fn config_path() -> Option<PathBuf> {
-    ProjectDirs::from("", "", "ma-veille").map(|dirs| dirs.config_dir().join("config.toml"))
 }
 
 /// Adds a feed to the config file at `path`, creating it if needed.

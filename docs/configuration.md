@@ -1,6 +1,16 @@
 # Configuration
 
-Config file location: `~/Library/Application Support/ma-veille/config.toml` on macOS, `~/.config/ma-veille/config.toml` on Linux.
+Config file location: `~/Library/Application Support/ma-veille/config.toml` on macOS, `~/.config/ma-veille/config.toml` on Linux, `%APPDATA%\ma-veille\config\config.toml` on Windows.
+
+To keep the config file and the database together in another folder, give its full path in the environment variable `MA_VEILLE_HOME`. Both programs must be started with it, or they would not share the same files:
+
+```sh
+export MA_VEILLE_HOME="$HOME/ma-veille-test"
+ma-veille-daemon 2> daemon.log &
+ma-veille
+```
+
+A daemon started by `brew services` does not see a variable set in your terminal: it keeps the usual folder.
 
 See `config.toml.example` at the repo root for a ready-to-copy template.
 

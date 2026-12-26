@@ -25,8 +25,8 @@ import time
 import pyte
 
 BIN, HOME, SCENARIO, BASE = sys.argv[1:5]
-# Only HOME decides where the app's files go: no XDG override may point at the user's own.
-ENV = {k: v for k, v in os.environ.items() if not k.startswith("XDG_")}
+# Only HOME decides where the app's files go: no override may point at the user's own.
+ENV = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_", "MA_VEILLE_"))}
 ENV.update(HOME=HOME, TERM="xterm-256color")
 if sys.platform == "darwin":
     CONFIG_DIR = DATA_DIR = "Library/Application Support/ma-veille"
