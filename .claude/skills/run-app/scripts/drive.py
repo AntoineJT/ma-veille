@@ -194,14 +194,6 @@ def scenario(tui):
     tui.shot("08-keys")
     check("navigation, unread toggle, themes and text filter keep the TUI alive", tui.alive())
 
-    # What a terminal that answered too late sends: not key presses (`r`, `/`, `b`…).
-    unread = scalar("select count(*) from items where read = 0")
-    tui.send(b"\x1b]11;rgb:0b0b/0000/ffff\x1b\\\x1b[?65;1c", 1)
-    check("a late answer from the terminal changes nothing",
-          "[q] Quit" in tui.screen.display[-1]
-          and scalar("select count(*) from items where read = 0") == unread,
-          tui.screen.display[-1].strip()[:60])
-
     # In dark, the first theme again after four T.
     corners = []
     for key in [b"\x1b", b"b", b"b"]:

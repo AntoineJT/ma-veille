@@ -111,8 +111,8 @@ Unless `terminal_background` says otherwise, the terminal is asked for its backg
 startup (`crates/tui/src/terminal.rs`). It answers through the keyboard's input, where the
 answer would pass for key presses, so it is asked before anything reads the keyboard, and
 never again. A second question that nearly every terminal answers follows the first: its
-answer alone means the terminal does not give its color. The wait lasts a second at most; an
-answer that comes later (a slow connection) is recognized among the key presses and dropped.
+answer alone means the terminal does not give its color. The wait lasts a second at most: on
+a connection slower than that, the answer passes for key presses.
 
 ### Filtering
 

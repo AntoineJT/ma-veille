@@ -107,7 +107,6 @@ async fn run_loop(
     rx: &mut mpsc::Receiver<AppEvent>,
     db: &Db,
 ) -> Result<()> {
-    let mut late_answer = terminal::LateAnswer::default();
     loop {
         terminal.draw(|f| ui::draw(f, app))?;
 
@@ -126,7 +125,7 @@ async fn run_loop(
             }
             AppEvent::Tick => {}
             AppEvent::Terminal(ev) => {
-                if !late_answer.takes(&ev) && handle_input(ev, app, db) {
+                if handle_input(ev, app, db) {
                     break;
                 }
             }
