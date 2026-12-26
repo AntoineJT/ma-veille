@@ -93,6 +93,9 @@ fn source_names_by_kind_separates_rss_and_brew() {
         .insert_item_if_new(&item("r1", "This Week in Rust", SourceKind::Rss))
         .unwrap();
     db.daemon()
+        .insert_item_if_new(&item("r2", "Inside Rust", SourceKind::Rss))
+        .unwrap();
+    db.daemon()
         .insert_item_if_new(&item("b1", "Homebrew", SourceKind::Brew))
         .unwrap();
     db.daemon()
@@ -100,7 +103,11 @@ fn source_names_by_kind_separates_rss_and_brew() {
         .unwrap(); // same source
 
     let (rss, builtins) = db.source_names_by_kind().unwrap();
-    assert_eq!(rss, vec!["This Week in Rust"]);
+    assert_eq!(
+        rss,
+        vec!["Inside Rust", "This Week in Rust"],
+        "sorted by name"
+    );
     assert_eq!(builtins, vec!["Homebrew"]);
 }
 
