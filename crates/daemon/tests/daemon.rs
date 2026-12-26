@@ -597,6 +597,38 @@ fn daemon_started_with_a_config_mistake_waits_for_its_repair() {
         .expect("the repaired config was not read");
 }
 
+/// Regression: every save of `config.toml` made the daemon fetch every feed again, a change
+/// of theme included.
+#[test]
+#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
+fn a_config_change_that_leaves_the_feeds_alone_fetches_nothing() {
+    let (port, fetched) = spawn_feed_server();
+    let text = format!("{NO_FEED}{}", feed_entry(port));
+    let home = home_with_config(&text);
+    let mut daemon = start_daemon(home.path());
+    daemon
+        .watch_stderr_for("Watching for config changes")
+        .recv_timeout(STARTUP_TIMEOUT)
+        .expect("daemon never watched its config");
+    fetched
+        .recv_timeout(FETCH_TIMEOUT)
+        .expect("daemon never fetched its feed");
+
+    let config = config_file(home.path());
+    save_by_replacing(&config, &text.replace("[app]", "[app]\ntheme = \"light\""));
+    assert!(
+        fetched.recv_timeout(LIVENESS_WINDOW).is_err(),
+        "a change of theme made the daemon fetch the feeds again"
+    );
+
+    // The watch still works: a change of the feeds is seen.
+    let (port, added) = spawn_feed_server();
+    save_by_replacing(&config, &format!("{text}{}", feed_entry(port)));
+    added
+        .recv_timeout(FETCH_TIMEOUT)
+        .expect("the feed added next was not fetched");
+}
+
 /// Regression: the daemon awaited the RSS poller and the brew watcher in a `select!`,
 /// so the brew watcher stopping — Homebrew's cache without its names files, say, as
 /// with `HOMEBREW_NO_INSTALL_FROM_API` — ended `main` and cancelled the RSS poller.

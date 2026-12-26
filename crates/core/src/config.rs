@@ -56,7 +56,7 @@ impl Default for BrewConfig {
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct FeedConfig {
     pub name: String,
     pub url: String,

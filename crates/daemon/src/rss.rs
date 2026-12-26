@@ -4,9 +4,8 @@ use anyhow::Result;
 use chrono::Utc;
 use feed_rs::parser;
 use reqwest::Client;
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tokio::sync::Notify;
+use tokio::sync::watch;
 
 use feed_rs::model::FeedType;
 use ma_veille_core::config::FeedConfig;
@@ -126,28 +125,21 @@ async fn fetch_all(feeds: &[FeedConfig], client: &Client) -> Vec<Item> {
 }
 
 /// Run the RSS polling loop.
-/// `feeds` is shared with the config watcher — updated when config.toml changes.
-/// `notify` is signalled by the config watcher so new feeds are polled immediately.
+/// `feeds` comes from the config watcher: a change is polled immediately.
 pub async fn run_rss_task(
     db: Db,
     interval_secs: u64,
-    feeds: Arc<Mutex<Vec<FeedConfig>>>,
-    notify: Arc<Notify>,
+    mut feeds: watch::Receiver<Vec<FeedConfig>>,
 ) -> Result<()> {
     let client = Client::builder()
         .user_agent(concat!("ma-veille/", env!("CARGO_PKG_VERSION")))
         .build()?;
     let interval = Duration::from_secs(interval_secs);
     loop {
-        // A panic while the config watcher held the lock leaves a whole list behind:
-        // poll it rather than stop every feed.
-        let current_feeds = feeds
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone();
+        let current_feeds = feeds.borrow_and_update().clone();
 
-        // Every feed, those just added to config.toml included: the config watcher's
-        // notify ends the sleep below, so a new feed is polled at once.
+        // Every feed, those just added to config.toml included: a change
+        // ends the sleep below, so a new feed is polled at once.
         let items = fetch_all(&current_feeds, &client).await;
         let n = db.daemon().insert_items(&items, "rss");
         if n > 0 {
@@ -157,7 +149,8 @@ pub async fn run_rss_task(
         // Sleep until next interval or until config watcher wakes us early
         tokio::select! {
             _ = tokio::time::sleep(interval) => {}
-            _ = notify.notified() => {
+            // Without a config watcher, only the interval counts.
+            Ok(()) = feeds.changed() => {
                 eprintln!("[rss] Config changed — will pick up new feeds on next iteration");
             }
         }

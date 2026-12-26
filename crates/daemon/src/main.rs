@@ -10,8 +10,7 @@ use ma_veille_core::{
     config::{self, Config},
     db::Db,
 };
-use std::sync::{Arc, Mutex};
-use tokio::sync::Notify;
+use tokio::sync::watch;
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -40,30 +39,25 @@ async fn main() -> Result<()> {
         );
     }
 
-    // Shared feed list + notify: config watcher writes, RSS task reads.
-    let feeds = Arc::new(Mutex::new(initial_feeds.clone()));
-    let notify = Arc::new(Notify::new());
+    // The config watcher sends the feed list, the RSS task reads it.
+    let (feeds_sender, feeds) = watch::channel(initial_feeds.clone());
 
     let db_rss = Db::open()?;
     if initial_feeds.is_empty() {
         eprintln!("[daemon] No feeds configured yet — RSS poller idle until one is added");
     }
     // Spawned unconditionally: the config watcher can add feeds at runtime, so a
-    // poller must already be waiting on `notify` to pick them up. Gating this on the
+    // poller must already be waiting on `feeds` to pick them up. Gating this on the
     // initial list left a fresh install (no feeds) with nothing to wake.
-    let rss_handle = {
-        let feeds_rss = Arc::clone(&feeds);
-        let notify_rss = Arc::clone(&notify);
-        tokio::spawn(async move {
-            if let Err(e) = rss::run_rss_task(db_rss, poll_interval, feeds_rss, notify_rss).await {
-                eprintln!("[rss] Fatal: {:#}", e);
-            }
-        })
-    };
+    let rss_handle = tokio::spawn(async move {
+        if let Err(e) = rss::run_rss_task(db_rss, poll_interval, feeds).await {
+            eprintln!("[rss] Fatal: {:#}", e);
+        }
+    });
 
     // Reloads the feed list when config.toml changes, and wakes the RSS task.
     if let Some(watch) = config_watch {
-        tokio::task::spawn_blocking(move || watch.follow_feeds(&feeds, &notify));
+        tokio::task::spawn_blocking(move || watch.follow_feeds(&feeds_sender));
     }
 
     // It may stop (no Homebrew, a cache without its names files): RSS does not depend on it,
