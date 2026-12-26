@@ -19,6 +19,23 @@ fn ctrl_c(app: &mut App, db: &Db) -> bool {
     )
 }
 
+// On Windows, a terminal reports a key when it is released too: `b` turned the
+// background on, then off again.
+#[test]
+fn a_key_acts_once_when_its_release_is_reported_too() {
+    use crossterm::event::KeyEventKind;
+    let db = db_with_titles(&[]);
+    let mut app = loaded_app(&db);
+    for kind in [KeyEventKind::Press, KeyEventKind::Release] {
+        let key = KeyEvent::new_with_kind(KeyCode::Char('?'), KeyModifiers::NONE, kind);
+        handle_input(Event::Key(key), &mut app, &db);
+    }
+    assert!(
+        app.show_help,
+        "closed by the release of the key that opened it"
+    );
+}
+
 fn type_text(app: &mut App, db: &Db, text: &str) {
     for c in text.chars() {
         press(app, db, KeyCode::Char(c));

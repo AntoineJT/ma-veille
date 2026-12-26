@@ -8,7 +8,7 @@
 )]
 
 use anyhow::Result;
-use crossterm::event::{KeyCode, KeyModifiers};
+use crossterm::event::{KeyCode, KeyEventKind, KeyModifiers};
 use ma_veille_core::{
     config::{self, Config},
     db::Db,
@@ -196,6 +196,10 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db) -> bool {
     use crossterm::event::Event;
 
     let Event::Key(key) = ev else { return false };
+    // Windows also reports that a key is released: only its press acts.
+    if key.kind == KeyEventKind::Release {
+        return false;
+    }
 
     // A status message explains the previous key press only
     app.status_message = None;
