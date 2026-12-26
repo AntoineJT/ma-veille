@@ -468,7 +468,7 @@ fn handle_update(cache_dir: &Path, db: &Db) -> Result<()> {
     let new_formulae = new_names(cache_dir, db, "formula");
     let new_casks = new_names(cache_dir, db, "cask");
 
-    // Load metadata from JWS cache (one-time cost per brew update, ~800ms total)
+    // Read once per brew update: Homebrew's cache weighs several megabytes.
     let meta = load_brew_metadata(cache_dir);
 
     // Insert new packages
