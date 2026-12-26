@@ -22,7 +22,7 @@ See `config.toml.example` at the repo root for a ready-to-copy template.
 
 ## `[[feeds]]`
 
-Repeat this section for each RSS/Atom feed.
+Repeat this section for each RSS/Atom feed. Feeds can also be added, removed and paused from the TUI (`f`), which keeps the comments of the file.
 
 | Key | Type | Required | Description |
 |-----|------|----------|-------------|

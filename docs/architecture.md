@@ -17,11 +17,12 @@ The two programs:
   Homebrew, polls RSS feeds, and writes what it finds to a local database. `brew services`
   starts it at login.
 - **`ma-veille`** (`crates/tui/src/main.rs`) — the terminal UI. It only reads the database, every
-  5 seconds, and writes back one thing: whether an item is read. A feed added with `+` goes
-  in `config.toml`, and so do the theme and its background when it quits.
+  5 seconds, and writes back two things: whether an item is read, and the deletion of a
+  removed feed's items when the user asks for it. The feeds added, removed or paused there
+  go in `config.toml`, and so do the theme and its background when it quits.
 
 The two never talk to each other: they only share the database and `config.toml`, where the
-daemon finds the feeds added from the UI. Either can be stopped, restarted or upgraded
+daemon finds the feeds changed from the UI. Either can be stopped, restarted or upgraded
 without the other noticing, and the UI shows whatever the daemon stored while it was closed.
 
 ```mermaid
@@ -43,8 +44,8 @@ flowchart LR
     config -->|"feed list, at each reload"| tui
     daemon -->|"new items, descriptions"| db
     db -->|"read every 5 s"| tui
-    tui -->|"read / unread"| db
-    tui -->|"feeds added with +"| config
+    tui -->|"read / unread, deletions"| db
+    tui -->|"feeds added, removed, paused"| config
     you -->|"keys"| tui
     you -.->|"brew update, edits"| brew
     you -.-> config
@@ -139,8 +140,9 @@ session only.
 
 Feeds removed from `config.toml` disappear from the UI at the next reload, but their items
 stay in the database: a typo in the config must not erase history, and adding the feed
-back brings them back. While `config.toml` is missing or does not parse — an editor
-halfway through saving it — the UI keeps the last feed list it read.
+back brings them back. Only the box in the UI's removal confirmation deletes them. While
+`config.toml` is missing or does not parse — an editor halfway through saving it — the UI
+keeps the last feed list it read.
 
 ### New-item highlight
 

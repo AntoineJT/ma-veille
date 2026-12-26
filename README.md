@@ -62,6 +62,8 @@ Then run `ma-veille`, and press `+` to add your first feed, for example
 | `Enter` | Open the item in the browser, or filter on the source |
 | `r` | Mark as read / unread |
 | `/` | Filter by text |
+| `+` | Add a feed |
+| `f` | Manage your feeds: add, remove, pause |
 | `?` | Every other key |
 
 They are also listed in [Keybindings](docs/keybindings.md).
@@ -69,8 +71,8 @@ They are also listed in [Keybindings](docs/keybindings.md).
 ## Configuration
 
 Feeds added with `+` are saved in `config.toml`, in `~/Library/Application Support/ma-veille/`
-on macOS and `~/.config/ma-veille/` on Linux. Edit that file to remove or pause one, or to change
-the default theme:
+on macOS and `~/.config/ma-veille/` on Linux. Remove or pause them with `f`, or edit that file,
+which also holds the settings, such as the default theme:
 
 ```toml
 [app]
@@ -104,7 +106,7 @@ flowchart LR
     config -->|"your feeds"| daemon
     daemon --> db
     db <-->|"shown, marked as read"| tui
-    tui -->|"feeds added with +"| config
+    tui -->|"feeds added, removed, paused"| config
 ```
 
 [Architecture](docs/architecture.md) explains how each part works, and why.

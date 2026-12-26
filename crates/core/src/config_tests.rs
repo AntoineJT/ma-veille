@@ -74,6 +74,14 @@ fn edited(initial: &str, edit: impl FnOnce(&Path) -> Result<Config, SaveError>) 
     text
 }
 
+fn feed(name: &str) -> FeedConfig {
+    FeedConfig {
+        name: name.to_string(),
+        url: format!("https://{name}.com/rss"),
+        enabled: true,
+    }
+}
+
 const COMMENTED: &str = r#"# My config
 
 [app]
@@ -138,12 +146,143 @@ fn adding_a_feed_creates_a_missing_file_and_its_directory() {
 }
 
 #[test]
+fn a_removed_feed_takes_only_the_comment_right_above_it() {
+    let first = "# Read every morning\n[[feeds]]\nname = \"a\"\nurl = \"https://a.com/rss\"\nenabled = true # for now\n\n";
+    let text = edited(COMMENTED, |path| remove_feed(path, &feed("a")));
+    assert_eq!(text, COMMENTED.replace(first, ""));
+
+    let second = "# Too noisy?\n[[feeds]]\nname = \"b\"\nurl = \"https://b.com/rss\"\n\n";
+    let text = edited(COMMENTED, |path| remove_feed(path, &feed("b")));
+    assert_eq!(text, COMMENTED.replace(second, ""));
+}
+
+// A file saved on Windows, or a blank line that holds spaces.
+#[test]
+fn a_comment_is_set_apart_by_any_blank_line() {
+    let feed_a = "[[feeds]]\nname = \"a\"\nurl = \"https://a.com/rss\"\n";
+    for above in [
+        "# Later: C\r\n\r\n# Too noisy?\r\n",
+        "# Later: C\n  \n# Too noisy?\n",
+    ] {
+        let text = edited(&format!("{above}{feed_a}"), |path| {
+            remove_feed(path, &feed("a"))
+        });
+        assert_eq!(text.trim_end(), "# Later: C", "{above:?}");
+    }
+}
+
+#[test]
+fn comments_above_the_last_feed_go_to_the_end_of_the_file() {
+    let initial = "# Mine\n\n[[feeds]]\nname = \"a\"\nurl = \"https://a.com/rss\"\n# The end\n";
+    let text = edited(initial, |path| remove_feed(path, &feed("a")));
+    assert_eq!(text, "# Mine\n\n# The end\n");
+}
+
+// The blank line stays with it: right above the next feed, it would leave with that one.
+#[test]
+fn a_comment_set_apart_outlives_several_removals() {
+    let text = "# [[feeds]]\n# name = \"later\"\n\n[[feeds]]\nname = \"a\"\nurl = \"https://a.com/rss\"\n[[feeds]]\nname = \"b\"\nurl = \"https://b.com/rss\"\n[brew]\n";
+    let text = edited(text, |path| remove_feed(path, &feed("a")));
+    let text = edited(&text, |path| remove_feed(path, &feed("b")));
+    assert_eq!(text, "# [[feeds]]\n# name = \"later\"\n\n[brew]\n");
+}
+
+#[test]
+fn a_feed_is_removed_by_name_and_address() {
+    let twice = "[[feeds]]\nname = \"a\"\nurl = \"other\"\n\n[[feeds]]\nname = \"a\"\nurl = \"https://a.com/rss\"\n";
+    let text = edited(twice, |path| remove_feed(path, &feed("a")));
+    assert_eq!(text, "[[feeds]]\nname = \"a\"\nurl = \"other\"\n");
+}
+
+#[test]
+fn pausing_a_feed_changes_only_its_enabled_key() {
+    let text = edited(COMMENTED, |path| set_feed_enabled(path, &feed("a"), false));
+    let paused = COMMENTED.replace("enabled = true # for now", "enabled = false # for now");
+    assert_eq!(text, paused);
+    let text = edited(&paused, |path| set_feed_enabled(path, &feed("a"), true));
+    assert_eq!(text, COMMENTED);
+
+    let text = edited(COMMENTED, |path| set_feed_enabled(path, &feed("b"), false));
+    let url = "url = \"https://b.com/rss\"\n";
+    assert_eq!(
+        text,
+        COMMENTED.replace(url, &format!("{url}enabled = false\n"))
+    );
+}
+
+#[test]
+fn feeds_written_on_one_line_are_edited_too() {
+    let initial = "feeds = [{ name = \"a\", url = \"https://a.com/rss\" }, { name = \"b\", url = \"https://b.com/rss\" }]\n";
+    let text = edited(initial, |path| set_feed_enabled(path, &feed("b"), false));
+    assert!(text.contains("enabled = false"), "{text}");
+    let config: Config = text.parse().unwrap();
+    assert_eq!(config.enabled_feeds().len(), 1);
+    let text = edited(initial, |path| remove_feed(path, &feed("a")));
+    assert_eq!(
+        text,
+        "[[feeds]]\nname = \"b\"\nurl = \"https://b.com/rss\"\n"
+    );
+}
+
+#[test]
+fn the_comments_of_feeds_written_as_a_list_stay() {
+    let initial = r#"# My config
+
+# My feeds
+feeds = [
+    # Every morning
+    { name = "a", url = "https://a.com/rss" },
+    # { name = "later", url = "https://later.com/rss" },
+    { name = "b", url = "https://b.com/rss" }, # noisy
+    # The end
+]
+"#;
+    let text = edited(initial, |path| set_feed_enabled(path, &feed("b"), false));
+    assert_eq!(
+        text,
+        r#"# My config
+
+# My feeds
+
+# Every morning
+[[feeds]]
+name = "a"
+url = "https://a.com/rss"
+
+# { name = "later", url = "https://later.com/rss" },
+[[feeds]]
+name = "b"
+url = "https://b.com/rss"
+enabled = false
+
+# noisy
+# The end
+"#
+    );
+    // A blank line sets a comment apart from the feed below, which goes without it.
+    let text = edited(
+        initial
+            .replace("},\n    { name = \"b\"", "},\n\n    { name = \"b\"")
+            .as_str(),
+        |path| remove_feed(path, &feed("b")),
+    );
+    assert!(text.contains("\n# { name = \"later\""), "{text}");
+    let emptied = edited("# My feeds\nfeeds = [\n  # none yet\n]\n", |path| {
+        add_feed(path, "a", "https://a.com/rss")
+    });
+    for comment in ["# My feeds\n", "# none yet\n"] {
+        assert!(emptied.contains(comment), "{emptied}");
+    }
+}
+
+#[test]
 fn a_file_with_a_mistake_is_left_as_it_is() {
     for mistake in ["[app\n", "[app]\ntheme = 3\n", "feeds = \"none\"\n"] {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("config.toml");
         std::fs::write(&path, mistake).unwrap();
         assert!(add_feed(&path, "a", "https://a.com/rss").is_err());
+        assert!(remove_feed(&path, &feed("a")).is_err());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), mistake);
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
     }

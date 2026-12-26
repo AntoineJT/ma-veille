@@ -28,6 +28,19 @@
 
 Selecting a hidden source via `Enter` automatically unhides it.
 
+## Feeds window
+
+| Key | Action |
+|-----|--------|
+| `f` | Open / close the window, from any panel |
+| `j` / `k` / `↓` / `↑` | Move selection |
+| `+` | Add a feed |
+| `x` | Remove the selected feed, after a confirmation |
+| `Space` | In that confirmation: also delete the feed's items |
+| `p` | Pause the selected feed, or resume it |
+| `Enter` | Close the window and show the feed's items / confirm the removal |
+| `Esc` | Close the window / cancel the removal |
+
 ## Add Feed modal
 
 | Key | Action |
@@ -50,10 +63,10 @@ Selecting a hidden source via `Enter` automatically unhides it.
 
 | Key | Action |
 |-----|--------|
-| `+` | Open the Add Feed modal, from any panel |
+| `+` | Open the Add Feed modal, from any panel or the Feeds window |
 | `?` | Open / close the help overlay |
 | `q` | Quit |
-| `Ctrl+C` | Quit, from any mode (help overlay, Add Feed modal, filter input included) |
+| `Ctrl+C` | Quit, from any mode (help overlay, Feeds window, Add Feed modal, filter input included) |
 
 ## Detail panel scrolling
 
@@ -61,4 +74,4 @@ When focus is on the Detail panel, `j` / `k` scroll the content up and down.
 
 ## Help overlay scrolling
 
-On a terminal shorter than the help overlay (36 rows), `j` / `k` or `↓` / `↑` scroll it.
+On a terminal shorter than the help overlay (37 rows), `j` / `k` or `↓` / `↑` scroll it.

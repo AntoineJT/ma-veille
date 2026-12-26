@@ -215,3 +215,26 @@ fn only_brew_names_whose_item_is_stored_become_known() {
         BTreeSet::from(["uv".to_string()])
     );
 }
+
+#[test]
+fn deleting_a_feeds_items_leaves_the_other_sources() {
+    let db = Db::open_in_memory().unwrap();
+    for (guid, source, kind) in [
+        ("1", "A", SourceKind::Rss),
+        ("2", "B", SourceKind::Rss),
+        ("3", "A", SourceKind::Brew),
+    ] {
+        db.daemon()
+            .insert_item_if_new(&item(guid, source, kind))
+            .unwrap();
+    }
+    db.delete_feed_items("A").unwrap();
+    let mut left: Vec<String> = db
+        .load_items(true)
+        .unwrap()
+        .into_iter()
+        .map(|i| i.guid)
+        .collect();
+    left.sort();
+    assert_eq!(left, ["2", "3"]);
+}

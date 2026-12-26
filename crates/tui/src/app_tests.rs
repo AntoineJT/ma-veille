@@ -470,6 +470,32 @@ fn a_suggested_name_holds_nothing_private_of_the_address() {
 }
 
 #[test]
+fn a_shown_address_hides_what_may_be_private() {
+    for (url, shown) in [
+        ("https://lwn.net/rss", "lwn.net/rss"),
+        ("http://lwn.net/rss", "http://lwn.net/rss"),
+        (
+            "https://git.example/a.atom?feed_token=secret",
+            "git.example/a.atom?…",
+        ),
+        ("https://git.example?feed_token=secret", "git.example/?…"),
+        ("https://me:secret@git.example/a", "…@git.example/a"),
+        (
+            "http://me:secret@git.example/a?b=c",
+            "http://…@git.example/a?…",
+        ),
+        (
+            "https://medium.com/feed/@someone",
+            "medium.com/feed/@someone",
+        ),
+        ("https://me:sec/ret@git.example/a", "not a web address"),
+        ("https://me:sec#ret@git.example/a", "not a web address"),
+    ] {
+        assert_eq!(shown_address(url), shown);
+    }
+}
+
+#[test]
 fn no_name_is_suggested_for_what_is_not_a_web_address() {
     for text in ["not-a-url", "https://me:sec/ret@example.com/rss"] {
         assert_eq!(suggest_name(text), "", "{text}");

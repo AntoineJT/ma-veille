@@ -180,6 +180,27 @@ def scenario(tui):
     tui.shot("05-feed-b")
     check("the daemon fetches the new feed and the TUI shows its item", ok)
 
+    # On the new feed, last by name in both scenarios or not: found by its selected row.
+    tui.send(b"f")
+    for _ in range(50):
+        if any("▶" in row and "feedB.xml" in row for row in tui.screen.display):
+            break
+        tui.send(b"j", 0.2)
+    tui.shot("06-feeds")
+    tui.send(b"p", 0.6)
+    check("the Feeds window pauses a feed",
+          any("paused" in row and "feedB.xml" in row for row in tui.screen.display)
+          and "enabled = false" in open(CFG).read(), tui.screen.display[-1].strip()[:60])
+    tui.send(b"x", 0.6)
+    tui.shot("07-remove-feed")
+    asked = "Also delete its item" in tui.text()
+    tui.send(b" ")
+    tui.send(b"\r", 1.0)
+    left = scalar("select count(*) from items where title = 'Hello B'")
+    check("the Feeds window removes a feed, and its items when asked",
+          asked and "feedB.xml" not in open(CFG).read() and left == 0, f"{left} item(s) left")
+    tui.send(b"\x1b")
+
     with open(os.path.join(API, "formula_names.txt"), "a") as f:
         f.write("\nzz-app-check\n")
     end = time.time() + 20
@@ -187,20 +208,21 @@ def scenario(tui):
     while time.time() < end and not found:
         tui.pump(0.5)
         found = scalar("select count(*) from items where guid = 'brew:formula:zz-app-check'") == 1
-    tui.shot("06-brew")
+    tui.shot("08-brew")
     check("a formula added to Homebrew's list is reported", found)
+    tui.wait_for("zz-app-check", 10)  # Homebrew may be the only source left to filter on
 
     # Adding a feed left the focus on Sources: one Tab reaches Items, two more come back to
     # Sources, where j then Enter filters on the first source (marked ►). Never Enter or `o`
     # on Items: that opens the real browser.
     for key in [b"\t", b"j", b"j", b"k", b"\t", b"\t", b"j", b"\r"]:
         tui.send(key, 0.3)
-    tui.shot("07-source-filter")
+    tui.shot("09-source-filter")
     check("Enter on a source in the Sources panel filters on it", "► " in tui.text())
     for key in [b"u", b"u", b"T", b"T", b"T", b"T", b"/", b"x", b"\x1b"]:
         tui.send(key, 0.3)
     tui.pump(1)
-    tui.shot("08-keys")
+    tui.shot("10-keys")
     check("navigation, unread toggle, themes and text filter keep the TUI alive", tui.alive())
 
     # In dark, the first theme again after four T.

@@ -10,8 +10,8 @@ use ratatui::{
 };
 
 use crate::app::{
-    AddFeedField, App, CONFIRMATION_DURATION_MS, Focus, HIGHLIGHT_DURATION_MS, RenderedSummary,
-    SidebarEntry,
+    AddFeedField, App, CONFIRMATION_DURATION_MS, FeedRemoval, Focus, HIGHLIGHT_DURATION_MS,
+    RenderedSummary, SidebarEntry, shown_address,
 };
 use ma_veille_core::models::SourceKind;
 
@@ -43,6 +43,8 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     if app.show_help {
         draw_help(f, app, area);
     }
+    // Above the status bar, which says what its keys did.
+    draw_feeds_window(f, app, vertical[0]);
     if app.add_feed.active {
         draw_add_feed(f, app, area);
     }
@@ -357,7 +359,7 @@ fn draw_status(f: &mut Frame, app: &mut App, area: Rect) {
             (6, "[r] Read"),
             (7, "[u] Unread"),
             (8, "[h] Hide"),
-            (5, "[+] Add feed"),
+            (5, "[f] Manage feeds"),
             (3, "[/] Filter"),
             (9, &theme),
             (10, &dates),
@@ -438,11 +440,13 @@ fn draw_help(f: &mut Frame, app: &mut App, area: Rect) {
         Line::from("  h             Hide / show source"),
         Line::from(""),
         Line::from(Span::styled(
-            "  Add Feed modal",
+            "  Feeds",
             Style::default().add_modifier(Modifier::BOLD),
         )),
-        Line::from("  Tab           Switch URL / Name field"),
-        Line::from("  Enter         Confirm  •  Esc  Cancel"),
+        Line::from("  f             Manage your feeds"),
+        Line::from("  +             Add a new feed"),
+        Line::from("  x / p         Remove / pause (Feeds window)"),
+        Line::from("  Space         Also delete its items"),
         Line::from(""),
         Line::from(Span::styled(
             "  Display",
@@ -463,7 +467,6 @@ fn draw_help(f: &mut Frame, app: &mut App, area: Rect) {
             }
         )),
         Line::from(""),
-        Line::from("  +             Add a new feed"),
         Line::from("  ?             Toggle this help"),
         Line::from("  q / Ctrl+C    Quit"),
         Line::from(""),
@@ -512,6 +515,124 @@ fn draw_help(f: &mut Frame, app: &mut App, area: Rect) {
             .scroll((app.help_scroll, 0)),
         popup_area,
     );
+}
+
+fn draw_feeds_window(f: &mut Frame, app: &mut App, area: Rect) {
+    const NAME_WIDTH: u16 = 22;
+    const UNREAD_WIDTH: u16 = 10;
+    const PAUSED: &str = "paused  ";
+    // Taken out while it is drawn: the rows borrow the rest of the app.
+    let Some(mut window) = app.feeds_window.take() else {
+        return;
+    };
+    let feeds = app.feeds();
+    // Around the feeds: the borders, the column titles, a blank line and the keys.
+    let height = u16::try_from(feeds.len().max(3)).unwrap_or(u16::MAX);
+    let popup_area = centered_rect(84, height.saturating_add(5), area);
+    let block = Block::default()
+        .title(format!(" Feeds ({}) ", feeds.len()))
+        .borders(Borders::ALL)
+        .border_style(Style::default().fg(app.palette.focused_border));
+    let [list, _, keys] = Layout::vertical([
+        Constraint::Min(0),
+        Constraint::Length(1),
+        Constraint::Length(1),
+    ])
+    .areas(block.inner(popup_area));
+
+    f.render_widget(Clear, popup_area);
+    paint(f, app, popup_area);
+    f.render_widget(block, popup_area);
+
+    let dim = Style::default().fg(app.palette.section_fg);
+    let hints: &[(u8, &str)] = if feeds.is_empty() {
+        let text = "\n  No feeds yet. Press + and paste the address of an RSS or Atom feed.";
+        f.render_widget(Paragraph::new(text).wrap(Wrap { trim: false }), list);
+        &[(0, "[+] Add"), (0, "[Esc] Close")]
+    } else {
+        let address_width = list.width.saturating_sub(NAME_WIDTH + UNREAD_WIDTH + 4);
+        let rows = feeds.iter().map(|feed| {
+            let (unread, total) = app.source_counts.get(&feed.name).copied().unwrap_or((0, 0));
+            let paused = if feed.enabled { "" } else { PAUSED };
+            let address = shown_address(&feed.url);
+            let width = usize::from(address_width).saturating_sub(paused.len() + 1);
+            let row = Row::new([
+                Line::from(truncate_chars(&feed.name, usize::from(NAME_WIDTH) - 1)),
+                Line::from(format!("{unread}/{total}")),
+                Line::from(vec![
+                    Span::styled(paused, Style::default().fg(app.palette.unread_dot)),
+                    Span::styled(
+                        truncate_chars(&address, width),
+                        Style::default().fg(app.palette.url_fg),
+                    ),
+                ]),
+            ]);
+            if feed.enabled { row } else { row.style(dim) }
+        });
+        let widths = [
+            Constraint::Length(NAME_WIDTH),
+            Constraint::Length(UNREAD_WIDTH),
+            Constraint::Fill(1),
+        ];
+        let table = Table::new(rows, widths)
+            .header(Row::new(["Name", "Unread", "Address"]).style(dim))
+            .row_highlight_style(
+                Style::default()
+                    .bg(app.palette.highlight_bg)
+                    .fg(app.palette.highlight_fg),
+            )
+            .highlight_symbol("▶ ");
+        f.render_stateful_widget(table, list, &mut window.table);
+        &[
+            (2, "[+] Add"),
+            (1, "[x] Remove"),
+            (3, "[p] Pause / resume"),
+            (4, "[Enter] Show items"),
+            (0, "[Esc] Close"),
+        ]
+    };
+    let hints = fit_hints(hints, keys.width.into());
+    f.render_widget(Paragraph::new(hints).style(dim), keys);
+    if let Some(removal) = &window.removal {
+        draw_feed_removal(f, app, removal, area);
+    }
+    app.feeds_window = Some(window);
+}
+
+fn draw_feed_removal(f: &mut Frame, app: &App, removal: &FeedRemoval, area: Rect) {
+    let dim = Style::default().fg(app.palette.section_fg);
+    let name = truncate_chars(&removal.feed.name, 28);
+    let mut lines = vec![
+        Line::from(""),
+        Line::from(format!("  Remove {name} from your feeds?"))
+            .style(Style::default().add_modifier(Modifier::BOLD)),
+        Line::from(""),
+    ];
+    let keys = if removal.items == 0 {
+        "  [Enter] remove  [Esc] cancel"
+    } else {
+        let check = if removal.delete_items { "x" } else { " " };
+        let items = match removal.items {
+            1 => "its item".to_string(),
+            n => format!("its {n} items"),
+        };
+        lines.extend([
+            Line::from(format!("  [{check}] Also delete {items}")),
+            Line::from("      Otherwise hidden until you add it again").style(dim),
+            Line::from(""),
+        ]);
+        "  [Space] check  [Enter] remove  [Esc] cancel"
+    };
+    lines.push(Line::from(keys).style(dim));
+
+    let popup_area = centered_rect(56, lines.len() as u16 + 2, area);
+    let block = Block::default()
+        .title(" Remove Feed ")
+        .borders(Borders::ALL)
+        .border_style(Style::default().fg(app.palette.unread_dot));
+    f.render_widget(Clear, popup_area);
+    paint(f, app, popup_area);
+    f.render_widget(Paragraph::new(lines).block(block), popup_area);
 }
 
 fn draw_add_feed(f: &mut Frame, app: &App, area: Rect) {

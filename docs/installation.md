@@ -35,9 +35,9 @@ brew "antoinejt/ma-veille/ma-veille", trusted: true, restart_service: :changed
 
 ## Configure
 
-ma-veille runs without a config file. Add RSS feeds from the TUI with `+`: the feed is written to `config.toml`, which is created if needed.
+ma-veille runs without a config file. Add RSS feeds from the TUI with `+`, and remove or pause them with `f`: they are written to `config.toml`, which is created if needed.
 
-Removing or disabling a feed, and the other settings, are done by editing `config.toml`. If you have none yet, you can start from the commented example that ships with the formula — `cp -n` leaves an existing `config.toml`, and the feeds added with `+`, untouched:
+The other settings are changed by editing `config.toml`. If you have none yet, you can start from the commented example that ships with the formula — `cp -n` leaves an existing `config.toml`, and the feeds added with `+`, untouched:
 
 ```sh
 mkdir -p ~/Library/Application\ Support/ma-veille

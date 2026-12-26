@@ -42,7 +42,7 @@ Three-panel layout:
 
 Focus cycles between panels with `Tab`. The active panel has a colored border.
 
-A status bar on the bottom row lists the main keys. When the terminal is too narrow for all of them, whole hints are dropped, least important first (`[d] Dates`, `[T] Theme`, `[h] Hide`, `[u] Unread`, `[r] Read`, `[+] Add feed`, …); `[?] Help` and `[q] Quit` are always shown, and the help overlay lists every key.
+A status bar on the bottom row lists the main keys. When the terminal is too narrow for all of them, whole hints are dropped, least important first (`[d] Dates`, `[T] Theme`, `[h] Hide`, `[u] Unread`, `[r] Read`, `[f] Manage feeds`, …); `[?] Help` and `[q] Quit` are always shown, and the help overlay lists every key.
 
 ### Sources panel
 
@@ -52,7 +52,7 @@ Lists all sources grouped into two sections:
 
 Section headers are display-only; navigation (`j`/`k`) skips over them automatically.
 
-**Feeds follow `config.toml`.** The Feeds section lists only the feeds that have a `[[feeds]]` entry, enabled or not (a disabled feed is paused, not removed). When a feed is removed from `config.toml`, it leaves the sidebar, `All`, the counts and the item list within 5 seconds; its items stay in the database and come back if the feed is added again, without being highlighted as new. Renaming a feed starts a new source: the items fetched under the old name are hidden with it, and the new name only shows posts published after the rename. Built-in sources have no `[[feeds]]` entry and are always listed. While `config.toml` is being saved, or does not parse, the last valid list is kept.
+**Feeds follow `config.toml`.** The Feeds section lists only the feeds that have a `[[feeds]]` entry, enabled or not (a disabled feed is paused, not removed). When a feed is removed from `config.toml` by hand, it leaves the sidebar, `All`, the counts and the item list within 5 seconds; its items stay in the database and come back if the feed is added again, without being highlighted as new. Renaming a feed starts a new source: the items fetched under the old name are hidden with it, and the new name only shows posts published after the rename. Built-in sources have no `[[feeds]]` entry and are always listed. While `config.toml` is being saved, or does not parse, the last valid list is kept.
 
 Each entry shows `name (unread/total)`, counted over every item in the database: hiding read items with `u` does not change the counts. Names longer than 13 characters (11 for built-in sources, which carry the `⌘` prefix) are truncated with `…`.
 
@@ -108,9 +108,19 @@ Press `h` on a source to hide it. Hidden sources are excluded from the items lis
 
 Hidden state is **session-only** — not persisted across restarts.
 
+### Managing the feeds
+
+Press `f` to open the Feeds window. It lists every feed of `config.toml` by name, with its unread and total items and its address (without its parameters, shown as `?…`, since they can hold a private token) — including a feed that has no items yet, which the sidebar does not show.
+
+- `x` removes the selected feed, after a confirmation. Its items are hidden and stay in the database: they come back if the feed is added again with the same name. Checking the box with `Space` deletes them for good instead. The box is not there when the feed has no items, or shares its name with another feed: their items cannot be told apart.
+- `p` pauses the selected feed, or resumes it. A paused feed is no longer fetched, and its items stay listed. Once resumed, it is fetched immediately.
+- `+` adds a feed (see below), and `Enter` closes the window to show the items of the selected one, clearing the text filter; when they are all read, the status bar says how to see them.
+
+Changes are written to `config.toml` at once; its comments and layout are kept, except that feeds written as a list (`feeds = [ … ]`) become `[[feeds]]` sections. Removing a feed also removes the comment right above it, but not one that a blank line sets apart.
+
 ### Adding a feed
 
-Press `+` to open the Add Feed modal (outside the filter input and the help overlay).
+Press `+` to open the Add Feed modal, from the main screen or the Feeds window.
 
 The modal has two fields:
 - **URL** — the RSS/Atom feed URL (required)
@@ -163,15 +173,16 @@ Press `d` to toggle between relative dates ("2h ago", "yesterday") and absolute 
 | Select hidden source (`Enter`) | Source unhidden, then filtered |
 | New items arrive for hidden source | Highlight still shows (overrides dimmed style) |
 | Source has both active filter and new-items highlight | Highlight style wins (highest priority) |
-| Remove the filtered feed from `config.toml` | Filter reset to All |
-| `Ctrl+C` | Quits from any mode, including the help overlay, the Add Feed modal and the filter input |
+| Remove the filtered feed, in the Feeds window or from `config.toml` | Filter reset to All |
+| Show a hidden feed from the Feeds window (`Enter`) | Source unhidden, then filtered |
+| `Ctrl+C` | Quits from any mode, including the help overlay, the Feeds window, the Add Feed modal and the filter input |
 
 ---
 
 ## Data persistence
 
 - All items are stored in a local SQLite database (`~/Library/Application Support/ma-veille/ma-veille.db` on macOS, `~/.local/share/ma-veille/ma-veille.db` on Linux).
-- The TUI only ever writes `read` status back to the DB — everything else is written by the daemon.
+- The TUI only writes `read` status back to the DB, and deletes the items of a removed feed when asked — everything else is written by the daemon.
 - The theme and its background are saved in `config.toml` when you quit.
 - Hidden sources, show-read toggle and relative dates are session-only (not persisted).
 - There is no sync, no cloud, no account.
