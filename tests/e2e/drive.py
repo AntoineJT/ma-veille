@@ -127,6 +127,8 @@ class Tui:
         return False
 
     def send(self, data, settle=0.4):
+        if not self.alive():  # on Linux, writing to its terminal still works
+            raise TuiExited
         try:
             os.write(self.fd, data)
         except OSError:
