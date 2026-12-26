@@ -4,8 +4,8 @@
 # `cargo xtask check` and the CI: too slow for each commit.
 #
 # They read the files on disk, a file left out of the commit included: a partial
-# commit can pass, or fail, because of it. The CI's each-commit job checks the
-# commit itself.
+# commit can pass, or fail, because of it. The CI's test-each-commit job
+# checks the commit itself.
 min_version: 2.0.0
 # Without it, a commit made where lefthook is not found would go unchecked.
 assert_lefthook_installed: true
@@ -31,6 +31,6 @@ pre-commit:
 commit-msg:
   commands:
     commitlint:
-      # The same versions as in .github/workflows/ci.yml; Renovate moves both.
+      # The same versions as in .github/workflows/pull-request.yml; Renovate moves both.
       # Written out: Windows may have no shell to read variables.
       run: npx --yes --ignore-scripts -p "@commitlint/cli@21.3.0" -p "@commitlint/config-conventional@21.3.0" commitlint --edit {1}

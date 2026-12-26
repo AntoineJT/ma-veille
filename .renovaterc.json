@@ -23,10 +23,10 @@
   },
   "customManagers": [
     {
-      "description": "commitlint, run with npx by the commits job and the git hook, and pinned in both: this Rust project has no package.json",
+      "description": "commitlint, run with npx by the commit-messages job and the git hook, and pinned in both: this Rust project has no package.json",
       "customType": "regex",
       "managerFilePatterns": [
-        "/^\\.github/workflows/ci\\.yml$/",
+        "/^\\.github/workflows/pull-request\\.yml$/",
         "/^lefthook\\.yml$/"
       ],
       "matchStrings": [

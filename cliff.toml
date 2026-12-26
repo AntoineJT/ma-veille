@@ -1,5 +1,5 @@
-# git-cliff — the release notes of a GitHub Release, and their preview on a
-# pull request (.github/workflows/ci.yml). The workflow passes the range: the
+# git-cliff — the release notes of a GitHub Release (.github/workflows/ci.yml),
+# and their preview on a pull request (pull-request.yml). They pass the range: the
 # commits since the previous tag, or those a pull request adds. Every tag is
 # ignored here, so the range always comes out as one section.
 #
