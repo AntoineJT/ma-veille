@@ -72,7 +72,8 @@ fn cited_names(text: &str) -> Vec<String> {
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || c == '_');
         // `Cargo.toml`, `Cargo.lock`: a file, not a field.
-        let is_extension = ["toml", "lock", "md", "rs", "json", "yml", "sh"].contains(&member);
+        let is_extension =
+            ["toml", "lock", "md", "rs", "json", "yml", "sh", "txt"].contains(&member);
         if is_name && !is_extension {
             names.push(member.to_string());
         }

@@ -1,0 +1,27 @@
+ma-veille for Linux (experimental)
+
+The programs are built and tested automatically, but few people have used them.
+You need an x86-64 system at least as recent as Ubuntu 24.04, with OpenSSL 3.
+
+1. Open a terminal in this folder.
+2. Start the background program, which collects the news:
+
+       ./ma-veille-daemon 2> daemon.log &
+
+3. Start the app, and press + to add a feed:
+
+       ./ma-veille
+
+The background program keeps running after you quit the app. Start it again
+after a restart of the computer. To stop it:
+
+       pkill -f ma-veille-daemon
+
+What it did is in daemon.log. The settings are in ~/.config/ma-veille/ and the
+news in ~/.local/share/ma-veille/: to uninstall, stop the background program and
+delete these two folders and this one.
+
+To update, stop the background program, then use the programs of the new
+version: the settings and the news are kept.
+
+Help and full documentation: https://github.com/AntoineJT/ma-veille
