@@ -62,7 +62,7 @@ jobs:
         run: |
           rustup component add llvm-tools-preview
           cargo llvm-cov --locked --continuous-mode --lcov --output-path lcov.info
-      # Imported as they are: the rust-linux job (ci.yml) is what fails on them.
+      # Imported as they are: the test-linux job (ci.yml) is what fails on them.
       - name: Write the clippy findings
         run: cargo clippy --locked --all-targets --message-format=json > clippy.json
       - name: Hand the reports over to the analysis
