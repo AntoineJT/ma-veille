@@ -74,10 +74,12 @@ async fn main() -> Result<()> {
     let mut app = App::new(config.app.show_read, theme);
     // Terminals with 24-bit color say so in COLORTERM; the others get the nearest
     // of the 256 xterm colors, which RGB sequences would otherwise garble.
-    let true_color = matches!(
-        std::env::var("COLORTERM").as_deref(),
-        Ok("truecolor" | "24bit")
-    );
+    // Windows' own terminals all have it since Windows 10, without saying so.
+    let true_color = cfg!(windows)
+        || matches!(
+            std::env::var("COLORTERM").as_deref(),
+            Ok("truecolor" | "24bit")
+        );
     let (terminal_background, background_warning) =
         configured_terminal_background(&config.app.terminal_background, terminal::background);
     app.terminal_background = terminal_background;
