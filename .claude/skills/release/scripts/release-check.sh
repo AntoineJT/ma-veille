@@ -99,7 +99,7 @@ go_to "$head" || exit 2
 
 # 2. Dependencies: advisories, licences, bans, sources.
 if ! command -v cargo-deny >/dev/null; then
-    report KO "cargo deny not installed: cargo install --locked cargo-deny"
+    report KO "cargo deny not installed: mise install cargo-deny"
 elif (cd "$wt" && cargo deny check >"$tmp/deny.log" 2>&1); then
     report OK "cargo deny check"
 else
@@ -108,7 +108,7 @@ fi
 
 # 3. Third-party notices match Cargo.lock.
 if ! command -v cargo-about >/dev/null; then
-    report KO "cargo about not installed: cargo install --locked cargo-about"
+    report KO "cargo about not installed: mise install github:EmbarkStudios/cargo-about"
 elif (cd "$wt" && cargo about generate THIRD-PARTY-NOTICES.md.hbs -o "$tmp/notices.md" 2>/dev/null) \
     && cmp -s "$wt/THIRD-PARTY-NOTICES.md" "$tmp/notices.md"; then
     report OK "THIRD-PARTY-NOTICES.md is up to date"
