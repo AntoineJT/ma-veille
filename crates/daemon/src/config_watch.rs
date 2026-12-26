@@ -6,8 +6,8 @@ use anyhow::{Result, bail};
 use ma_veille_core::config::{Config, FeedConfig};
 use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError, mpsc};
-use tokio::sync::Notify;
+use std::sync::mpsc;
+use tokio::sync::watch;
 
 /// Tells when config.toml changes.
 pub struct ConfigWatch {
@@ -67,11 +67,10 @@ impl ConfigWatch {
         }
     }
 
-    /// Puts the feeds of the config in `feeds` each time it changes, and wakes the RSS task
-    /// through `wake`. Blocks as long as the daemon runs.
-    pub fn follow_feeds(self, feeds: &Mutex<Vec<FeedConfig>>, wake: &Notify) {
+    /// Sends the feeds of the config each time they change. Blocks as long as the daemon runs.
+    pub fn follow_feeds(self, feeds: &watch::Sender<Vec<FeedConfig>>) {
         while self.wait_for_change() {
-            reload(feeds, wake);
+            reload(feeds);
         }
     }
 }
@@ -109,8 +108,8 @@ fn watch_directories(watcher: &mut RecommendedWatcher, files: &[PathBuf]) -> boo
 }
 
 /// Whether `event` is a change of one of `files`. On macOS the database lives beside
-/// config.toml: without this, every database write would wake the poller into fetching every
-/// feed. Matched by name, as FSEvents may report a canonical path.
+/// config.toml: without this, every database write would have the config read again. Matched by
+/// name, as FSEvents may report a canonical path.
 fn changes_one_of(event: &Event, files: &[PathBuf]) -> bool {
     matches!(event.kind, EventKind::Modify(_) | EventKind::Create(_))
         && event.paths.iter().any(|changed| {
@@ -121,13 +120,16 @@ fn changes_one_of(event: &Event, files: &[PathBuf]) -> bool {
 }
 
 /// Rereads the config. One that cannot be read, half typed say, leaves the feeds as they are.
-fn reload(feeds: &Mutex<Vec<FeedConfig>>, wake: &Notify) {
+fn reload(feeds: &watch::Sender<Vec<FeedConfig>>) {
     match Config::load() {
         Ok(config) => {
-            // A panic while the RSS task held the lock left a whole list: replace it rather
-            // than stop watching the config.
-            *feeds.lock().unwrap_or_else(PoisonError::into_inner) = config.enabled_feeds();
-            wake.notify_one();
+            let new = config.enabled_feeds();
+            // The RSS task fetches every feed when told: not for a change of theme.
+            feeds.send_if_modified(|feeds| {
+                let changed = *feeds != new;
+                *feeds = new;
+                changed
+            });
         }
         Err(e) => eprintln!("[config] Failed to reload: {}", e),
     }

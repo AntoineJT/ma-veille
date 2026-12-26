@@ -55,8 +55,8 @@ flowchart LR
 The daemon runs three jobs side by side:
 
 - **RSS poller** (`crates/daemon/src/rss.rs`) — fetches every enabled feed, then waits for the
-  poll interval. Saving `config.toml` cuts the wait short, so a feed just added is fetched
-  at once, along with the others.
+  poll interval. A change of the feeds in `config.toml` cuts the wait short, so a feed just
+  added is fetched at once, along with the others.
 - **Homebrew watcher** (`crates/daemon/src/brew.rs`) — watches Homebrew's lists of package names
   in its local cache, which `brew update` rewrites. When they change, it works out which
   packages are new, describes them from the metadata Homebrew already downloaded
