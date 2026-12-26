@@ -2,7 +2,28 @@
 
 use super::*;
 use chrono::Duration;
+use ma_veille_core::look::ThemeMode;
 use ratatui::layout::Rect;
+
+// ── colors ────────────────────────────────────────────────────────────────
+
+#[test]
+fn the_terminal_background_is_used_by_the_chosen_themes_only() {
+    let mut app = App::new(true, ThemeMode::Dark);
+    app.terminal_background = vec![ThemeMode::Light];
+    for theme in ThemeMode::ALL {
+        app.look.theme = theme;
+        let palette = View::new(true).palette(&app);
+        let own = Palette::from(theme);
+        let expected = if theme == ThemeMode::Light {
+            Color::Reset
+        } else {
+            own.bg
+        };
+        assert_eq!(palette.bg, expected, "{theme:?}");
+        assert_eq!(palette.fg, own.fg, "{theme:?}: the text stays its own");
+    }
+}
 
 // ── centered_rect ─────────────────────────────────────────────────────────
 

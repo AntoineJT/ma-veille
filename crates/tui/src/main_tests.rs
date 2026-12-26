@@ -110,8 +110,12 @@ fn render(app: &mut App) -> String {
 
 /// One frame of `width` × `height`, as drawn cells.
 fn buffer_at(app: &mut App, width: u16, height: u16) -> ratatui::buffer::Buffer {
+    draw_with(&mut View::new(true), app, width, height)
+}
+
+fn draw_with(view: &mut View, app: &mut App, width: u16, height: u16) -> ratatui::buffer::Buffer {
     let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
-    terminal.draw(|f| ui::draw(f, app)).unwrap();
+    terminal.draw(|f| ui::draw(f, app, view)).unwrap();
     terminal.backend().buffer().clone()
 }
 
@@ -657,7 +661,6 @@ fn the_window_follows_its_feed_when_the_config_changes() {
     s.press(KeyCode::Char('x'));
     s.press(KeyCode::Enter);
     assert_eq!(selected(&s), "LWN");
-    s.screen(); // drawn between two keys, which brings the selection back in the list
     s.press(KeyCode::Up);
     assert_eq!(selected(&s), "Empty", "one step up moves at once");
 }
@@ -671,11 +674,11 @@ fn reload_selects_first_item_after_list_was_empty() {
     press(&mut app, &db, KeyCode::Char('/'));
     type_text(&mut app, &db, "nothing matches");
     render(&mut app); // ratatui clears the selection of an empty table
-    assert_eq!(app.items_state.selected(), None);
+    assert!(app.selected_item().is_none());
 
     press(&mut app, &db, KeyCode::Esc);
     reload_items(&db, &mut app); // next DB poll
-    assert_eq!(app.items_state.selected(), Some(0));
+    assert_eq!(app.item_row, 0);
 }
 
 // Regression: nothing stayed selected until the next poll, up to five seconds later.
@@ -722,11 +725,11 @@ macro_rules! for_sizes {
     }
 
 fn render_at(app: &mut App, width: u16, height: u16) -> String {
-    buffer_at(app, width, height)
-        .content()
-        .iter()
-        .map(|cell| cell.symbol())
-        .collect()
+    text_of(&buffer_at(app, width, height))
+}
+
+fn text_of(buffer: &ratatui::buffer::Buffer) -> String {
+    buffer.content().iter().map(|cell| cell.symbol()).collect()
 }
 
 fn help_open(db: &Db) -> App {
@@ -992,25 +995,22 @@ fn detail_focused(db: &Db) -> App {
     app
 }
 
-fn screen(app: &mut App) -> String {
-    render_at(app, 100, 30)
-}
-
 // Regression: the selected summary went through html2text on every frame (at
 // least five a second, idle), milliseconds each for a 40 KB issue with tables.
 #[test]
 fn summary_text_is_converted_once_per_summary_and_width() {
     let db = db_with_long_summary(3);
     let mut app = loaded_app(&db);
-    screen(&mut app);
-    if let Some(cached) = app.rendered_summary.borrow_mut().as_mut() {
-        cached.text = "REUSED-TEXT".to_string();
-    }
-    assert!(screen(&mut app).contains("REUSED-TEXT"), "converted again");
+    let view = &mut View::new(true);
+    draw_with(view, &mut app, 100, 30);
+    view.summary.as_mut().unwrap().text = "REUSED-TEXT".to_string();
+    let screen = text_of(&draw_with(view, &mut app, 100, 30));
+    assert!(screen.contains("REUSED-TEXT"), "converted again");
 
     // A summary the daemon refreshed under the same id is converted anew.
     app.items[0].summary = Some("<p>fresh text</p>".to_string());
-    assert!(screen(&mut app).contains("fresh text"));
+    let screen = text_of(&draw_with(view, &mut app, 100, 30));
+    assert!(screen.contains("fresh text"));
 }
 
 // Regression: j in the Detail panel raised detail_scroll with no upper
@@ -1111,11 +1111,7 @@ fn add_item(db: &Db, source: &str, kind: SourceKind) {
 }
 
 fn selected_entry(app: &App) -> String {
-    let idx = app
-        .sources_state
-        .selected()
-        .expect("a sidebar entry is selected");
-    match &app.sidebar_entries[idx] {
+    match &app.sidebar_entries[app.source_row] {
         SidebarEntry::All => "All".to_string(),
         SidebarEntry::Header(h) => format!("header {h}"),
         SidebarEntry::Source(n) | SidebarEntry::Builtin(n) => n.clone(),
@@ -1442,7 +1438,7 @@ fn a_filter_is_corrected_with_backspace_then_left_with_enter() {
     press(&mut app, &db, KeyCode::Enter);
     press(&mut app, &db, KeyCode::Char('j'));
     assert_eq!(app.filter_text, "rust", "j moves again, it is not typed");
-    assert_eq!(app.items_state.selected(), Some(1));
+    assert_eq!(app.item_row, 1);
 }
 
 #[test]
@@ -1450,7 +1446,7 @@ fn capital_g_goes_to_the_last_item() {
     let db = db_with_titles(&["one", "two", "three"]);
     let mut app = loaded_app(&db);
     press(&mut app, &db, KeyCode::Char('G'));
-    assert_eq!(app.items_state.selected(), Some(2));
+    assert_eq!(app.item_row, 2);
 }
 
 #[test]
@@ -1480,8 +1476,7 @@ fn h_hides_the_selected_source_from_the_sources_panel_only() {
     let db = db_with_titles(&["one"]);
     let mut app = loaded_app(&db);
     let is_a = |e: &SidebarEntry| matches!(e, SidebarEntry::Source(name) if name == "A");
-    let row = app.sidebar_entries.iter().position(is_a);
-    app.sources_state.select(row);
+    app.source_row = app.sidebar_entries.iter().position(is_a).unwrap();
 
     press(&mut app, &db, KeyCode::Char('h'));
     assert!(app.hidden_sources.is_empty(), "hidden from another panel");
@@ -1696,7 +1691,11 @@ fn unfocused_panel_titles_use_the_text_color() {
             .map(|x| buffer[(x, 0)].symbol().to_string())
             .collect();
         let x = row.windows(6).position(|w| w.concat() == "Detail").unwrap() as u16;
-        assert_eq!(buffer[(x, 0)].fg, app.palette.fg, "{theme:?}");
+        assert_eq!(
+            buffer[(x, 0)].fg,
+            View::new(true).palette(&app).fg,
+            "{theme:?}"
+        );
     }
 }
 
@@ -1729,7 +1728,7 @@ fn on_the_terminal_background_only_the_selection_and_the_status_bar_are_filled()
             }
             _ => {}
         }
-        let palette = app.palette;
+        let palette = View::new(true).palette(&app);
         let buffer = buffer_at(&mut app, 100, 30);
         for cell in buffer.content() {
             assert!(
@@ -1798,8 +1797,10 @@ fn session(path: &std::path::Path, keys: &str) -> (ThemeMode, Color) {
     app.terminal_background =
         configured_terminal_background(&config.app.terminal_background, || None).0;
     app.look.backgrounds = config.app.backgrounds;
-    app.set_theme(app.look.theme, true);
-    let (start, shown) = (app.look.clone(), (app.look.theme, app.palette.bg));
+    let (start, shown) = (
+        app.look.clone(),
+        (app.look.theme, View::new(true).palette(&app).bg),
+    );
     for key in keys.chars() {
         press(&mut app, &db, KeyCode::Char(key));
     }

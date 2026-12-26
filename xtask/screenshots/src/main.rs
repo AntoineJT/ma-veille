@@ -26,7 +26,7 @@ use ma_veille_core::db::Db;
 use ma_veille_core::models::{Item, SourceKind};
 use ma_veille_tui::app::{App, Reload};
 use ma_veille_tui::theme::ThemeMode;
-use ma_veille_tui::ui;
+use ma_veille_tui::ui::{self, View};
 use ratatui::buffer::Buffer;
 use ratatui::style::{Color, Modifier};
 use ratatui::{Terminal, backend::TestBackend};
@@ -65,7 +65,9 @@ fn draw(db: &Db, theme: ThemeMode) -> Buffer {
     app.fixed_now = Some(Utc.with_ymd_and_hms(2026, 12, 18, 10, 0, 0).unwrap());
     app.apply_reload(Reload::read(db, app.show_read));
     let mut terminal = Terminal::new(TestBackend::new(WIDTH, HEIGHT)).unwrap();
-    terminal.draw(|f| ui::draw(f, &mut app)).unwrap();
+    terminal
+        .draw(|f| ui::draw(f, &mut app, &mut View::new(true)))
+        .unwrap();
     terminal.backend().buffer().clone()
 }
 

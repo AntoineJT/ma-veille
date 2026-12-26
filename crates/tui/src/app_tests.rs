@@ -62,7 +62,7 @@ fn select_sidebar(app: &mut App, source: &str) {
             |e| matches!(e, SidebarEntry::Source(n) | SidebarEntry::Builtin(n) if n == source),
         )
         .unwrap();
-    app.sources_state.select(Some(i));
+    app.source_row = i;
 }
 
 #[test]
@@ -123,7 +123,7 @@ fn filtering_on_a_hidden_source_shows_it_again() {
 fn filtering_on_a_section_header_changes_nothing() {
     let mut app = reloaded(vec![item(1, "A", "one", false)]);
     app.focus = Focus::Sources;
-    app.sources_state.select(Some(1)); // "─ Feeds"
+    app.source_row = 1; // "─ Feeds"
     assert!(matches!(app.sidebar_entries[1], SidebarEntry::Header(_)));
     assert!(!app.filter_on_selected_source());
     assert_eq!(app.focus, Focus::Sources);
@@ -133,11 +133,11 @@ fn filtering_on_a_section_header_changes_nothing() {
 #[test]
 fn a_reload_that_empties_the_list_leaves_no_item_selected() {
     let mut app = reloaded(vec![item(1, "A", "one", false)]);
-    assert_eq!(app.items_state.selected(), Some(0));
+    assert_eq!(app.item_row, 0);
     app.apply_reload(reload_of(vec![]));
-    assert_eq!(app.items_state.selected(), None);
+    assert!(app.selected_item().is_none());
     app.apply_reload(reload_of(vec![item(2, "A", "two", false)]));
-    assert_eq!(app.items_state.selected(), Some(0));
+    assert_eq!(app.item_row, 0);
 }
 
 fn app_with_items(items: Vec<Item>) -> App {
@@ -338,25 +338,25 @@ fn source_filter_none_shows_all_visible_sources() {
 #[test]
 fn next_item_advances_selection() {
     let mut app = app_with_items(vec![item(1, "A", "one", false), item(2, "A", "two", false)]);
-    app.items_state.select(Some(0));
+    app.item_row = 0;
     app.next_item();
-    assert_eq!(app.items_state.selected(), Some(1));
+    assert_eq!(app.item_row, 1);
 }
 
 #[test]
 fn next_item_clamps_at_end() {
     let mut app = app_with_items(vec![item(1, "A", "one", false)]);
-    app.items_state.select(Some(0));
+    app.item_row = 0;
     app.next_item();
-    assert_eq!(app.items_state.selected(), Some(0));
+    assert_eq!(app.item_row, 0);
 }
 
 #[test]
 fn prev_item_moves_back() {
     let mut app = app_with_items(vec![item(1, "A", "one", false), item(2, "A", "two", false)]);
-    app.items_state.select(Some(1));
+    app.item_row = 1;
     app.prev_item();
-    assert_eq!(app.items_state.selected(), Some(0));
+    assert_eq!(app.item_row, 0);
 }
 
 #[test]
@@ -367,9 +367,9 @@ fn jump_top_and_bottom() {
         item(3, "A", "three", false),
     ]);
     app.jump_bottom();
-    assert_eq!(app.items_state.selected(), Some(2));
+    assert_eq!(app.item_row, 2);
     app.jump_top();
-    assert_eq!(app.items_state.selected(), Some(0));
+    assert_eq!(app.item_row, 0);
 }
 
 #[test]
@@ -380,10 +380,10 @@ fn next_source_skips_headers() {
         SidebarEntry::Header("─ Feeds".to_string()),
         SidebarEntry::Source("Feed A".to_string()),
     ];
-    app.sources_state.select(Some(0));
+    app.source_row = 0;
     app.next_source();
     // Header at index 1 should be skipped, landing on Feed A at index 2
-    assert_eq!(app.sources_state.selected(), Some(2));
+    assert_eq!(app.source_row, 2);
 }
 
 #[test]
@@ -394,10 +394,10 @@ fn prev_source_skips_headers() {
         SidebarEntry::Header("─ Feeds".to_string()),
         SidebarEntry::Source("Feed A".to_string()),
     ];
-    app.sources_state.select(Some(2));
+    app.source_row = 2;
     app.prev_source();
     // Header at index 1 should be skipped, landing on All at index 0
-    assert_eq!(app.sources_state.selected(), Some(0));
+    assert_eq!(app.source_row, 0);
 }
 
 #[test]
@@ -411,11 +411,11 @@ fn next_source_does_not_get_stuck_on_trailing_header() {
         SidebarEntry::Source("Feed A".to_string()),
         SidebarEntry::Header("─ Built-in".to_string()), // header at the end
     ];
-    app.sources_state.select(Some(1)); // on Feed A
+    app.source_row = 1; // on Feed A
     app.next_source();
     // Cannot advance past the trailing header — should stay on the last
     // non-header entry rather than landing on the header.
-    let selected = app.sources_state.selected().unwrap();
+    let selected = app.source_row;
     assert!(
         !matches!(app.sidebar_entries[selected], SidebarEntry::Header(_)),
         "next_source must never leave selection on a Header"
@@ -431,10 +431,10 @@ fn next_source_skips_multiple_consecutive_headers() {
         SidebarEntry::Header("─ Section 2".to_string()),
         SidebarEntry::Source("Feed A".to_string()),
     ];
-    app.sources_state.select(Some(0));
+    app.source_row = 0;
     app.next_source();
     // Both headers at 1 and 2 should be skipped, landing on Feed A at 3
-    assert_eq!(app.sources_state.selected(), Some(3));
+    assert_eq!(app.source_row, 3);
 }
 
 // ── suggest_name ──────────────────────────────────────────────────────────
@@ -547,34 +547,17 @@ fn add_feed_active_input_mut_returns_correct_field() {
 // ── terminal background ──────────────────────────────────────────────────
 
 #[test]
-fn the_terminal_background_is_used_by_the_chosen_themes_only() {
-    let mut app = App::new(true, ThemeMode::Dark);
-    app.terminal_background = vec![ThemeMode::Light];
-    for theme in ThemeMode::ALL {
-        app.set_theme(theme, true);
-        let own = Palette::from(theme);
-        let expected = if theme == ThemeMode::Light {
-            Color::Reset
-        } else {
-            own.bg
-        };
-        assert_eq!(app.palette.bg, expected, "{theme:?}");
-        assert_eq!(app.palette.fg, own.fg, "{theme:?}: the text stays its own");
-    }
-}
-
-#[test]
 fn toggling_the_terminal_background_acts_on_the_current_theme_and_says_so() {
     let mut app = App::new(true, ThemeMode::Dark);
     app.toggle_terminal_background();
-    assert_eq!(app.palette.bg, Color::Reset);
+    assert!(app.uses_terminal_background());
     assert!(app.confirmation.is_some());
 
-    app.set_theme(ThemeMode::Nineties, true);
-    assert_eq!(app.palette.bg, Palette::nineties().bg, "not chosen for 90s");
+    app.look.theme = ThemeMode::Nineties;
+    assert!(!app.uses_terminal_background(), "not chosen for 90s");
 
-    app.set_theme(ThemeMode::Dark, true);
-    assert_eq!(app.palette.bg, Color::Reset, "still chosen for dark");
+    app.look.theme = ThemeMode::Dark;
+    assert!(app.uses_terminal_background(), "still chosen for dark");
     app.toggle_terminal_background();
-    assert_eq!(app.palette.bg, Palette::dark().bg);
+    assert!(!app.uses_terminal_background());
 }
