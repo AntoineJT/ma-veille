@@ -937,6 +937,66 @@ fn items_arriving_after_an_empty_list_are_highlighted() {
     );
 }
 
+// ── keys ─────────────────────────────────────────────────────────────────
+
+#[test]
+fn a_filter_is_corrected_with_backspace_then_left_with_enter() {
+    let db = db_with_titles(&["Rust news", "Rust again", "Go news"]);
+    let mut app = loaded_app(&db);
+    press(&mut app, &db, KeyCode::Char('/'));
+    type_text(&mut app, &db, "rustt");
+    press(&mut app, &db, KeyCode::Backspace);
+    press(&mut app, &db, KeyCode::Enter);
+    press(&mut app, &db, KeyCode::Char('j'));
+    assert_eq!(app.filter_text, "rust", "j moves again, it is not typed");
+    assert_eq!(app.items_state.selected(), Some(1));
+}
+
+#[test]
+fn capital_g_goes_to_the_last_item() {
+    let db = db_with_titles(&["one", "two", "three"]);
+    let mut app = loaded_app(&db);
+    press(&mut app, &db, KeyCode::Char('G'));
+    assert_eq!(app.items_state.selected(), Some(2));
+}
+
+#[test]
+fn u_shows_the_read_items_then_hides_them() {
+    let db = db_with_titles(&["one", "two"]);
+    let mut app = loaded_app_with(&db, false);
+    db.mark_read(app.items[0].id, true).unwrap();
+    for shown in [2, 1] {
+        press(&mut app, &db, KeyCode::Char('u'));
+        assert_eq!(app.filtered_items().len(), shown);
+    }
+}
+
+#[test]
+fn d_switches_between_relative_and_exact_dates() {
+    let db = db_with_titles(&["one"]);
+    let mut app = loaded_app(&db);
+    let relative = app.relative_dates;
+    for expected in [!relative, relative] {
+        press(&mut app, &db, KeyCode::Char('d'));
+        assert_eq!(app.relative_dates, expected);
+    }
+}
+
+#[test]
+fn h_hides_the_selected_source_from_the_sources_panel_only() {
+    let db = db_with_titles(&["one"]);
+    let mut app = loaded_app(&db);
+    let is_a = |e: &SidebarEntry| matches!(e, SidebarEntry::Source(name) if name == "A");
+    let row = app.sidebar_entries.iter().position(is_a);
+    app.sources_state.select(row);
+
+    press(&mut app, &db, KeyCode::Char('h'));
+    assert!(app.hidden_sources.is_empty(), "hidden from another panel");
+    app.focus = Focus::Sources;
+    press(&mut app, &db, KeyCode::Char('h'));
+    assert!(app.hidden_sources.contains("A"));
+}
+
 // Regression: one item marked read and one new item in the same poll window left the
 // source's count unchanged, so the new item was not highlighted.
 #[test]
