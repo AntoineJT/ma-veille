@@ -24,6 +24,7 @@ open.workspace = true
 ratatui.workspace = true
 terminal-colorsaurus.workspace = true
 tokio.workspace = true
+url.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

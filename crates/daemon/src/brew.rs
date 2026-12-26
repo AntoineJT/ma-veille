@@ -11,7 +11,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use ma_veille_core::db::Db;
-use ma_veille_core::models::{Item, SourceKind, brew_guid};
+use ma_veille_core::models::{BREW_SOURCE, Item, SourceKind, brew_guid};
 
 /// Homebrew's API cache, or `None` when the system gives this user no home directory.
 pub fn brew_cache_dir() -> Option<PathBuf> {
@@ -452,7 +452,7 @@ fn make_brew_items(names: Vec<String>, subkind: &str, meta: &HashMap<String, Str
         .map(|name| Item {
             id: 0,
             guid: brew_guid(subkind, &name),
-            source_name: "Homebrew".to_string(),
+            source_name: BREW_SOURCE.to_string(),
             title: format!("New {}: {}", subkind, name),
             url: Some(format!("https://formulae.brew.sh/{}/{}", subkind, name)),
             summary: meta.get(&name).cloned(),

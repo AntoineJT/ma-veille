@@ -4,7 +4,7 @@ use super::*;
 use crossterm::event::{Event, KeyEvent};
 use ma_veille_core::models::Item;
 use ma_veille_core::models::SourceKind;
-use ma_veille_tui::app::SidebarEntry;
+use ma_veille_tui::app::{AddFeedField, SidebarEntry};
 use ratatui::backend::TestBackend;
 
 // The tests replace `launch`, the only code that uses it: cargo would report it as unused.
@@ -233,6 +233,8 @@ impl Session {
     }
 }
 
+const LWN: &str = "[[feeds]]\nname = \"LWN\"\nurl = \"https://lwn.net/headlines/rss\"\n";
+
 #[test]
 fn an_added_feed_is_saved_and_the_modal_closes() {
     let mut s = Session::new("");
@@ -266,6 +268,55 @@ fn enter_pressed_twice_to_add_a_feed_opens_no_article() {
     s.add("https://lwn.net/headlines/rss", "LWN");
     s.press(KeyCode::Enter);
     assert!(LAUNCHED.with(|l| l.borrow().is_empty()));
+}
+
+// Regression: any text was saved as an address, and only the daemon's log said that it
+// could not be fetched.
+#[test]
+fn an_address_that_is_not_a_web_one_is_refused_at_once() {
+    for url in [
+        "",
+        "lwn.net/rss",
+        "ftp://lwn.net",
+        "https://",
+        "https://exa mple.com/rss",
+        "https://lwn.net:99999/rss",
+        "é",
+    ] {
+        let mut s = Session::new("");
+        s.press(KeyCode::Char('+'));
+        s.type_text(url);
+        s.press(KeyCode::Enter);
+        assert!(s.screen().contains("⚠"), "{url:?} accepted");
+        assert_eq!(s.app.add_feed.field, AddFeedField::Url, "{url:?}");
+        assert_eq!(s.app.add_feed.url, url, "to correct, not to type again");
+        assert_eq!(s.config(), "");
+    }
+}
+
+#[test]
+fn an_address_corrected_from_the_name_field_is_checked_again() {
+    let mut s = Session::new("");
+    s.press(KeyCode::Char('+'));
+    s.type_text("lwn.net/rss");
+    s.press(KeyCode::Tab);
+    s.press(KeyCode::Enter);
+    assert_eq!(s.app.add_feed.field, AddFeedField::Url);
+    assert_eq!(s.config(), "");
+}
+
+// Regression: a second feed of the same name was saved, and the two were mixed up.
+#[test]
+fn a_name_already_taken_is_refused() {
+    for (name, why) in [
+        ("LWN", "You already have a feed with this name"),
+        ("Homebrew", "Homebrew is built in: choose another name"),
+    ] {
+        let mut s = Session::new(LWN);
+        s.add("https://example.com/rss", name);
+        assert!(s.screen().contains(why), "{}", s.screen());
+        assert_eq!(s.config(), LWN);
+    }
 }
 
 // Regression: with `feeds = []`, the added feed made the file invalid, and neither

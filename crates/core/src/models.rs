@@ -28,6 +28,9 @@ impl std::str::FromStr for SourceKind {
     }
 }
 
+/// The source every Homebrew item is stored under.
+pub const BREW_SOURCE: &str = "Homebrew";
+
 #[derive(Debug, Clone)]
 pub struct Item {
     pub id: i64,
