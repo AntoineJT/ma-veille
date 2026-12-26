@@ -7,7 +7,9 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
-# No dependency on the app: these tools must run while its code is broken, to say so.
+[dependencies]
+# Nothing of the app: these tools must run while its code is broken, to say so.
+serde_json.workspace = true
 
 [lints]
 workspace = true
