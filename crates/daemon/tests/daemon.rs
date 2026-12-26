@@ -40,30 +40,35 @@ const FEED_BODY: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
-/// Minimal HTTP server answering every request with `FEED_BODY` and signalling each
-/// hit on the returned channel. Returns the port it listens on.
-fn spawn_feed_server() -> (u16, Receiver<()>) {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("bind feed server");
+/// Serves `FEED_BODY`: see [`spawn_server`].
+fn spawn_feed_server() -> (u16, Receiver<String>) {
+    spawn_server("200 OK", FEED_BODY)
+}
+
+/// HTTP server answering every request with `status` and `body`, and sending each
+/// request's text (request line and headers) on the returned channel.
+fn spawn_server(status: &'static str, body: &'static str) -> (u16, Receiver<String>) {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind server");
     let port = listener.local_addr().unwrap().port();
     let (tx, rx) = mpsc::channel();
-
     std::thread::spawn(move || {
         for stream in listener.incoming() {
             let Ok(mut stream) = stream else { continue };
-            let mut buf = [0u8; 2048];
-            let _ = stream.read(&mut buf);
+            let mut buf = [0u8; 4096];
+            let n = stream.read(&mut buf).unwrap_or(0);
             let response = format!(
-                "HTTP/1.1 200 OK\r\nContent-Type: application/rss+xml\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-                FEED_BODY.len(),
-                FEED_BODY
+                "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
             );
             let _ = stream.write_all(response.as_bytes());
-            if tx.send(()).is_err() {
-                break; // test finished
+            if tx
+                .send(String::from_utf8_lossy(&buf[..n]).into_owned())
+                .is_err()
+            {
+                break;
             }
         }
     });
-
     (port, rx)
 }
 
@@ -573,33 +578,6 @@ fn rss_keeps_polling_after_the_brew_watcher_stops() {
         daemon.is_running(),
         "the daemon exited although RSS can still run"
     );
-}
-
-/// HTTP server answering every request with `status` and `body`, and sending each
-/// request's text (request line and headers) on the returned channel.
-fn spawn_server(status: &'static str, body: &'static str) -> (u16, Receiver<String>) {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("bind server");
-    let port = listener.local_addr().unwrap().port();
-    let (tx, rx) = mpsc::channel();
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let Ok(mut stream) = stream else { continue };
-            let mut buf = [0u8; 4096];
-            let n = stream.read(&mut buf).unwrap_or(0);
-            let response = format!(
-                "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                body.len()
-            );
-            let _ = stream.write_all(response.as_bytes());
-            if tx
-                .send(String::from_utf8_lossy(&buf[..n]).into_owned())
-                .is_err()
-            {
-                break;
-            }
-        }
-    });
-    (port, rx)
 }
 
 /// Regression: `poll_interval_secs = 0` was taken as is, and `sleep(0)` returns at
