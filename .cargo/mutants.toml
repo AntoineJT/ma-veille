@@ -1,0 +1,5 @@
+# cargo-mutants: changes the code in small ways, and lists the changes no test notices
+# (.github/workflows/mutants.yml).
+
+# The repository's own tools have no tests: the CI runs them.
+exclude_globs = ["xtask/**"]

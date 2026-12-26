@@ -1,0 +1,55 @@
+name: Mutants
+
+# What the tests let through: cargo-mutants changes the code in small ways, one at
+# a time, and runs the tests on each. A change that no test notices is listed in
+# the run's summary: a test may be missing there. It blocks nothing: it takes
+# hours, and some of the changes it lists do no harm.
+
+on:
+  schedule:
+    - cron: "17 3 * * 6"
+  workflow_dispatch:
+
+# Every job declares the permissions it needs; a job that forgets gets none,
+# rather than the repository's default token scope.
+permissions: {}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  mutants:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 240
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up cargo-mutants
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: cargo:cargo-mutants
+          cache: false
+      - name: Look for changes no test notices
+        env:
+          PART: ${{ matrix.part }}
+          PARTS: ${{ strategy.job-total }}
+        run: |
+          status=0
+          cargo mutants --in-place --sharding round-robin --shard "$PART/$PARTS" || status=$?
+          # 2: some went unnoticed, 3: some made the tests hang. Anything else
+          # means that it could not do its work.
+          case $status in 0 | 2 | 3) ;; *) exit "$status" ;; esac
+          {
+            echo "### Changes no test notices, part $((PART + 1)) of $PARTS"
+            echo '```'
+            cat mutants.out/missed.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
