@@ -108,20 +108,18 @@ impl Db {
 
     /// Returns (rss_sources, builtin_sources) — each sorted alphabetically.
     pub fn source_names_by_kind(&self) -> Result<(Vec<String>, Vec<String>)> {
-        let rss = {
-            let mut stmt = self.conn.prepare(
-                "SELECT DISTINCT source_name FROM items WHERE kind = 'rss' ORDER BY source_name",
-            )?;
-            stmt.query_map([], |row| row.get(0))?
-                .collect::<rusqlite::Result<Vec<String>>>()?
-        };
-        let builtins = {
-            let mut stmt = self.conn.prepare(
-                "SELECT DISTINCT source_name FROM items WHERE kind != 'rss' ORDER BY source_name",
-            )?;
-            stmt.query_map([], |row| row.get(0))?
-                .collect::<rusqlite::Result<Vec<String>>>()?
-        };
+        let mut stmt = self.conn.prepare(
+            "SELECT DISTINCT source_name, (kind = 'rss') AS is_rss FROM items ORDER BY source_name",
+        )?;
+        let (mut rss, mut builtins) = (Vec::new(), Vec::new());
+        for source in stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))? {
+            let (name, is_rss) = source?;
+            if is_rss {
+                rss.push(name);
+            } else {
+                builtins.push(name);
+            }
+        }
         Ok((rss, builtins))
     }
 
