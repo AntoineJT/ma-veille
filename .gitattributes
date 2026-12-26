@@ -1,0 +1,5 @@
+# The same bytes on every system: git would write CRLF line ends on Windows, where the
+# generated files would no longer match.
+* text=auto eol=lf
+# The licenses in it keep the line ends their authors gave them.
+THIRD-PARTY-NOTICES.md -text

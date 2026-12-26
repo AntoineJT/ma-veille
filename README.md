@@ -35,7 +35,7 @@ Then run `ma-veille`, and press `+` to add your first feed, for example
 |---|---|
 | **macOS** | Supported |
 | **Linux** | Experimental: the automated tests pass, but you [download a recent build](docs/installation.md) or [build it](#development), and start the background program yourself |
-| **Windows** | Not supported (planned) |
+| **Windows** | Experimental: you [download a recent build](docs/installation.md), and start the background program yourself |
 
 ## Features
 
