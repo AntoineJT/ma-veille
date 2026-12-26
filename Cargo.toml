@@ -12,6 +12,7 @@ repository = "https://github.com/AntoineJT/ma-veille"
 
 [workspace.dependencies]
 ma-veille-core = { path = "crates/core" }
+anstyle-lossy = "1.1.6"
 anyhow = "1.0.102"
 chrono = { version = "0.4.45", features = ["serde"] }
 crossterm = "0.29.0"

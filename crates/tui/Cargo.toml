@@ -13,6 +13,7 @@ name = "ma-veille"
 path = "src/main.rs"
 
 [dependencies]
+anstyle-lossy.workspace = true
 anyhow.workspace = true
 chrono.workspace = true
 crossterm.workspace = true

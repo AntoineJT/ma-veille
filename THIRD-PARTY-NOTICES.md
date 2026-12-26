@@ -14,7 +14,7 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 
 ## Summary
 
-- MIT License (`MIT`) — 212 crate(s)
+- MIT License (`MIT`) — 214 crate(s)
 - Unicode License v3 (`Unicode-3.0`) — 19 crate(s)
 - Apache License 2.0 (`Apache-2.0`) — 4 crate(s)
 - BSD 3-Clause "New" or "Revised" License (`BSD-3-Clause`) — 2 crate(s)
@@ -29,6 +29,8 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 | ----- | ------- |
 | [aho-corasick](https://github.com/BurntSushi/aho-corasick) | Unlicense OR MIT |
 | [allocator-api2](https://github.com/zakarumych/allocator-api2) | MIT OR Apache-2.0 |
+| [anstyle](https://github.com/rust-cli/anstyle.git) | MIT OR Apache-2.0 |
+| [anstyle-lossy](https://github.com/rust-cli/anstyle.git) | MIT OR Apache-2.0 |
 | [anyhow](https://github.com/dtolnay/anyhow) | MIT OR Apache-2.0 |
 | [atomic-waker](https://github.com/smol-rs/atomic-waker) | Apache-2.0 OR MIT |
 | [autocfg](https://github.com/cuviper/autocfg) | Apache-2.0 OR MIT |
@@ -2978,6 +2980,8 @@ SOFTWARE.
 
 Used by:
 
+- [anstyle-lossy](https://github.com/rust-cli/anstyle.git)
+- [anstyle](https://github.com/rust-cli/anstyle.git)
 - [serde_spanned](https://github.com/toml-rs/toml)
 - [toml](https://github.com/toml-rs/toml)
 - [toml_datetime](https://github.com/toml-rs/toml)
