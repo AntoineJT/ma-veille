@@ -30,17 +30,17 @@ jobs:
   # runner's stable Rust is used: a lint that a newer clippy adds shows up
   # here first.
   #
-  # macOS is the one platform ma-veille ships on, but GitHub's free macOS arm64
+  # macOS is the one system ma-veille supports fully, but GitHub's free macOS arm64
   # runners are short: a job may wait, then be cancelled unstarted ("not
   # acquired by Runner … even after multiple attempts"). So the check a pull
-  # request must pass is rust-linux, and rust (macOS) is required only by the
+  # request must pass is test-linux, and test-macos is required only by the
   # release. One macOS job rather than four, so that it waits once.
-  rust:
+  test-macos:
     runs-on: macos-26
     permissions: &read-only
       contents: read
 
-    steps: &rust-steps
+    steps: &test-steps
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -84,17 +84,17 @@ jobs:
   # The same steps on Linux, whose runners start at once, and those that need
   # one system only: what a pull request must pass. The code builds there; the
   # cache key carries the OS.
-  rust-linux:
+  test-linux:
     runs-on: ubuntu-26.04
     permissions: *read-only
-    steps: *rust-steps
+    steps: *test-steps
 
   # The same steps on Windows, where ma-veille is experimental: a pull request
   # does not wait for them, a release does, as it offers the programs.
   test-windows:
     runs-on: windows-2025
     permissions: *read-only
-    steps: *rust-steps
+    steps: *test-steps
 
   # The programs for Linux and Windows, both experimental. For a release, they are
   # its downloads. For main, or a branch when the workflow is started by hand,
@@ -303,7 +303,7 @@ jobs:
   # code of the repository runs in a job holding a token that can write to it.
   release-notes:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [rust, rust-linux, test-windows, supply-chain, malware]
+    needs: [test-macos, test-linux, test-windows, supply-chain, malware]
     runs-on: ubuntu-26.04
     permissions: *read-only
 

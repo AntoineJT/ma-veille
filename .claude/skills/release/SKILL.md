@@ -63,7 +63,7 @@ Another commit in that list was not gated: before tagging, run the gate on the b
 that branch is gone and the list fails. A `KO` there is fixed by a pull request merged after the
 bump: gate and tag that later commit instead. Then the user runs `git push origin vX.Y.Z`, the
 tag alone. It starts the CI, whose last jobs publish the GitHub Release: say that it appears
-once the CI is green. GitHub may never start the macOS job (`rust`), which blocks the release:
+once the CI is green. GitHub may never start the macOS job (`test-macos`), which blocks the release:
 once that run has failed, the user runs `gh run rerun <run id> --failed`.
 
 ## 5. Homebrew tap
