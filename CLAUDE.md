@@ -17,6 +17,10 @@ A change is finished when `cargo xtask check` says OK on every line, for the wor
 
 On macOS, the config is `~/Library/Application Support/ma-veille/config.toml` (`config.toml.example` is a commented start) and the DB, created automatically, `ma-veille.db` beside it. `cargo run` uses both, as an installed copy does: the `/run-app` skill runs the app without touching them.
 
+## Before writing code
+
+Before implementing anything, go back over what the app already does: the docs below, the code that does something close, and what the libraries it already uses give. Code that rebuilds what is already there gets removed at review. When an additional library would do the job, judge whether it is worth it, and ask when in doubt.
+
 ## Open to anyone, on any system
 
 The repository is public: someone on Linux, macOS or Windows must be able to contribute with what it holds.
