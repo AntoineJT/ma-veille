@@ -573,6 +573,30 @@ fn an_unknown_option_is_refused() {
     assert_eq!(daemon.0.wait().unwrap().code(), Some(2));
 }
 
+/// Regression: a mistake in `config.toml` stopped the daemon when it started, while it only
+/// logs one made later.
+#[test]
+#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
+fn daemon_started_with_a_config_mistake_waits_for_its_repair() {
+    let home = home_with_config("[app]\npoll_interval_secs = \n");
+    let mut daemon = start_daemon(home.path());
+    daemon
+        .watch_stderr_for("start ma-veille to see where")
+        .recv_timeout(STARTUP_TIMEOUT)
+        .expect("the daemon's log does not say that the config cannot be read");
+    std::thread::sleep(LIVENESS_WINDOW);
+    assert!(daemon.is_running(), "the daemon stopped");
+
+    let (port, fetched) = spawn_feed_server();
+    save_by_replacing(
+        &config_file(home.path()),
+        &format!("{NO_FEED}{}", feed_entry(port)),
+    );
+    fetched
+        .recv_timeout(FETCH_TIMEOUT)
+        .expect("the repaired config was not read");
+}
+
 /// Regression: the daemon awaited the RSS poller and the brew watcher in a `select!`,
 /// so the brew watcher stopping — Homebrew's cache without its names files, say, as
 /// with `HOMEBREW_NO_INSTALL_FROM_API` — ended `main` and cancelled the RSS poller.

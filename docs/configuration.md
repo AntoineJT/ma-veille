@@ -65,6 +65,10 @@ re-read at runtime:
 
 Restart the daemon with `brew services restart ma-veille`.
 
+When `config.toml` has a mistake, the daemon log says so: start `ma-veille` to see where it is.
+A running daemon keeps the feeds it had; one that is starting waits for the file to be
+repaired.
+
 ## Notes
 
 - GitHub releases provide native Atom feeds at `https://github.com/<user>/<repo>/releases.atom` — these work as regular `[[feeds]]` entries without any special configuration.
