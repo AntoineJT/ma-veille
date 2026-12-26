@@ -23,7 +23,7 @@ What it checks is in the header of `xtask/src/check.rs`. Its first line must say
 decides whether someone runs the gate on macOS, where nothing is skipped. Asked only whether main can be released, report the gate
 and stop there. A `KO` is fixed in its own pull request before going on, never waived: a failing
 advisory either gets a fix or an `ignore` in `deny.toml` with its reason, and that choice is the
-user's. Each commit was checked in its pull request (the `each-commit` job). Never rewrite pushed
+user's. The `each-commit` job checked the commits of each pull request, without blocking its merge. Never rewrite pushed
 history.
 
 ## 2. Version
