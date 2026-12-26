@@ -1135,8 +1135,11 @@ fn the_configured_terminal_background_picks_the_themes_that_suit_it() {
     let configured =
         |value| configured_terminal_background(value, || panic!("{value}: the terminal was asked"));
     assert_eq!(configured("off"), (vec![], None));
-    assert_eq!(configured("dark"), (Shade::Dark.themes(), None));
-    assert_eq!(configured("light"), (Shade::Light.themes(), None));
+    assert_eq!(
+        configured("dark"),
+        (vec![ThemeMode::Dark, ThemeMode::Nineties], None)
+    );
+    assert_eq!(configured("light"), (vec![ThemeMode::Light], None));
     let (themes, warning) = configured("ligth");
     assert_eq!(themes, vec![]);
     assert!(warning.is_some_and(|w| w.contains("ligth")));
@@ -1146,10 +1149,13 @@ fn the_configured_terminal_background_picks_the_themes_that_suit_it() {
 fn an_automatic_terminal_background_follows_the_terminals_answer() {
     let auto = |color| configured_terminal_background("auto", || color);
     let (black, white) = (Color::Rgb(0, 0, 0), Color::Rgb(255, 255, 255));
-    assert_eq!(auto(Some(black)), (Shade::Dark.themes(), None));
-    assert_eq!(auto(Some(white)), (Shade::Light.themes(), None));
-    for no_shade in [None, Some(Color::Rgb(128, 128, 128))] {
-        assert_eq!(auto(no_shade), (vec![], None), "{no_shade:?}");
+    assert_eq!(
+        auto(Some(black)),
+        (vec![ThemeMode::Dark, ThemeMode::Nineties], None)
+    );
+    assert_eq!(auto(Some(white)), (vec![ThemeMode::Light], None));
+    for unusable in [None, Some(Color::Rgb(128, 128, 128))] {
+        assert_eq!(auto(unusable), (vec![], None), "{unusable:?}");
     }
 }
 
