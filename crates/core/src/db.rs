@@ -164,9 +164,6 @@ impl Db {
         Ok(counts)
     }
 
-    /// Refresh the summary of all brew items already in the DB.
-    /// Runs in a single transaction — versions and descriptions change on every
-    /// `brew update`, not just for newly added packages.
     /// Inserts the items not stored yet and returns how many were. A failed insert is
     /// logged under `[tag]` and skipped: one bad item must not drop the rest of a poll
     /// or a `brew update`.
@@ -182,6 +179,9 @@ impl Db {
         inserted
     }
 
+    /// Refresh the summary of all brew items already in the DB.
+    /// Runs in a single transaction — versions and descriptions change on every
+    /// `brew update`, not just for newly added packages.
     pub fn refresh_brew_metadata(
         &self,
         formula_meta: &HashMap<String, String>,
