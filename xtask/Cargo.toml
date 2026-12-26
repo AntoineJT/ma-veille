@@ -7,11 +7,7 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
-[dependencies]
-chrono.workspace = true
-ma-veille-core.workspace = true
-ma-veille-tui = { path = "../crates/tui" }
-ratatui.workspace = true
+# No dependency on the app: these tools must run while its code is broken, to say so.
 
 [lints]
 workspace = true

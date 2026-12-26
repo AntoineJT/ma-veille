@@ -18,6 +18,7 @@ exceptions = [
     {name = "ma-veille-daemon", allow = ["GPL-3.0-or-later"]},
     {name = "ma-veille-tui", allow = ["GPL-3.0-or-later"]},
     {name = "xtask", allow = ["GPL-3.0-or-later"]},
+    {name = "xtask-screenshots", allow = ["GPL-3.0-or-later"]},
 ]
 
 [bans]
