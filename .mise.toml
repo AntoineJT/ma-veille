@@ -1,9 +1,13 @@
-# Tools the CI installs with mise, at these exact versions. Renovate moves the
-# pins, after its 7-day release age (.renovaterc.json). Rust itself is not
+# Every tool the project needs besides Rust, on any system: `mise install`
+# (https://mise.jdx.dev). The CI installs those it uses at the same exact
+# versions. Renovate moves the pins, after its 7-day release age (.renovaterc.json). Rust itself is not
 # here: the CI uses the runner's stable toolchain, and the release check the
 # local one.
 [tools]
 git-cliff = "2.14.2"
+# The git hooks (lefthook.yml), and npx for the one that runs commitlint.
+lefthook = "2.3.3"
+node = "24.18.0"
 osv-scanner = "2.7.1"
 cargo-deny = "0.20.2"
 "github:EmbarkStudios/cargo-about" = "0.9.2"
