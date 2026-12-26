@@ -9,6 +9,3 @@ disallowed-methods = [
     { path = "crossterm::event::poll", reason = "events.rs alone reads the keyboard: a second reader steals its key presses" },
     { path = "std::io::stdin", reason = "events.rs alone reads the keyboard: a second reader steals its key presses" },
 ]
-disallowed-types = [
-    { path = "crossterm::event::EventStream", reason = "events.rs alone reads the keyboard: a second reader steals its key presses" },
-]

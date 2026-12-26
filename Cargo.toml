@@ -14,7 +14,7 @@ repository = "https://github.com/AntoineJT/ma-veille"
 ma-veille-core = { path = "crates/core" }
 anyhow = "1.0.102"
 chrono = { version = "0.4.45", features = ["serde"] }
-crossterm = { version = "0.29.0", features = ["event-stream"] }
+crossterm = "0.29.0"
 directories = "6.0.0"
 feed-rs = "2.3.1"
 html2text = "0.17.4"
