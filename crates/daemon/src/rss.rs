@@ -75,14 +75,10 @@ fn as_html(text: &str, plain: bool) -> String {
 }
 
 pub async fn poll_once(feed: &FeedConfig, client: &Client) -> Result<Vec<Item>> {
-    let bytes = client
-        .get(&feed.url)
-        .timeout(Duration::from_secs(15))
-        .send()
-        .await?
-        .error_for_status()?
-        .bytes()
-        .await?;
+    // The address of a private feed holds its token, and this error goes to the log.
+    let bytes = download(&feed.url, client)
+        .await
+        .map_err(reqwest::Error::without_url)?;
 
     let feed_data = parser::parse(bytes.as_ref())?;
     let items = feed_data
@@ -92,6 +88,17 @@ pub async fn poll_once(feed: &FeedConfig, client: &Client) -> Result<Vec<Item>> 
         .collect();
 
     Ok(items)
+}
+
+async fn download(url: &str, client: &Client) -> reqwest::Result<impl AsRef<[u8]>> {
+    client
+        .get(url)
+        .timeout(Duration::from_secs(15))
+        .send()
+        .await?
+        .error_for_status()?
+        .bytes()
+        .await
 }
 
 /// Fetch all feeds concurrently and return all items.

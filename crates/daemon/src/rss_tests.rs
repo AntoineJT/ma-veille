@@ -50,3 +50,18 @@ fn rss1_description_is_kept_as_html() {
         Some("<p>Hello <b>world</b></p>")
     );
 }
+
+// Regression: the log named the whole address of a feed that failed, its token included.
+#[tokio::test]
+async fn a_fetch_error_does_not_show_the_address() {
+    let feed = FeedConfig {
+        name: "Private".into(),
+        // Nothing listens on port 1.
+        url: "http://127.0.0.1:1/feed.atom?token=s3cret".into(),
+        enabled: true,
+    };
+    let error = poll_once(&feed, &Client::new()).await.unwrap_err();
+    let logged = format!("{error:#}");
+    assert!(!logged.contains("127.0.0.1:1/"), "{logged}");
+    assert!(!logged.contains("s3cret"), "{logged}");
+}
