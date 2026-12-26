@@ -184,7 +184,7 @@ fn sample_db() -> Db {
         ),
     ];
     for item in &items {
-        db.insert_item_if_new(item).unwrap();
+        db.daemon().insert_item_if_new(item).unwrap();
     }
     for item in db.load_items(true).unwrap() {
         if ["r2", "hn2", "l2"].contains(&item.guid.as_str()) {

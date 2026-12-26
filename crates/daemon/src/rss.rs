@@ -149,7 +149,7 @@ pub async fn run_rss_task(
         // Every feed, those just added to config.toml included: the config watcher's
         // notify ends the sleep below, so a new feed is polled at once.
         let items = fetch_all(&current_feeds, &client).await;
-        let n = db.insert_items(&items, "rss");
+        let n = db.daemon().insert_items(&items, "rss");
         if n > 0 {
             eprintln!("[rss] {} new item(s)", n);
         }

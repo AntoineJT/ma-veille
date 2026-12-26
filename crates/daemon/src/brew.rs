@@ -407,14 +407,17 @@ fn handle_update(cache_dir: &Path, db: &Db) -> Result<()> {
 
     // A failed insert is logged and skipped: it must not drop the rest of this update
     // nor its metadata refresh.
-    let inserted = db.insert_items(&all_items, "brew");
+    let inserted = db.daemon().insert_items(&all_items, "brew");
     if inserted > 0 {
         eprintln!("[brew] {} new package(s) detected", inserted);
     }
 
     // Refresh metadata for all existing brew items — versions/descriptions
     // change on every brew update, not just for new packages.
-    if let Err(e) = db.refresh_brew_metadata(&meta.formulae, &meta.casks) {
+    if let Err(e) = db
+        .daemon()
+        .refresh_brew_metadata(&meta.formulae, &meta.casks)
+    {
         eprintln!("[brew] Error refreshing metadata: {:#}", e);
     }
 

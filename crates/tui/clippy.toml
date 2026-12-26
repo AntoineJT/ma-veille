@@ -3,6 +3,7 @@ allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 
 disallowed-methods = [
+    { path = "ma_veille_core::db::Db::daemon", reason = "the TUI writes only what the user decides, through Db: what fills the database is the daemon's" },
     { path = "chrono::Utc::now", reason = "the TUI reads the time through App::now, which the screenshots fix" },
     { path = "chrono::Local::now", reason = "the TUI reads the time through App::now, which the screenshots fix" },
     { path = "crossterm::event::read", reason = "events.rs alone reads the keyboard: a second reader steals its key presses" },
