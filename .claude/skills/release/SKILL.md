@@ -18,8 +18,9 @@ cargo xtask release-check    # several minutes: run it in the background
 git log --oneline <last tag>..   # empty: nothing to release, say so and stop
 ```
 
-What it checks is in the header of `xtask/src/release_check.rs`. Its first line must say `ahead
-0, behind 0`, and every other one `OK`. Asked only whether main can be released, report the gate
+What it checks is in the header of `xtask/src/check.rs`. Its first line must say `ahead
+0, behind 0`, and every other one `OK`, or `SKIP` for what this system cannot run: tell the user, who
+decides whether someone runs the gate on macOS, where nothing is skipped. Asked only whether main can be released, report the gate
 and stop there. A `KO` is fixed in its own pull request before going on, never waived: a failing
 advisory either gets a fix or an `ignore` in `deny.toml` with its reason, and that choice is the
 user's. Each commit was checked in its pull request (the `each-commit` job). Never rewrite pushed
@@ -73,7 +74,7 @@ https://github.com/AntoineJT/homebrew-ma-veille ../homebrew-ma-veille`):
 
 ```bash
 url="https://github.com/AntoineJT/ma-veille/archive/refs/tags/vX.Y.Z.tar.gz"
-t=$(mktemp) && curl -sfL "$url" -o "$t" && shasum -a 256 "$t"   # fails if the tag is not pushed yet
+t=$(mktemp) && curl -sfL "$url" -o "$t" && { sha256sum "$t" || shasum -a 256 "$t"; }   # fails if the tag is not pushed yet
 ```
 
 Set `url` and `sha256` in `Formula/ma-veille.rb`, and check that `install` builds each program's
@@ -84,7 +85,8 @@ system "cargo", "install", *std_cargo_args(path: "crates/tui")
 system "cargo", "install", *std_cargo_args(path: "crates/daemon")
 ```
 
-Then `ruby -c` on the file. `brew style` (it installs gems on first use), `brew audit --strict`,
+Without Homebrew on this machine, stop there: the tap's CI installs and tests the formula on its
+pull request. With it, `ruby -c` on the file. `brew style` (it installs gems on first use), `brew audit --strict`,
 `brew install --build-from-source` and `brew test` change the user's Homebrew installation: ask
 before running them, and leave the services to the user. Commit
 `feat: ma-veille X.Y.Z` with the same attribution trailer as step 3; the user pushes.
