@@ -62,9 +62,7 @@ The daemon runs three jobs side by side:
   packages are new, describes them from the metadata Homebrew already downloaded
   (description, version, license, homepage, dependencies), stores them, and refreshes the
   description of every Homebrew item already stored. It reads nothing from the network.
-  When the lists are missing, or look nothing like the previous ones (more than 1,000 new
-  names at once), it reports nothing rather than flooding the list. Both Homebrew 7's
-  cache format and, for now, Homebrew 6's are read.
+  Both Homebrew 7's cache format and, for now, Homebrew 6's are read.
 - **Config watcher** (`crates/daemon/src/config_watch.rs`, `crates/core/src/config.rs`) — rereads `config.toml`
   when it is saved and hands the new feed list to the RSS poller.
 
@@ -82,14 +80,30 @@ sequenceDiagram
     Homebrew->>Homebrew: rewrites its lists of package names
     Homebrew-->>Daemon: file change notification
     Daemon->>Daemon: waits 200 ms for both lists to settle
-    Daemon->>Daemon: compares the lists, keeps the new names
+    Daemon->>DB: compares the lists with the names already seen
     Daemon->>Homebrew: reads the cached metadata (no network)
-    Daemon->>DB: stores the new packages
+    Daemon->>DB: stores the new packages and their names
     Daemon->>DB: refreshes the descriptions already stored
     loop every 5 seconds
         UI->>DB: loads every item and the counts
     end
     UI->>You: the new packages, and Homebrew flashing in the sidebar
+```
+
+A package is new when ma-veille has never seen its name. It keeps its own record of the
+names, for formulae and casks apart: the previous list Homebrew leaves beside the current
+one is replaced at each `brew update`, so it misses what earlier ones added while the
+daemon was stopped. Some lists only complete the record, rather than flooding the screen:
+
+```mermaid
+flowchart TD
+    list["Homebrew's list changed,<br/>or the daemon starts"] --> readable{"Missing, empty or<br/>still being written?"}
+    readable -->|yes| wait["Wait for its next change"]
+    readable -->|no| first{"First list read?"}
+    first -->|yes| record["Record the names,<br/>report nothing"]
+    first -->|no| many{"More than 1,000<br/>unknown names?"}
+    many -->|"yes: the list changed shape"| record
+    many -->|no| report["Report the unknown names,<br/>then record them"]
 ```
 
 The jobs fail independently. Without a Homebrew cache the watcher stops, says so in the
@@ -139,5 +153,6 @@ startup are not new.
 
 One local database (`crates/core/src/db.rs`) holds the items (`crates/core/src/models.rs`), each
 with a unique key (a feed item's id, or the Homebrew package name and kind) so that
-nothing is stored twice. Configuration lives in `config.toml`. Each sits in the platform's
+nothing is stored twice, and the names of the Homebrew packages already seen.
+Configuration lives in `config.toml`. Each sits in the platform's
 usual directory for it, the same one on macOS; the Homebrew cache is only ever read.

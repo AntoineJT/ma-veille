@@ -4,7 +4,7 @@ use anyhow::{Context, Result};
 use chrono::{TimeZone, Utc};
 use directories::ProjectDirs;
 use rusqlite::{Connection, params};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 
 use crate::models::{Item, brew_guid};
@@ -49,6 +49,13 @@ impl Db {
                 ON items(read);
             CREATE INDEX IF NOT EXISTS idx_items_fetched_at
                 ON items(fetched_at DESC);
+            -- Homebrew package names already seen, per kind ('formula' or 'cask'):
+            -- the baseline new packages are detected against.
+            CREATE TABLE IF NOT EXISTS brew_known_names (
+                kind TEXT NOT NULL,
+                name TEXT NOT NULL,
+                PRIMARY KEY (kind, name)
+            ) WITHOUT ROWID;
             ",
         )?;
         Ok(())
@@ -153,7 +160,7 @@ impl Db {
     }
 }
 
-/// What the daemon alone writes, reached with [`Db::daemon`].
+/// What the daemon alone writes, and reads to do so, reached with [`Db::daemon`].
 pub struct DaemonDb<'a>(&'a Db);
 
 impl DaemonDb<'_> {
@@ -207,6 +214,53 @@ impl DaemonDb<'_> {
                     "UPDATE items SET summary = ?1 WHERE guid = ?2",
                     params![summary, brew_guid(subkind, name)],
                 )?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Homebrew package names of `kind` already seen.
+    pub fn brew_known_names(&self, kind: &str) -> Result<BTreeSet<String>> {
+        let mut stmt = self
+            .0
+            .conn
+            .prepare("SELECT name FROM brew_known_names WHERE kind = ?1")?;
+        let names = stmt
+            .query_map(params![kind], |row| row.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(names)
+    }
+
+    /// Adds `names` to the names of `kind` already seen.
+    pub fn add_brew_known_names<'a>(
+        &self,
+        kind: &str,
+        names: impl IntoIterator<Item = &'a String>,
+    ) -> Result<()> {
+        let tx = self.0.conn.unchecked_transaction()?;
+        {
+            let mut stmt =
+                tx.prepare("INSERT OR IGNORE INTO brew_known_names (kind, name) VALUES (?1, ?2)")?;
+            for name in names {
+                stmt.execute(params![kind, name])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Adds to the names of `kind` already seen those of `names` whose item is stored: one
+    /// whose insert failed stays unseen, so the next `brew update` reports it.
+    pub fn add_stored_brew_names(&self, kind: &str, names: &[String]) -> Result<()> {
+        let tx = self.0.conn.unchecked_transaction()?;
+        {
+            let mut stmt = tx.prepare(
+                "INSERT OR IGNORE INTO brew_known_names (kind, name)
+                 SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM items WHERE guid = ?3)",
+            )?;
+            for name in names {
+                stmt.execute(params![kind, name, brew_guid(kind, name)])?;
             }
         }
         tx.commit()?;

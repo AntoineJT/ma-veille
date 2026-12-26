@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::*;
+use std::io::Write;
 
 // Regression: one failed insert returned from handle_update with `?`, so the other
 // new packages of that update and the metadata refresh were skipped, where the RSS
@@ -8,14 +9,15 @@ use super::*;
 #[test]
 fn an_insert_error_does_not_abort_the_update() {
     let cache = tempfile::tempdir().unwrap();
-    std::fs::write(cache.path().join("formula_names.before.txt"), "git\n").unwrap();
-    std::fs::write(cache.path().join("formula_names.txt"), "git\nuv\n").unwrap();
     let db = Db::open_in_memory().unwrap();
+    write_list(cache.path(), "formula_names.txt", &names(&["git"]));
+    handle_update(cache.path(), &db).unwrap();
+
+    write_list(cache.path(), "formula_names.txt", &names(&["git", "uv"]));
     db.refuse_writes().unwrap();
     let result = handle_update(cache.path(), &db);
     assert!(result.is_ok(), "the update was aborted: {result:?}");
 }
-use std::io::Write;
 
 fn write_names(names: &[&str]) -> tempfile::NamedTempFile {
     let mut f = tempfile::NamedTempFile::new().unwrap();
@@ -25,71 +27,196 @@ fn write_names(names: &[&str]) -> tempfile::NamedTempFile {
     f
 }
 
-#[test]
-fn diff_detects_new_names() {
-    let before = write_names(&["cargo", "git"]);
-    let current = write_names(&["cargo", "git", "uv"]);
-    let mut new = diff_names(current.path(), before.path());
-    new.sort();
-    assert_eq!(new, vec!["uv"]);
+// ── handle_update against a cache directory ──────────────────────────────
+
+/// Writes one Homebrew names file in `dir`.
+fn write_list(dir: &Path, file: &str, names: &[String]) {
+    std::fs::write(dir.join(file), names.join("\n") + "\n").unwrap();
 }
 
-#[test]
-fn diff_empty_when_no_change() {
-    let before = write_names(&["cargo", "git"]);
-    let current = write_names(&["cargo", "git"]);
-    assert!(diff_names(current.path(), before.path()).is_empty());
+fn names(list: &[&str]) -> Vec<String> {
+    list.iter().map(ToString::to_string).collect()
 }
 
-// Regression: a missing before.txt was read as an empty list, so every package in
-// Homebrew was reported as new — 8,315 formulae, then 7,383 casks, around the
-// Homebrew 7.0.10 → 7.0.11 update.
-#[test]
-fn diff_reports_nothing_without_a_before_file() {
-    let current = write_names(&["cargo", "git"]);
-    let missing = std::path::PathBuf::from("/nonexistent/__before__.txt");
-    let new = diff_names(current.path(), &missing);
-    assert!(new.is_empty(), "no baseline, yet reported as new: {new:?}");
+fn brew_titles(db: &Db) -> Vec<String> {
+    let mut titles: Vec<String> = db
+        .load_items(true)
+        .unwrap()
+        .into_iter()
+        .map(|i| i.title)
+        .collect();
+    titles.sort();
+    titles
 }
 
-// Regression: an empty before.txt made every package look new, as a missing one did.
+// Regression: ma-veille diffed names.txt against Homebrew's before.txt, a file
+// Homebrew rotates for its own report. Without it nothing was ever detected; a
+// missing or empty one reported the whole catalogue (16k items in October 2026).
 #[test]
-fn diff_reports_nothing_when_before_file_is_empty() {
-    let current = write_names(&["cargo", "git"]);
-    let before = write_names(&[]);
-    let new = diff_names(current.path(), before.path());
+fn package_added_after_the_baseline_is_reported_without_a_before_file() {
+    let cache = tempfile::tempdir().unwrap();
+    let db = Db::open_in_memory().unwrap();
+    write_list(cache.path(), "formula_names.txt", &names(&["cargo", "git"]));
+    handle_update(cache.path(), &db).unwrap();
     assert!(
-        new.is_empty(),
-        "empty baseline, yet reported as new: {new:?}"
+        brew_titles(&db).is_empty(),
+        "first sight must only record a baseline"
+    );
+
+    write_list(
+        cache.path(),
+        "formula_names.txt",
+        &names(&["cargo", "git", "uv"]),
+    );
+    handle_update(cache.path(), &db).unwrap();
+    assert_eq!(brew_titles(&db), vec!["New formula: uv"]);
+}
+
+// Regression: the first diff trusted before.txt, so a stale one at startup reported
+// whatever it lacked; the first sight of the catalogue must only record it.
+#[test]
+fn first_sight_of_the_catalogue_reports_nothing() {
+    let cache = tempfile::tempdir().unwrap();
+    let db = Db::open_in_memory().unwrap();
+    write_list(
+        cache.path(),
+        "formula_names.txt",
+        &names(&["cargo", "git", "uv"]),
+    );
+    write_list(cache.path(), "formula_names.before.txt", &names(&["cargo"]));
+    handle_update(cache.path(), &db).unwrap();
+    assert!(brew_titles(&db).is_empty(), "got {:?}", brew_titles(&db));
+}
+
+// Regression: when Homebrew's list stops matching the previous one (format change,
+// cache reset), every name looked new. An implausible jump re-baselines instead.
+#[test]
+fn implausibly_many_new_names_rebaseline_instead_of_flooding() {
+    let cache = tempfile::tempdir().unwrap();
+    let db = Db::open_in_memory().unwrap();
+    let old = names(&["cargo", "git"]);
+    write_list(cache.path(), "formula_names.txt", &old);
+    handle_update(cache.path(), &db).unwrap();
+
+    let reshaped: Vec<String> = (0..=1000).map(|i| format!("pkg-{i}")).collect();
+    write_list(cache.path(), "formula_names.before.txt", &old);
+    write_list(cache.path(), "formula_names.txt", &reshaped);
+    handle_update(cache.path(), &db).unwrap();
+    assert!(
+        brew_titles(&db).is_empty(),
+        "{} items reported",
+        brew_titles(&db).len()
+    );
+
+    // Both lists are known now: names of the first one coming back are not new, and the
+    // next real addition is reported.
+    let mut next = [reshaped.clone(), old].concat();
+    next.push("uv".into());
+    write_list(cache.path(), "formula_names.before.txt", &reshaped);
+    write_list(cache.path(), "formula_names.txt", &next);
+    handle_update(cache.path(), &db).unwrap();
+    assert_eq!(brew_titles(&db), vec!["New formula: uv"]);
+}
+
+// Regression: a vanished names.txt read as an empty list; the baseline must survive
+// it so the next real addition is still the only thing reported.
+#[test]
+fn missing_names_file_keeps_the_baseline() {
+    let cache = tempfile::tempdir().unwrap();
+    let db = Db::open_in_memory().unwrap();
+    write_list(cache.path(), "formula_names.txt", &names(&["cargo", "git"]));
+    handle_update(cache.path(), &db).unwrap();
+
+    std::fs::remove_file(cache.path().join("formula_names.txt")).unwrap();
+    handle_update(cache.path(), &db).unwrap();
+
+    write_list(
+        cache.path(),
+        "formula_names.txt",
+        &names(&["cargo", "git", "uv"]),
+    );
+    handle_update(cache.path(), &db).unwrap();
+    assert_eq!(brew_titles(&db), vec!["New formula: uv"]);
+}
+
+fn set(list: &[&str]) -> BTreeSet<String> {
+    list.iter().map(ToString::to_string).collect()
+}
+
+#[test]
+fn classify_reports_names_never_seen() {
+    let change = classify(&set(&["cargo", "git"]), &set(&["cargo", "git", "uv"]));
+    assert_eq!(change, NamesChange::New(vec!["uv".to_string()]));
+}
+
+#[test]
+fn classify_reports_nothing_when_no_change() {
+    let change = classify(&set(&["cargo", "git"]), &set(&["cargo", "git"]));
+    assert_eq!(change, NamesChange::New(vec![]));
+}
+
+#[test]
+fn classify_ignores_removed_names() {
+    // Only additions matter.
+    let change = classify(&set(&["cargo", "git", "old-tool"]), &set(&["cargo", "git"]));
+    assert_eq!(change, NamesChange::New(vec![]));
+}
+
+#[test]
+fn classify_treats_no_known_name_as_first_sight() {
+    assert_eq!(
+        classify(&set(&[]), &set(&["cargo"])),
+        NamesChange::FirstSight
     );
 }
 
-// Regression: a before.txt that is non-empty but does not match names.txt — half
-// copied, or in an older format than a new Homebrew's names.txt — made every
-// unmatched name look new, the same flood as a missing one.
 #[test]
-fn diff_reports_nothing_when_implausibly_many_names_are_new() {
-    let before = write_names(&["cargo", "git"]);
-    let many: Vec<String> = (0..=1000).map(|i| format!("pkg-{i}")).collect();
-    let current = write_names(&many.iter().map(String::as_str).collect::<Vec<_>>());
-    let new = diff_names(current.path(), before.path());
-    assert!(new.is_empty(), "{} names reported as new", new.len());
+fn classify_accepts_up_to_the_limit_and_flags_beyond_it() {
+    let known = set(&["cargo"]);
+    let at_limit: BTreeSet<String> = (0..MAX_NEW_PER_UPDATE).map(|i| format!("p{i}")).collect();
+    assert!(
+        matches!(classify(&known, &at_limit), NamesChange::New(n) if n.len() == MAX_NEW_PER_UPDATE)
+    );
+    let beyond: BTreeSet<String> = (0..=MAX_NEW_PER_UPDATE).map(|i| format!("p{i}")).collect();
+    assert_eq!(
+        classify(&known, &beyond),
+        NamesChange::Reshaped(MAX_NEW_PER_UPDATE + 1)
+    );
+}
+
+// Regression: Homebrew rewrites names.txt in place, so one read could catch it half
+// written and take a cut-off list — or a cut-off last name — for the catalogue.
+#[test]
+fn names_file_rewritten_while_being_read_is_not_taken() {
+    let file = write_names(&["cargo", "git"]);
+    let path = file.path().to_path_buf();
+    let writer = std::thread::spawn({
+        let path = path.clone();
+        move || {
+            std::thread::sleep(Duration::from_millis(100));
+            std::fs::write(&path, "cargo\ngit\nuv").unwrap();
+        }
+    });
+    let read = read_settled_names(&path, Duration::from_millis(400));
+    writer.join().unwrap();
+    assert_eq!(read, None, "a list that changed while being read was taken");
 }
 
 #[test]
-fn diff_reports_up_to_a_thousand_new_names() {
-    let before = write_names(&["cargo"]);
-    let many: Vec<String> = (0..1000).map(|i| format!("pkg-{i}")).collect();
-    let current = write_names(&many.iter().map(String::as_str).collect::<Vec<_>>());
-    assert_eq!(diff_names(current.path(), before.path()).len(), 1000);
+fn names_file_left_alone_is_read() {
+    let file = write_names(&["cargo", "git"]);
+    let read = read_settled_names(file.path(), Duration::from_millis(10));
+    assert_eq!(read, Some(set(&["cargo", "git"])));
 }
 
 #[test]
-fn diff_ignores_removed_names() {
-    // Removed names should not appear — we only care about additions
-    let before = write_names(&["cargo", "git", "old-tool"]);
-    let current = write_names(&["cargo", "git"]);
-    assert!(diff_names(current.path(), before.path()).is_empty());
+fn read_names_is_none_for_a_missing_or_empty_file() {
+    assert_eq!(read_names(Path::new("/nonexistent/__names__.txt")), None);
+    assert_eq!(read_names(write_names(&[]).path()), None);
+    assert_eq!(
+        read_names(write_names(&["git", "", "uv"]).path()),
+        Some(set(&["git", "uv"]))
+    );
 }
 
 #[test]
@@ -403,7 +530,7 @@ fn real_homebrew_cache_matches_our_assumptions() {
     let cache = brew_cache_dir().unwrap();
     let meta = load_brew_metadata(&cache);
     for (subkind, described_by) in [("formula", &meta.formulae), ("cask", &meta.casks)] {
-        let names = read_name_set(&cache.join(format!("{subkind}_names.txt")));
+        let names = read_names(&cache.join(format!("{subkind}_names.txt"))).unwrap();
         assert!(
             names.len() > 2000,
             "{subkind}: only {} names, not a whole catalogue",
