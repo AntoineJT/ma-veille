@@ -138,7 +138,7 @@ Press `/` to open a text filter input (shown in the Items panel title). Only ite
 
 ### Themes
 
-Four themes available: `dark`, `light`, `90s`, `neon`. Each has its own text colors and background. A theme that stays readable on the terminal's background uses that one instead, with its transparency or image: `dark` and `90s` on a dark terminal, `light` on a light one. `b` switches the current theme to the terminal's background or back to its own, and `terminal_background` in `config.toml` turns this off. Press `T` to cycle through them at runtime without restarting. Set the default with `theme` in `config.toml`. See [themes.md](themes.md).
+Four themes available: `dark`, `light`, `90s`, `neon`. Each has its own text colors and background. A theme that stays readable on the terminal's background uses that one instead, with its transparency or image: `dark` and `90s` on a dark terminal, `light` on a light one. `b` switches the current theme to the terminal's background or back to its own, and `terminal_background` in `config.toml` turns this off. Press `T` to cycle through them at runtime without restarting. When you quit, the theme you changed to, and the background chosen with `b` for each theme, are saved in `config.toml`, whose comments and layout stay as they are. Only you can then read the file: the address of a feed can hold a private token. See [themes.md](themes.md).
 
 ### Help overlay
 
@@ -171,7 +171,8 @@ Press `d` to toggle between relative dates ("2h ago", "yesterday") and absolute 
 
 - All items are stored in a local SQLite database (`~/Library/Application Support/ma-veille/ma-veille.db` on macOS, `~/.local/share/ma-veille/ma-veille.db` on Linux).
 - The TUI only ever writes `read` status back to the DB — everything else is written by the daemon.
-- Hidden sources, show-read toggle, relative dates, active theme and the background chosen with `b` are session-only (not persisted).
+- The theme and its background are saved in `config.toml` when you quit.
+- Hidden sources, show-read toggle and relative dates are session-only (not persisted).
 - There is no sync, no cloud, no account.
 
 ---

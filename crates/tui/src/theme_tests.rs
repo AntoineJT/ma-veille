@@ -2,33 +2,6 @@
 
 use super::*;
 
-// ── theme ─────────────────────────────────────────────────────────────────
-
-#[test]
-fn theme_toggle_cycles_all_modes() {
-    assert_eq!(ThemeMode::Dark.toggle(), ThemeMode::Light);
-    assert_eq!(ThemeMode::Light.toggle(), ThemeMode::Nineties);
-    assert_eq!(ThemeMode::Nineties.toggle(), ThemeMode::Neon);
-    assert_eq!(ThemeMode::Neon.toggle(), ThemeMode::Dark);
-}
-
-#[test]
-fn theme_from_str() {
-    assert_eq!(ThemeMode::from_name("dark"), Some(ThemeMode::Dark));
-    assert_eq!(ThemeMode::from_name("light"), Some(ThemeMode::Light));
-    assert_eq!(ThemeMode::from_name("90s"), Some(ThemeMode::Nineties));
-    assert_eq!(ThemeMode::from_name("neon"), Some(ThemeMode::Neon));
-    assert_eq!(ThemeMode::from_name("unknown"), None);
-}
-
-#[test]
-fn theme_names() {
-    assert_eq!(ThemeMode::Dark.name(), "dark");
-    assert_eq!(ThemeMode::Light.name(), "light");
-    assert_eq!(ThemeMode::Nineties.name(), "90s");
-    assert_eq!(ThemeMode::Neon.name(), "neon");
-}
-
 // ── theme contrast ───────────────────────────────────────────────────────
 
 // Regression: themes left the background, and some text colors, to the terminal,
@@ -123,7 +96,7 @@ fn popular_terminal_backgrounds_get_the_themes_that_suit_them() {
         (&LIGHT_BACKGROUNDS[..], &[ThemeMode::Light][..]),
     ] {
         for &(name, bg) in backgrounds {
-            assert_eq!(ThemeMode::readable_on(bg), themes, "{name}");
+            assert_eq!(themes_readable_on(bg), themes, "{name}");
             for &theme in themes {
                 let c = contrast(Palette::from(theme).fg, bg).unwrap();
                 assert!(c >= 4.5, "{theme:?} on {name}: text contrast {c:.2} < 4.5");
@@ -134,5 +107,5 @@ fn popular_terminal_backgrounds_get_the_themes_that_suit_them() {
 
 #[test]
 fn no_theme_is_drawn_on_a_middle_gray_terminal() {
-    assert_eq!(ThemeMode::readable_on(Color::Rgb(128, 128, 128)), vec![]);
+    assert_eq!(themes_readable_on(Color::Rgb(128, 128, 128)), vec![]);
 }

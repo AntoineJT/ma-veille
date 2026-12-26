@@ -220,13 +220,25 @@ def scenario(tui):
     check("the confirmation of b leaves the status bar on its own",
           confirmed and "[q] Quit" in tui.screen.display[-1], tui.screen.display[-1].strip()[:60])
 
-    tui.send(b"\x1b", 0.3)
+    # Light, on the terminal's background: neither is what a first start shows.
+    for key in [b"\x1b", b"T", b"b"]:
+        tui.send(key, 0.3)
     tui.send(b"q", 1.0)
     end = time.time() + 5
     while time.time() < end and tui.alive():
         tui.pump(0.2)
     check("q quits with status 0", tui.status is not None and os.WEXITSTATUS(tui.status) == 0,
           f"wait status {tui.status}")
+
+
+def second_start(tui):
+    ok = tui.wait_for("Sources", 10)
+    corner = tui.screen.buffer[0][0].bg
+    tui.send(b"b", 0.4)
+    tui.shot("09-second-start")
+    check("the last theme and its background are back at the next start",
+          ok and corner == "default" and "light: on its own" in tui.screen.display[-1],
+          f"{corner}, {tui.screen.display[-1].strip()[:60]}")
 
 
 # What an upgrade must keep, as it was before the new version opened the database.
@@ -254,6 +266,9 @@ try:
     tui = Tui()
     try:
         scenario(tui)
+        tui.stop()
+        tui = Tui()
+        second_start(tui)
     except TuiExited:
         tui.alive()
         tui.shot("99-exited")

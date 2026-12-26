@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Instant;
 
 use chrono::{DateTime, FixedOffset, Local, Utc};
@@ -10,6 +10,7 @@ use ratatui::widgets::{ListState, TableState};
 
 use crate::theme::{Palette, ThemeMode};
 use ma_veille_core::db::Db;
+use ma_veille_core::look::{Background, Look};
 use ma_veille_core::models::{Item, SourceKind};
 
 /// How long a sidebar source stays highlighted after receiving new items (ms).
@@ -110,12 +111,12 @@ pub struct App {
     pub sources_state: ListState,
     pub items_state: TableState,
     pub detail_scroll: u16,
-    pub theme: ThemeMode,
+    pub look: Look,
     pub palette: Palette,
     /// Whether the terminal shows 24-bit color; without it the palette is reduced to
     /// the 256 xterm colors.
     pub true_color: bool,
-    /// The themes drawn on the terminal's background instead of their own.
+    /// The themes drawn on the terminal's background, unless the user chose otherwise.
     pub terminal_background: Vec<ThemeMode>,
     /// Sources that recently received new items → highlighted in sidebar for 1.5s
     pub highlight_sources: HashMap<String, Instant>,
@@ -224,7 +225,10 @@ impl App {
             sources_state,
             items_state,
             detail_scroll: 0,
-            theme,
+            look: Look {
+                theme,
+                backgrounds: BTreeMap::new(),
+            },
             palette,
             true_color: true,
             terminal_background: Vec::new(),
@@ -247,7 +251,7 @@ impl App {
     /// Switches the theme or the terminal's color depth. After startup the palette
     /// is only set here, so it always matches both.
     pub fn set_theme(&mut self, theme: ThemeMode, true_color: bool) {
-        self.theme = theme;
+        self.look.theme = theme;
         self.true_color = true_color;
         self.palette = Palette::for_terminal(theme, true_color);
         if self.uses_terminal_background() {
@@ -257,22 +261,24 @@ impl App {
 
     /// Whether the current theme is drawn on the terminal's background.
     pub fn uses_terminal_background(&self) -> bool {
-        self.terminal_background.contains(&self.theme)
+        match self.look.backgrounds.get(&self.look.theme) {
+            Some(chosen) => *chosen == Background::Terminal,
+            None => self.terminal_background.contains(&self.look.theme),
+        }
     }
 
     /// Draws the current theme on the terminal's background, or on its own again. Any
     /// theme: the user sees the result, and the same key undoes it.
     pub fn toggle_terminal_background(&mut self) {
-        let background = if self.uses_terminal_background() {
-            self.terminal_background.retain(|&t| t != self.theme);
-            "its own"
+        let (chosen, shown) = if self.uses_terminal_background() {
+            (Background::Own, "its own")
         } else {
-            self.terminal_background.push(self.theme);
-            "your terminal's"
+            (Background::Terminal, "your terminal's")
         };
-        let message = format!("{}: on {background} background", self.theme.name());
+        self.look.backgrounds.insert(self.look.theme, chosen);
+        let message = format!("{}: on {shown} background", self.look.theme.name());
         self.confirmation = Some((message, Instant::now()));
-        self.set_theme(self.theme, self.true_color);
+        self.set_theme(self.look.theme, self.true_color);
     }
 
     pub fn filtered_items(&self) -> Vec<&Item> {

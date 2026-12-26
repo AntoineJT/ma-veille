@@ -3,7 +3,14 @@
 use anyhow::{Context, Result};
 use directories::ProjectDirs;
 use serde::Deserialize;
-use std::path::PathBuf;
+use std::collections::BTreeMap;
+use std::fs::Metadata;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use tempfile::NamedTempFile;
+use toml_edit::{DocumentMut, Item, Table, TableLike, TomlError, Value};
+
+use crate::look::{Background, Look, ThemeMode};
 
 /// A missing key, or a missing section, takes its value from the `Default` impls
 /// below, the one place each default is written.
@@ -23,6 +30,7 @@ pub struct AppConfig {
     pub theme: String,
     /// What the terminal's own background is, for the themes that suit it to use it.
     pub terminal_background: String,
+    pub backgrounds: BTreeMap<ThemeMode, Background>,
 }
 
 /// The shortest poll interval the daemon accepts. Below it, a feed server sees a
@@ -36,6 +44,7 @@ impl Default for AppConfig {
             show_read: false,
             theme: "dark".to_string(),
             terminal_background: "auto".to_string(),
+            backgrounds: BTreeMap::new(),
         }
     }
 }
@@ -71,9 +80,22 @@ pub enum ConfigError {
     #[error("no folder for config.toml")]
     NoFolder,
     #[error("cannot read config.toml: {0}")]
-    Unreadable(std::io::Error),
+    Unreadable(io::Error),
     #[error("config.toml has a mistake, start ma-veille to see where")]
     Mistake(toml::de::Error),
+}
+
+/// Why config.toml was not changed.
+#[derive(Debug, thiserror::Error)]
+pub enum SaveError {
+    #[error("config.toml cannot be read")]
+    Unreadable(#[source] io::Error),
+    #[error("config.toml has a mistake")]
+    Mistake(#[from] TomlError),
+    #[error("{0} is not a section in config.toml")]
+    NotASection(&'static str),
+    #[error("config.toml cannot be written")]
+    Unwritable(#[source] io::Error),
 }
 
 impl Config {
@@ -102,8 +124,7 @@ pub fn append_feed(name: &str, url: &str) -> Result<()> {
 }
 
 /// Append a new [[feeds]] entry to the config file at `path`, creating it if needed.
-fn append_feed_to(path: &std::path::Path, name: &str, url: &str) -> Result<()> {
-    use std::io::Write;
+fn append_feed_to(path: &Path, name: &str, url: &str) -> Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -117,6 +138,71 @@ fn append_feed_to(path: &std::path::Path, name: &str, url: &str) -> Result<()> {
         .append(true)
         .open(path)?
         .write_all(entry.as_bytes())?;
+    Ok(())
+}
+
+/// Writes in the config file at `path` what changed from the look `before` to the one `after`.
+/// The rest of the file stays as it is, comments included.
+pub fn save_look(path: &Path, before: &Look, after: &Look) -> Result<(), SaveError> {
+    if before == after {
+        return Ok(());
+    }
+    let text = match std::fs::read_to_string(path) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
+        read => read.map_err(SaveError::Unreadable)?,
+    };
+    let mut doc: DocumentMut = text.parse()?;
+    let app = section(doc.as_table_mut(), "app")?;
+    if after.theme != before.theme {
+        set(app, "theme", after.theme.name());
+    }
+    for (theme, background) in &after.backgrounds {
+        if before.backgrounds.get(theme) != Some(background) {
+            let backgrounds = section(app, "backgrounds")?;
+            set(backgrounds, theme.name(), background.name());
+        }
+    }
+    replace(path, &doc.to_string()).map_err(SaveError::Unwritable)
+}
+
+/// The section `name` of `parent`, added when missing.
+fn section<'a>(
+    parent: &'a mut dyn TableLike,
+    name: &'static str,
+) -> Result<&'a mut dyn TableLike, SaveError> {
+    parent
+        .entry(name)
+        .or_insert(Item::Table(Table::new()))
+        .as_table_like_mut()
+        .ok_or(SaveError::NotASection(name))
+}
+
+/// Sets `key` to `text`, keeping the spaces and the comment around the value it had.
+fn set(section: &mut dyn TableLike, key: &str, text: &str) {
+    let mut new = Value::from(text);
+    if let Some(old) = section.get_mut(key).and_then(Item::as_value_mut) {
+        *new.decor_mut() = old.decor().clone();
+        *old = new;
+    } else {
+        section.insert(key, new.into());
+    }
+}
+
+/// Replaces the file at `path` in one step: a full disk must not leave it cut short. Its
+/// owner alone can read the new one, as the address of a feed can hold a token.
+fn replace(path: &Path, text: &str) -> io::Result<()> {
+    // Where a link leads, so that it stays one: dotfiles are often kept this way.
+    let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    // Its folder's permissions alone would let it be replaced.
+    let read_only = |file: Metadata| file.permissions().readonly();
+    if path.metadata().is_ok_and(read_only) {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
+    let folder = path.parent().ok_or(io::ErrorKind::NotFound)?;
+    std::fs::create_dir_all(folder)?;
+    let mut new = NamedTempFile::new_in(folder)?;
+    new.write_all(text.as_bytes())?;
+    new.persist(path)?;
     Ok(())
 }
 

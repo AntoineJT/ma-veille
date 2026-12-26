@@ -4,6 +4,10 @@ show_read = false           # show read items by default
 theme = "dark"              # "dark", "light", "90s", or "neon" (toggle with T in the TUI)
 terminal_background = "auto" # themes that suit your terminal's background use it; "dark" or "light" to say what it is, or "off"
 
+# The background of a theme, saved when you quit after pressing b in the TUI.
+# [app.backgrounds]
+# neon = "terminal"          # "terminal" for your terminal's, or "own"
+
 [brew]
 enabled = true              # watch Homebrew for new formulae/casks
 

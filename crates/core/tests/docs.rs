@@ -220,18 +220,21 @@ fn documents(reference: &str, section: &str, key: &str) -> bool {
         .any(|part| part.contains(&format!("\n| `{key}` |")))
 }
 
-/// Whether config.toml.example sets `key` in `section`, commented out or not.
+/// Whether config.toml.example sets `key` in `section`, or has it as a section of its own
+/// (`[app.backgrounds]`), commented out or not.
 fn shows(example: &str, section: &str, key: &str) -> bool {
+    let own_section = section.replace(']', &format!(".{key}]"));
     let mut current = "";
     example.lines().any(|line| {
         let line = line.trim_start_matches(['#', ' ']);
         if line.starts_with('[') {
             current = line.trim_end();
         }
-        current == section
-            && line
-                .strip_prefix(key)
-                .is_some_and(|rest| rest.trim_start().starts_with('='))
+        current == own_section
+            || current == section
+                && line
+                    .strip_prefix(key)
+                    .is_some_and(|rest| rest.trim_start().starts_with('='))
     })
 }
 

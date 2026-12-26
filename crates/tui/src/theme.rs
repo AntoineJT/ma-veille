@@ -1,56 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The themes: their names, and the colors each one draws with.
+//! The colors each theme draws with.
 
+pub use ma_veille_core::look::ThemeMode;
 use ratatui::style::Color;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum ThemeMode {
-    Dark,
-    Light,
-    Nineties,
-    Neon,
-}
-
-impl ThemeMode {
-    /// Every theme, in the order `T` cycles through them.
-    pub const ALL: [ThemeMode; 4] = [
-        ThemeMode::Dark,
-        ThemeMode::Light,
-        ThemeMode::Nineties,
-        ThemeMode::Neon,
-    ];
-
-    pub fn toggle(self) -> Self {
-        let next = Self::ALL
-            .iter()
-            .position(|&t| t == self)
-            .map_or(0, |i| i + 1);
-        Self::ALL[next % Self::ALL.len()]
-    }
-
-    pub fn name(self) -> &'static str {
-        match self {
-            ThemeMode::Dark => "dark",
-            ThemeMode::Light => "light",
-            ThemeMode::Nineties => "90s",
-            ThemeMode::Neon => "neon",
-        }
-    }
-
-    /// The theme a `config.toml` name stands for; `None` for an unknown name.
-    pub fn from_name(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|t| t.name() == name)
-    }
-
-    /// The themes that stay readable on `background`, a terminal's own. None on a middle
-    /// gray, nor ever neon, whose accents are already pale on its own white.
-    pub fn readable_on(background: Color) -> Vec<Self> {
-        Self::ALL
-            .into_iter()
-            .filter(|&theme| Palette::from(theme).is_readable_on(background))
-            .collect()
-    }
+/// The themes that stay readable on `background`, a terminal's own. None on a middle gray,
+/// nor ever neon, whose accents are already pale on its own white.
+pub fn themes_readable_on(background: Color) -> Vec<ThemeMode> {
+    ThemeMode::ALL
+        .into_iter()
+        .filter(|&theme| Palette::from(theme).is_readable_on(background))
+        .collect()
 }
 
 #[derive(Clone, Copy)]

@@ -42,7 +42,7 @@ Selecting a hidden source via `Enter` automatically unhides it.
 |-----|--------|
 | `d` | Toggle between relative dates ("2h ago") and absolute dates |
 | `T` | Cycle through themes: dark → light → 90s → neon → dark |
-| `b` | Draw the current theme on your terminal's background, or on its own again (session-only) |
+| `b` | Draw the current theme on your terminal's background, or on its own again |
 | `/` | Open text filter input |
 | `Esc` | Clear text filter / close help overlay |
 
