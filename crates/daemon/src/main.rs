@@ -29,7 +29,6 @@ async fn main() -> Result<()> {
             config.app.poll_interval_secs, poll_interval
         );
     }
-    let brew_enabled = config.brew.enabled;
 
     // Shared feed list + notify: config watcher writes, RSS task reads.
     let feeds = Arc::new(Mutex::new(initial_feeds.clone()));
@@ -57,25 +56,18 @@ async fn main() -> Result<()> {
         tokio::task::spawn_blocking(move || config_watch::run(&config_path, &feeds, &notify));
     }
 
-    let brew_handle = if brew_enabled {
+    // It may stop (no Homebrew, a cache without its names files): RSS does not depend on it,
+    // so it keeps running alone.
+    if config.brew.enabled {
         let db_brew = Db::open()?;
-        Some(tokio::task::spawn_blocking(move || {
+        tokio::task::spawn_blocking(move || {
             if let Err(e) = brew::run_brew_watcher(db_brew) {
                 eprintln!("[brew] Fatal: {:#}", e);
             }
-        }))
-    } else {
-        eprintln!("[daemon] Brew watcher disabled");
-        None
-    };
-
-    // The brew watcher may stop (no Homebrew, a cache without its names files): RSS
-    // does not depend on it, so it keeps running alone.
-    if let Some(brew) = brew_handle {
-        tokio::spawn(async move {
-            let _ = brew.await;
             eprintln!("[brew] Watcher stopped; RSS polling continues");
         });
+    } else {
+        eprintln!("[daemon] Brew watcher disabled");
     }
 
     // The RSS poller only ends on a fatal error. Exit then rather than return: the
