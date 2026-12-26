@@ -527,25 +527,37 @@ fn daemon_reloads_a_config_repaired_after_a_mistake() {
     assert!(daemon.is_running());
 }
 
-/// Regression: the log only said `Failed to parse config file`, not where the mistake is.
+/// The address of a private feed, never closed: toml's error quotes the line.
+const MISTAKE: &str = "[[feeds]]\nname = \"A\"\nurl = \"http://127.0.0.1/rss?token=s3cret\n";
+
+/// Regression: the log quoted the faulty line, the token of a private feed included.
 #[test]
 #[cfg_attr(windows, ignore = "uses the real folders: CI only")]
-fn a_config_mistake_is_logged_with_its_line() {
+fn a_config_mistake_is_logged_without_quoting_the_file() {
     let home = home_with_config(NO_FEED);
     let mut daemon = start_daemon(home.path());
-    let config_log = daemon.watch_stderr_for("[config]");
-    config_log
-        .recv_timeout(STARTUP_TIMEOUT)
-        .expect("daemon never watched its config");
+    let log = daemon.watch_stderr_for("");
+    wait_for_line(&log, "Watching for config changes");
 
-    save_by_replacing(
-        &config_file(home.path()),
-        "[app]\npoll_interval_secs = 3600\ntheme = dark\n",
-    );
-    let logged = config_log
-        .recv_timeout(FETCH_TIMEOUT)
-        .expect("the daemon's log does not say that the config cannot be read");
-    assert!(logged.contains("line 3"), "no faulty line in: {logged}");
+    save_by_replacing(&config_file(home.path()), MISTAKE);
+    wait_for_line(&log, "start ma-veille to see where");
+    while let Ok(line) = log.recv_timeout(LIVENESS_WINDOW) {
+        assert!(!line.contains("s3cret"), "{line}");
+    }
+}
+
+/// Waits for a line of the daemon's log that contains `text`. None before it may hold the
+/// token of `MISTAKE`.
+fn wait_for_line(log: &Receiver<String>, text: &str) {
+    loop {
+        let line = log
+            .recv_timeout(FETCH_TIMEOUT)
+            .unwrap_or_else(|_| panic!("not in the daemon's log: {text}"));
+        assert!(!line.contains("s3cret"), "{line}");
+        if line.contains(text) {
+            return;
+        }
+    }
 }
 
 /// Regression: only `--version` was looked at, so `--help` or a typo started the daemon.

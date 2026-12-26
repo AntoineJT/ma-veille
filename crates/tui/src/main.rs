@@ -7,10 +7,10 @@
     expect(clippy::disallowed_methods, reason = "tests build items dated now")
 )]
 
-use anyhow::Result;
+use anyhow::{Result, anyhow};
 use crossterm::event::{KeyCode, KeyEventKind, KeyModifiers};
 use ma_veille_core::{
-    config::{self, Config},
+    config::{self, Config, ConfigError},
     db::Db,
 };
 use ma_veille_tui::{
@@ -30,7 +30,10 @@ async fn main() -> Result<()> {
     // Before the config and the database: --version and --help need neither.
     clap::command!("ma-veille").get_matches();
 
-    let config = Config::load()?;
+    let config = Config::load().map_err(|e| match e {
+        ConfigError::Mistake(where_and_what) => anyhow!("config.toml: {where_and_what}"),
+        e => e.into(),
+    })?;
     let db = Db::open()?;
 
     let (tx, mut rx) = mpsc::channel::<AppEvent>(256);
