@@ -12,6 +12,12 @@
 //! fixed "now", and the rest is shown in UTC, so `--check` gives the same answer on
 //! any machine and on any day.
 
+#![expect(
+    clippy::unwrap_used,
+    clippy::print_stdout,
+    reason = "a developer tool: a failure is a panic with its message, and it prints what it writes"
+)]
+
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
@@ -28,7 +34,8 @@ use ratatui::{Terminal, backend::TestBackend};
 const WIDTH: u16 = 140;
 const HEIGHT: u16 = 20;
 
-pub fn run(check: bool) {
+fn main() {
+    let check = std::env::args().nth(1).as_deref() == Some("--check");
     // Absolute dates (older items, the Detail header) are formatted in local time.
     // SAFETY: set before any other thread exists and before anything reads the
     // environment.
@@ -37,7 +44,7 @@ pub fn run(check: bool) {
         std::env::set_var("TZ", "UTC")
     };
 
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../docs/assets/screenshots");
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/assets/screenshots");
     let db = sample_db();
     let mut stale = Vec::new();
     for theme in ThemeMode::ALL {
