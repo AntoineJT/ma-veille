@@ -25,7 +25,7 @@ jobs:
   # Two jobs, so that SONAR_TOKEN never shares a machine with the code it
   # analyses: building and testing runs the dependencies' build scripts, and a
   # Renovate pull request, whose branch is in this repository, gets secrets.
-  reports:
+  sonar-reports:
     # Only in this repository: a fork has no SONAR_TOKEN, whether through its
     # pull request here, analysed once merged, or a push to its own main.
     if: >-
@@ -77,7 +77,7 @@ jobs:
 
   # Builds and runs nothing of the repository: it reads the sources and the reports.
   sonar:
-    needs: reports
+    needs: sonar-reports
     runs-on: ubuntu-26.04
     permissions:
       contents: read

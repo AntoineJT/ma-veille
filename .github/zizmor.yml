@@ -1,4 +1,4 @@
-# zizmor — static analysis of the GitHub Actions workflows (code-scanning.yml).
+# zizmor — static analysis of the GitHub Actions workflows (workflow-security.yml).
 rules:
   # Same policy as .renovaterc.json: third-party actions are pinned by commit
   # hash, GitHub's own (actions/*, github/*) by tag on purpose.
