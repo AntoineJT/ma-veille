@@ -119,12 +119,11 @@ The modal has two fields:
 `Tab` switches between fields. `Enter` on the URL field moves to the Name field; `Enter` on the Name field confirms. `Esc` cancels at any time.
 
 On confirmation:
-1. The feed is appended as a new `[[feeds]]` entry to `config.toml` — **persisted immediately**.
-2. A confirmation message ("✓ added") is shown in the modal. From then on the modal ignores every key except `Esc`, which closes it.
-3. The daemon's config file watcher detects the change and polls the new feed immediately (without waiting for the next scheduled interval).
-4. The modal closes automatically within 5 seconds.
+1. The feed is added to `config.toml` — **persisted immediately**. The rest of the file, comments included, stays as it is. When the file has a mistake, nothing is saved and the modal says so.
+2. The modal closes, the Sources panel gets the focus, and the status bar confirms it for 2 seconds.
+3. The daemon notices the change and fetches the new feed immediately (without waiting for the next scheduled interval).
 
-Items appear as soon as the daemon has fetched them, within 5 seconds of that.
+Items appear within 5 seconds of being fetched.
 
 ### Highlight on new items
 

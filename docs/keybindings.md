@@ -34,7 +34,7 @@ Selecting a hidden source via `Enter` automatically unhides it.
 |-----|--------|
 | `Tab` | Switch between URL and Name fields (auto-suggests name from URL) |
 | `Enter` | Advance to Name field / confirm |
-| `Esc` | Cancel, or close once the feed is added |
+| `Esc` | Cancel |
 
 ## Display
 

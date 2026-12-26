@@ -579,11 +579,6 @@ fn draw_add_feed(f: &mut Frame, app: &App, area: Rect) {
             format!("  ⚠ {}", err),
             Style::default().fg(app.palette.unread_dot),
         )));
-    } else if let Some(status) = &s.status {
-        lines.push(Line::from(Span::styled(
-            format!("  ✓ {}", status),
-            Style::default().fg(app.palette.brew_fg),
-        )));
     } else {
         lines.push(Line::from(Span::styled(
             "  [Tab] switch field  [Enter] confirm  [Esc] cancel",

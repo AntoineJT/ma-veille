@@ -10,8 +10,11 @@ use ratatui::backend::TestBackend;
 // The tests replace `launch`, the only code that uses it: cargo would report it as unused.
 use open as _;
 
+/// For the tests that never write the config.
+const NO_CONFIG: &str = "/nonexistent/config.toml";
+
 fn press(app: &mut App, db: &Db, code: KeyCode) -> bool {
-    handle_input(Event::Key(KeyEvent::new(code, KeyModifiers::NONE)), app, db)
+    press_with(app, db, code, KeyModifiers::NONE)
 }
 
 fn ctrl_c(app: &mut App, db: &Db) -> bool {
@@ -19,6 +22,7 @@ fn ctrl_c(app: &mut App, db: &Db) -> bool {
         Event::Key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)),
         app,
         db,
+        Path::new(NO_CONFIG),
     )
 }
 
@@ -31,7 +35,7 @@ fn a_key_acts_once_when_its_release_is_reported_too() {
     let mut app = loaded_app(&db);
     for kind in [KeyEventKind::Press, KeyEventKind::Release] {
         let key = KeyEvent::new_with_kind(KeyCode::Char('?'), KeyModifiers::NONE, kind);
-        handle_input(Event::Key(key), &mut app, &db);
+        handle_input(Event::Key(key), &mut app, &db, Path::new(NO_CONFIG));
     }
     assert!(
         app.show_help,
@@ -165,39 +169,118 @@ fn ctrl_c_quits_from_every_mode() {
     assert!(ctrl_c(&mut app, &db), "from the help overlay");
 }
 
-// Regression: after a successful confirm the modal stays open until the
-// next DB poll (up to 5 s) and kept accepting input — a second Enter
-// appended the same feed to config.toml again.
-#[test]
-fn add_feed_modal_ignores_input_once_confirmed() {
-    let db = db_with_titles(&[]);
-    let mut app = loaded_app(&db);
-    app.add_feed = AddFeedState::open();
-    app.add_feed.url = "https://example.com/feed.xml".to_string();
-    app.add_feed.name = "Example".to_string();
-    app.add_feed.field = AddFeedField::Name;
-    app.add_feed.status = Some("\"Example\" added".to_string());
+// ── adding a feed ────────────────────────────────────────────────────────
 
-    press(&mut app, &db, KeyCode::Char('x'));
-    assert_eq!(
-        app.add_feed.name, "Example",
-        "typing ignored once confirmed"
-    );
-    press(&mut app, &db, KeyCode::Backspace);
-    assert_eq!(
-        app.add_feed.name, "Example",
-        "Backspace ignored once confirmed"
-    );
-    press(&mut app, &db, KeyCode::Tab);
-    assert_eq!(
-        app.add_feed.field,
-        AddFeedField::Name,
-        "Tab ignored once confirmed"
-    );
-    assert!(
-        app.add_feed.active,
-        "the modal still closes on the next poll"
-    );
+/// An app, its database and its config file, for the keys that write them.
+struct Session {
+    app: App,
+    db: Db,
+    dir: tempfile::TempDir,
+}
+
+impl Session {
+    fn new(config: &str) -> Self {
+        let session = Self {
+            app: App::new(true, ThemeMode::Dark),
+            db: Db::open_in_memory().unwrap(),
+            dir: tempfile::tempdir().unwrap(),
+        };
+        std::fs::write(session.config_path(), config).unwrap();
+        session.reloaded()
+    }
+
+    /// As at each poll.
+    fn reloaded(mut self) -> Self {
+        self.app.configured_feeds = reread_feeds(&self.config_path()).or(Some(vec![]));
+        reload_items(&self.db, &mut self.app);
+        self
+    }
+
+    fn config_path(&self) -> std::path::PathBuf {
+        self.dir.path().join("config.toml")
+    }
+
+    fn config(&self) -> String {
+        std::fs::read_to_string(self.config_path()).unwrap()
+    }
+
+    fn press(&mut self, code: KeyCode) {
+        let path = self.config_path();
+        let event = Event::Key(KeyEvent::new(code, KeyModifiers::NONE));
+        handle_input(event, &mut self.app, &self.db, &path);
+    }
+
+    fn type_text(&mut self, text: &str) {
+        for c in text.chars() {
+            self.press(KeyCode::Char(c));
+        }
+    }
+
+    /// Types a feed in the Add Feed modal and confirms it.
+    fn add(&mut self, url: &str, name: &str) {
+        self.press(KeyCode::Char('+'));
+        self.type_text(url);
+        self.press(KeyCode::Enter);
+        for _ in 0..self.app.add_feed.name.chars().count() {
+            self.press(KeyCode::Backspace); // the suggestion
+        }
+        self.type_text(name);
+        self.press(KeyCode::Enter);
+    }
+
+    fn screen(&mut self) -> String {
+        render_at(&mut self.app, 120, 30)
+    }
+}
+
+#[test]
+fn an_added_feed_is_saved_and_the_modal_closes() {
+    let mut s = Session::new("");
+    s.add("https://lwn.net/headlines/rss", "LWN");
+    assert!(!s.app.add_feed.active);
+    assert!(s.screen().contains("LWN added"));
+    let config: Config = s.config().parse().unwrap();
+    assert_eq!(config.feeds.len(), 1);
+    assert_eq!(config.feeds[0].name, "LWN");
+    assert_eq!(config.feeds[0].url, "https://lwn.net/headlines/rss");
+
+    // Regression: Enter again saved the same feed twice.
+    s.app.focus = Focus::Detail; // where Enter does nothing
+    s.press(KeyCode::Enter);
+    assert_eq!(s.config().matches("[[feeds]]").count(), 1);
+}
+
+// The modal closes at once: a second Enter must not reach the list behind it.
+#[test]
+fn enter_pressed_twice_to_add_a_feed_opens_no_article() {
+    let mut s = Session::new("[[feeds]]\nname = \"A\"\nurl = \"https://a.com/rss\"\n");
+    let item = Item {
+        source_name: "A".to_string(),
+        url: Some("https://example.com/article".to_string()),
+        ..test_item()
+    };
+    store(&s.db, item);
+    s = s.reloaded();
+    s.app.focus = Focus::Items;
+    assert!(s.app.selected_item().is_some());
+    s.add("https://lwn.net/headlines/rss", "LWN");
+    s.press(KeyCode::Enter);
+    assert!(LAUNCHED.with(|l| l.borrow().is_empty()));
+}
+
+// Regression: with `feeds = []`, the added feed made the file invalid, and neither
+// program started again.
+#[test]
+fn a_config_that_cannot_be_edited_is_said_and_left_as_it_is() {
+    let mut s = Session::new("feeds = []\n");
+    s.add("https://lwn.net/headlines/rss", "LWN");
+    let config: Config = s.config().parse().unwrap();
+    assert_eq!(config.feeds.len(), 1);
+
+    let mut s = Session::new("[app\n");
+    s.add("https://lwn.net/headlines/rss", "LWN");
+    assert!(s.screen().contains("Not saved: config.toml has a mistake"));
+    assert_eq!(s.config(), "[app\n");
 }
 
 // Regression: when the list went empty, ratatui cleared the selection, and
@@ -798,7 +881,8 @@ fn status_message_clears_on_next_key() {
 // ── terminal safety ──────────────────────────────────────────────────────
 
 fn press_with(app: &mut App, db: &Db, code: KeyCode, modifiers: KeyModifiers) -> bool {
-    handle_input(Event::Key(KeyEvent::new(code, modifiers)), app, db)
+    let event = Event::Key(KeyEvent::new(code, modifiers));
+    handle_input(event, app, db, Path::new(NO_CONFIG))
 }
 
 // Regression: text inputs ignored modifiers, so Ctrl+U (clear line, by habit)
@@ -1017,8 +1101,16 @@ fn a_new_item_is_highlighted_even_when_another_was_read_meanwhile() {
 
 fn app_with_config(feeds: &[&str]) -> App {
     let mut app = App::new(true, ThemeMode::Dark);
-    app.configured_feeds = Some(feeds.iter().map(|f| f.to_string()).collect());
+    app.configured_feeds = Some(feeds.iter().map(|name| feed(name)).collect());
     app
+}
+
+fn feed(name: &str) -> FeedConfig {
+    FeedConfig {
+        name: name.to_string(),
+        url: format!("https://example.com/{name}"),
+        enabled: true,
+    }
 }
 
 // Regression: sources came from the DB only, so a feed removed from config.toml
@@ -1056,7 +1148,7 @@ fn a_feed_added_back_to_the_config_shows_its_items_again() {
     let mut app = app_with_config(&[]);
     reload_items(&db, &mut app);
     assert!(app.items.is_empty());
-    app.configured_feeds = Some(["A".to_string()].into_iter().collect());
+    app.configured_feeds = Some(vec![feed("A")]);
     reload_items(&db, &mut app);
     assert_eq!(app.items.len(), 1, "the items stay in the DB and come back");
     assert!(
@@ -1072,7 +1164,7 @@ fn the_filter_on_a_feed_removed_from_the_config_is_cleared() {
     let mut app = app_with_config(&["A", "Gone"]);
     reload_items(&db, &mut app);
     app.source_filter = Some("Gone".to_string());
-    app.configured_feeds = Some(["A".to_string()].into_iter().collect());
+    app.configured_feeds = Some(vec![feed("A")]);
     reload_items(&db, &mut app);
     assert_eq!(
         app.source_filter, None,
@@ -1080,14 +1172,14 @@ fn the_filter_on_a_feed_removed_from_the_config_is_cleared() {
     );
 }
 
+// A disabled feed is paused, not removed: its history stays visible.
 #[test]
-fn configured_feed_names_include_disabled_feeds() {
-    // A disabled feed is paused, not removed: its history stays visible.
-    let text = "[[feeds]]\nname = \"On\"\nurl = \"u1\"\n\n\
-                [[feeds]]\nname = \"Off\"\nurl = \"u2\"\nenabled = false\n";
-    let config: Config = text.parse().unwrap();
-    let names = configured_feed_names(&config);
-    assert!(names.contains("On") && names.contains("Off"));
+fn a_paused_feed_is_still_shown() {
+    let db = db_with_titles(&["kept"]);
+    let mut app = app_with_config(&["A"]);
+    app.configured_feeds.as_mut().unwrap()[0].enabled = false;
+    reload_items(&db, &mut app);
+    assert_eq!(app.items.len(), 1);
 }
 
 // ── feed text reaching the terminal ──────────────────────────────────────
@@ -1121,6 +1213,10 @@ fn feed_titles_and_links_carry_no_control_characters_to_the_screen() {
     assert!(cells.contains("Evil"), "the title is still shown");
 }
 
+fn reread_names(path: &Path) -> Option<Vec<String>> {
+    Some(reread_feeds(path)?.into_iter().map(|f| f.name).collect())
+}
+
 // Regression: while an editor saved config.toml (file renamed away, or truncated
 // before being written), the reread found no feed, so every feed vanished from
 // the TUI for a poll and a filter on one of them was reset to All.
@@ -1128,16 +1224,16 @@ fn feed_titles_and_links_carry_no_control_characters_to_the_screen() {
 fn config_being_saved_keeps_the_last_feed_list() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.toml");
-    assert_eq!(reread_feed_names(&path), None, "missing file");
+    assert_eq!(reread_names(&path), None, "missing file");
     std::fs::write(&path, "").unwrap();
-    assert_eq!(reread_feed_names(&path), None, "empty file");
+    assert_eq!(reread_names(&path), None, "empty file");
     std::fs::write(&path, "[[feeds]]\nname = \"A\"\nurl = ").unwrap();
-    assert_eq!(reread_feed_names(&path), None, "half-written file");
+    assert_eq!(reread_names(&path), None, "half-written file");
     std::fs::write(&path, "[[feeds]]\nname = \"A\"\nurl = \"u\"\n").unwrap();
-    assert_eq!(reread_feed_names(&path), Some(["A".to_string()].into()));
+    assert_eq!(reread_names(&path), Some(["A".to_string()].into()));
     // A saved file with no feed left is a real removal, not a save in progress.
     std::fs::write(&path, "[app]\ntheme = \"default\"\n").unwrap();
-    assert_eq!(reread_feed_names(&path), Some(Default::default()));
+    assert_eq!(reread_names(&path), Some(Default::default()));
 }
 
 // Regression: the screen kept the terminal's background and default text color,

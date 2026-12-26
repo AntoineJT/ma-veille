@@ -60,63 +60,105 @@ url = "https://example.com/rss"
     assert!(config.feeds[0].enabled);
 }
 
-// ── append_feed ───────────────────────────────────────────────────────────
-// Through append_feed_to, the function append_feed writes with: a test that wrote
-// its own copy of the entry would pass whatever append_feed does.
+// ── editing the feeds ─────────────────────────────────────────────────────
 
-fn appended(initial: &str, feeds: &[(&str, &str)]) -> Config {
+/// The config file after `edit` changed one holding `initial`.
+fn edited(initial: &str, edit: impl FnOnce(&Path) -> Result<Config, SaveError>) -> String {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.toml");
     std::fs::write(&path, initial).unwrap();
-    for (name, url) in feeds {
-        append_feed_to(&path, name, url).unwrap();
-    }
-    std::fs::read_to_string(&path).unwrap().parse().unwrap()
+    let returned = edit(&path).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    let saved: Config = text.parse().unwrap();
+    assert_eq!(format!("{returned:?}"), format!("{saved:?}"));
+    text
+}
+
+const COMMENTED: &str = r#"# My config
+
+[app]
+theme = "light" # easier on my eyes
+
+# Read every morning
+[[feeds]]
+name = "a"
+url = "https://a.com/rss"
+enabled = true # for now
+
+# [[feeds]]
+# name = "later"
+
+# Too noisy?
+[[feeds]]
+name = "b"
+url = "https://b.com/rss"
+
+# Homebrew
+[brew]
+enabled = false
+"#;
+
+#[test]
+fn a_feed_is_added_after_the_others_and_the_rest_stays() {
+    let text = edited(COMMENTED, |path| add_feed(path, "c", "https://c.com/rss"));
+    let added = "\n[[feeds]]\nname = \"c\"\nurl = \"https://c.com/rss\"\nenabled = true\n";
+    assert_eq!(
+        text,
+        COMMENTED.replace("\n# Homebrew", &format!("{added}\n# Homebrew"))
+    );
 }
 
 #[test]
-fn append_feed_produces_valid_toml() {
-    let config = appended(
+fn a_feed_can_be_added_whatever_the_file_holds() {
+    for initial in [
         "",
-        &[("This Week in Rust", "https://this-week-in-rust.org/rss.xml")],
-    );
-    assert_eq!(config.feeds.len(), 1);
-    assert_eq!(config.feeds[0].name, "This Week in Rust");
-    assert_eq!(config.feeds[0].url, "https://this-week-in-rust.org/rss.xml");
-    assert!(config.feeds[0].enabled);
-}
-
-#[test]
-fn append_feed_escapes_special_chars() {
-    // Names or URLs with quotes or backslashes must not break TOML
-    let name = r#"Feed "with" quotes \ and a backslash"#;
-    let url = r#"https://example.com/rss?q="x""#;
-    let config = appended("[app]\n", &[(name, url)]);
-    assert_eq!(config.feeds[0].name, name);
-    assert_eq!(config.feeds[0].url, url);
-}
-
-#[test]
-fn append_feed_can_append_multiple_feeds() {
-    let config = appended(
         "[app]\n",
-        &[
-            ("Feed A", "https://a.com/rss"),
-            ("Feed B", "https://b.com/rss"),
-        ],
-    );
-    assert_eq!(config.feeds.len(), 2);
-    assert_eq!(config.feeds[0].name, "Feed A");
-    assert_eq!(config.feeds[1].name, "Feed B");
+        "[app]\ntheme = \"dark\"",
+        "feeds = []\n",
+        "feeds = [{ name = \"a\", url = \"u\" }]\n",
+        "# only a comment",
+    ] {
+        // Names or URLs with quotes or backslashes must not break TOML.
+        let (name, url) = (r#"The "best" \ feed"#, r#"https://example.com/rss?q="x""#);
+        let text = edited(initial, |path| add_feed(path, name, url));
+        let config: Config = text.parse().unwrap();
+        let added = config.feeds.last().unwrap();
+        assert_eq!((added.name.as_str(), added.url.as_str()), (name, url));
+        assert!(added.enabled, "{initial:?}");
+    }
 }
 
 #[test]
-fn append_feed_creates_a_missing_file_and_its_directory() {
+fn adding_a_feed_creates_a_missing_file_and_its_directory() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("ma-veille/config.toml");
-    append_feed_to(&path, "A", "https://a.com/rss").unwrap();
-    let config: Config = std::fs::read_to_string(&path).unwrap().parse().unwrap();
+    let config = add_feed(&path, "a", "https://a.com/rss").unwrap();
     assert_eq!(config.feeds.len(), 1);
+    assert!(path.exists());
+}
+
+#[test]
+fn a_file_with_a_mistake_is_left_as_it_is() {
+    for mistake in ["[app\n", "[app]\ntheme = 3\n", "feeds = \"none\"\n"] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        std::fs::write(&path, mistake).unwrap();
+        assert!(add_feed(&path, "a", "https://a.com/rss").is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), mistake);
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_to_a_file_not_created_yet_stays_a_link() {
+    let dir = tempfile::tempdir().unwrap();
+    let link = dir.path().join("config.toml");
+    std::os::unix::fs::symlink("dotfiles/ma-veille.toml", &link).unwrap();
+    add_feed(&link, "a", "https://a.com/rss").unwrap();
+    assert!(link.is_symlink());
+    let real = std::fs::read_to_string(dir.path().join("dotfiles/ma-veille.toml")).unwrap();
+    assert!(real.contains("a.com"));
 }
 
 /// A look with the backgrounds chosen for these themes.
