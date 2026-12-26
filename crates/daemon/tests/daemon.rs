@@ -5,10 +5,11 @@
 //! Every test runs the real `ma-veille-daemon` binary with an isolated `HOME`, so
 //! `directories` resolves the config, database and Homebrew cache underneath it and
 //! nothing touches the developer's own data.
+//!
+//! Windows gives these folders through its API, whatever the environment says. There the
+//! tests use the real ones, so they are ignored by default and run in the CI only, on a
+//! machine thrown away afterwards: one at a time, each deleting what it made (`Home`).
 
-// Windows gives these folders through its API, whatever the environment says: the tests
-// would use the developer's own.
-#![cfg(unix)]
 #![expect(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -20,6 +21,7 @@ use std::net::TcpListener;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 /// How long to wait for a line to appear on the daemon's stderr.
@@ -100,14 +102,69 @@ impl Drop for Daemon {
 /// Where the daemon looks for its config under `home`: `directories`' convention for
 /// the OS, which `start_daemon` keeps from being moved elsewhere by `XDG_*`.
 fn config_dir(home: &Path) -> std::path::PathBuf {
-    if cfg!(target_os = "macos") {
+    if cfg!(windows) {
+        windows_folder("APPDATA").join("config")
+    } else if cfg!(target_os = "macos") {
         home.join("Library/Application Support/ma-veille")
     } else {
         home.join(".config/ma-veille")
     }
 }
 
+/// ma-veille's own folder in the one Windows names `variable`.
+fn windows_folder(variable: &str) -> std::path::PathBuf {
+    let parent = std::env::var_os(variable).expect("a variable Windows always sets");
+    Path::new(&parent).join("ma-veille")
+}
+
+/// The user's folder the daemon runs with: a temporary one, except on Windows, where it is
+/// the real one, held by one test at a time and emptied of ma-veille's folders at the end.
+struct Home {
+    dir: tempfile::TempDir,
+    _alone: Option<MutexGuard<'static, ()>>,
+}
+
+const WINDOWS_FOLDERS: [&str; 2] = ["APPDATA", "LOCALAPPDATA"];
+
+impl Home {
+    fn new() -> Self {
+        static REAL_FOLDERS: Mutex<()> = Mutex::new(());
+        let alone = cfg!(windows).then(|| {
+            // A failed test must not fail the next ones.
+            let alone = REAL_FOLDERS.lock().unwrap_or_else(PoisonError::into_inner);
+            assert!(
+                std::env::var_os("GITHUB_ACTIONS").is_some(),
+                "this test uses and deletes the real ma-veille folders: it runs in the CI only"
+            );
+            for folder in WINDOWS_FOLDERS.map(windows_folder) {
+                assert!(!folder.exists(), "{} already exists", folder.display());
+            }
+            alone
+        });
+        Self {
+            dir: tempfile::tempdir().expect("temp home"),
+            _alone: alone,
+        }
+    }
+
+    fn path(&self) -> &Path {
+        self.dir.path()
+    }
+}
+
+impl Drop for Home {
+    fn drop(&mut self) {
+        // `_alone` is set only once the folders were seen not to exist.
+        if self._alone.is_some() {
+            for folder in WINDOWS_FOLDERS.map(windows_folder) {
+                let _ = std::fs::remove_dir_all(folder);
+            }
+        }
+    }
+}
+
 /// Homebrew's API cache under `home`, as `directories` finds it.
+#[cfg(unix)]
 fn brew_api_dir(home: &Path) -> std::path::PathBuf {
     if cfg!(target_os = "macos") {
         home.join("Library/Caches/Homebrew/api")
@@ -116,9 +173,9 @@ fn brew_api_dir(home: &Path) -> std::path::PathBuf {
     }
 }
 
-/// Creates an isolated `HOME` containing `config.toml` with the given body.
-fn home_with_config(config: &str) -> tempfile::TempDir {
-    let home = tempfile::tempdir().expect("temp home");
+/// Creates a [`Home`] containing `config.toml` with the given body.
+fn home_with_config(config: &str) -> Home {
+    let home = Home::new();
     let config_dir = config_dir(home.path());
     std::fs::create_dir_all(&config_dir).unwrap();
     std::fs::write(config_dir.join("config.toml"), config).unwrap();
@@ -131,6 +188,7 @@ fn config_file(home: &Path) -> std::path::PathBuf {
 
 /// Creates the Homebrew cache layout the brew watcher expects, with empty package
 /// lists so nothing is reported as new.
+#[cfg(unix)]
 fn fake_brew_cache(home: &Path) {
     let api = brew_api_dir(home);
     std::fs::create_dir_all(&api).unwrap();
@@ -166,6 +224,7 @@ fn feed_entry(port: u16) -> String {
 
 /// The nominal path: feeds present in `config.toml` at startup are polled.
 #[test]
+#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn daemon_polls_feeds_present_at_startup() {
     let (port, fetched) = spawn_feed_server();
     let home = home_with_config(&format!(
@@ -183,6 +242,7 @@ fn daemon_polls_feeds_present_at_startup() {
 /// With nothing to do — no feeds, no brew — the daemon must still stay up, because
 /// the config watcher can hand it work at any moment.
 #[test]
+#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn daemon_stays_alive_with_no_feeds_and_brew_disabled() {
     let home = home_with_config("[app]\npoll_interval_secs = 3600\n\n[brew]\nenabled = false\n");
 
@@ -202,6 +262,7 @@ fn daemon_stays_alive_with_no_feeds_and_brew_disabled() {
 /// With the brew watcher enabled, both tasks run and neither one ending early may
 /// bring the daemon down.
 #[test]
+#[cfg(unix)]
 fn daemon_stays_alive_with_brew_enabled() {
     let (port, _fetched) = spawn_feed_server();
     let home = home_with_config(&format!(
@@ -233,6 +294,7 @@ fn daemon_stays_alive_with_brew_enabled() {
 /// including through the TUI's `+` modal, was written to `config.toml` and never
 /// fetched until the daemon was restarted.
 #[test]
+#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn daemon_polls_a_feed_added_after_starting_with_none() {
     let (port, fetched) = spawn_feed_server();
     // A fresh install: no feeds at all. The long poll interval means any fetch we
@@ -266,15 +328,17 @@ fn daemon_polls_a_feed_added_after_starting_with_none() {
 /// woke the poller into fetching every feed, whatever `poll_interval_secs` said —
 /// and since storing what it fetched is such a write, it never stopped.
 #[test]
+#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn daemon_ignores_other_files_next_to_a_config_created_after_start() {
     let (port, fetched) = spawn_feed_server();
-    let tmp = tempfile::tempdir().expect("temp home");
+    let tmp = Home::new();
     // Canonical, as a real HOME is: FSEvents reports /private/var/… for the temp dir's
     // /var/… path, and a directory watched through the symlink would see no event.
     let home = tmp.path().canonicalize().unwrap();
     let config_dir = config_dir(&home);
     std::fs::create_dir_all(&config_dir).unwrap();
     // Without a config file the brew watcher is on, and it needs Homebrew's cache.
+    #[cfg(unix)]
     fake_brew_cache(&home);
 
     let mut daemon = start_daemon(&home);
@@ -319,9 +383,10 @@ fn daemon_ignores_other_files_next_to_a_config_created_after_start() {
 /// must still be reloaded: FSEvents reports the edit at the target's path, so a filter
 /// on the file name `config.toml` would drop it.
 #[test]
+#[cfg(unix)]
 fn daemon_reloads_a_symlinked_config() {
     let (port, fetched) = spawn_feed_server();
-    let tmp = tempfile::tempdir().expect("temp home");
+    let tmp = Home::new();
     let home = tmp.path().canonicalize().unwrap();
     let config_dir = config_dir(&home);
     std::fs::create_dir_all(&config_dir).unwrap();
@@ -356,9 +421,10 @@ fn daemon_reloads_a_symlinked_config() {
 /// the first feed is added. The daemon failed to watch it and gave up, so that feed was
 /// never fetched.
 #[test]
+#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn daemon_polls_a_feed_added_when_the_config_directory_did_not_exist() {
     let (port, fetched) = spawn_feed_server();
-    let home = tempfile::tempdir().expect("temp home");
+    let home = Home::new();
 
     let mut daemon = start_daemon(home.path());
     daemon
@@ -405,6 +471,7 @@ const NO_FEED: &str = "[app]\npoll_interval_secs = 3600\n\n[brew]\nenabled = fal
 /// Regression: on Linux a watched file is followed, not its name: once an editor had
 /// replaced `config.toml`, the daemon watched the deleted one and saw no later change.
 #[test]
+#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn daemon_sees_every_save_that_replaces_the_config() {
     let home = home_with_config(NO_FEED);
     assert_every_replacement_is_seen(home.path(), &config_file(home.path()));
@@ -412,8 +479,9 @@ fn daemon_sees_every_save_that_replaces_the_config() {
 
 /// The same, when the file replaced is the one a symlinked `config.toml` points to.
 #[test]
+#[cfg(unix)]
 fn daemon_sees_every_save_that_replaces_a_symlinked_config() {
-    let home = tempfile::tempdir().expect("temp home");
+    let home = Home::new();
     let dotfiles = home.path().join("dotfiles");
     std::fs::create_dir_all(&dotfiles).unwrap();
     std::fs::create_dir_all(config_dir(home.path())).unwrap();
@@ -426,6 +494,7 @@ fn daemon_sees_every_save_that_replaces_a_symlinked_config() {
 /// A config that cannot be read, half typed say, must not stop the daemon nor its watch: once
 /// repaired, it is reloaded.
 #[test]
+#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn daemon_reloads_a_config_repaired_after_a_mistake() {
     let home = home_with_config(NO_FEED);
     let config = config_file(home.path());
@@ -450,6 +519,7 @@ fn daemon_reloads_a_config_repaired_after_a_mistake() {
 
 /// Regression: the log only said `Failed to parse config file`, not where the mistake is.
 #[test]
+#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn a_config_mistake_is_logged_with_its_line() {
     let home = home_with_config(NO_FEED);
     let mut daemon = start_daemon(home.path());
@@ -474,6 +544,7 @@ fn a_config_mistake_is_logged_with_its_line() {
 /// The process did not even exit (the config thread kept the runtime alive), so the
 /// service manager never restarted it: the daemon stayed up and fetched nothing.
 #[test]
+#[cfg(unix)]
 fn rss_keeps_polling_after_the_brew_watcher_stops() {
     let (port, fetched) = spawn_feed_server();
     let home = home_with_config("[app]\npoll_interval_secs = 3600\n\n[brew]\nenabled = true\n");
@@ -534,6 +605,7 @@ fn spawn_server(status: &'static str, body: &'static str) -> (u16, Receiver<Stri
 /// Regression: `poll_interval_secs = 0` was taken as is, and `sleep(0)` returns at
 /// once: the daemon fetched every feed in a tight loop, hammering the servers.
 #[test]
+#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn a_zero_poll_interval_does_not_fetch_in_a_loop() {
     let (port, fetched) = spawn_feed_server();
     let home = home_with_config(&format!(
@@ -555,6 +627,7 @@ fn a_zero_poll_interval_does_not_fetch_in_a_loop() {
 /// only `Fetch error: <parse error>`, naming neither the feed nor the status. The
 /// User-Agent also stayed `ma-veille/0.1` whatever the version.
 #[test]
+#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn a_feed_error_names_the_feed_and_the_status() {
     let (port, requests) = spawn_server("404 Not Found", "<html>gone</html>");
     let home = home_with_config(&format!(
@@ -580,6 +653,7 @@ fn a_feed_error_names_the_feed_and_the_status() {
 
 /// Regression: a feed whose server cannot be reached was logged without the reason.
 #[test]
+#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn an_unreachable_feed_is_logged_with_the_reason() {
     // Bound then dropped: nothing listens on this port any more.
     let port = TcpListener::bind("127.0.0.1:0")
@@ -588,7 +662,8 @@ fn an_unreachable_feed_is_logged_with_the_reason() {
         .port();
     let home = home_with_config(&format!("{NO_FEED}{}", feed_entry(port)));
     let mut daemon = start_daemon(home.path());
-    let refused = daemon.watch_stderr_for("Connection refused");
+    // "Connection refused", or on Windows "the target machine actively refused it".
+    let refused = daemon.watch_stderr_for("refused");
     refused
         .recv_timeout(STARTUP_TIMEOUT)
         .expect("the log does not say why the feed could not be fetched");
