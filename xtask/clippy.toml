@@ -1,0 +1,4 @@
+# Clippy reads the nearest file only, so this one lifts the root's ban on reading the options
+# by hand: these tools only take the name of a command.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

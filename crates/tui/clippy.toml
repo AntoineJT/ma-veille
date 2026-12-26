@@ -9,4 +9,6 @@ disallowed-methods = [
     { path = "crossterm::event::read", reason = "events.rs alone reads the keyboard: a second reader steals its key presses" },
     { path = "crossterm::event::poll", reason = "events.rs alone reads the keyboard: a second reader steals its key presses" },
     { path = "std::io::stdin", reason = "events.rs alone reads the keyboard: a second reader steals its key presses" },
+    { path = "std::env::args", reason = "clap reads the options, --help and mistakes included" },
+    { path = "std::env::args_os", reason = "clap reads the options, --help and mistakes included" },
 ]
