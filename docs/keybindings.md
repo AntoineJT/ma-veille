@@ -25,7 +25,6 @@
 |-----|--------|
 | `Enter` | Filter the item list to the selected source |
 | `h` | Hide / show the selected source (session-only) |
-| `+` | Open the Add Feed modal |
 
 Selecting a hidden source via `Enter` automatically unhides it.
 
@@ -51,6 +50,7 @@ Selecting a hidden source via `Enter` automatically unhides it.
 
 | Key | Action |
 |-----|--------|
+| `+` | Open the Add Feed modal, from any panel |
 | `?` | Open / close the help overlay |
 | `q` | Quit |
 | `Ctrl+C` | Quit, from any mode (help overlay, Add Feed modal, filter input included) |
