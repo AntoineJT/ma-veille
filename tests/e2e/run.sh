@@ -113,32 +113,32 @@ seed_brew() { # $1: HOME
 
 failed=0
 for scenario in "${scenarios[@]}"; do
-    home="$work/$scenario"
-    rm -rf "$home"
-    seed_brew "$home"
+    scenario_dir="$work/$scenario"
+    rm -rf "$scenario_dir"
+    seed_brew "$scenario_dir"
     if [[ "$scenario" = upgrade ]]; then
-        mkdir -p "$home/$config_dir" "$home/$data_dir"
+        mkdir -p "$scenario_dir/$config_dir" "$scenario_dir/$data_dir"
         if [[ -f "$db" ]]; then
             # .backup takes a quoted path: back up to a name with no quote, then move it.
             snap=$(mktemp "${TMPDIR:-/tmp}/ma-veille-db.XXXXXX")
             sqlite3 -readonly "$db" ".backup '$snap'" \
                 || { rm -f "$snap"; echo "cannot copy $db (locked or corrupt?)" >&2; exit 2; }
-            mv "$snap" "$home/$data_dir/ma-veille.db"
+            mv "$snap" "$scenario_dir/$data_dir/ma-veille.db"
         else
             echo "no database at $db: upgrade starts from that of ma-veille 0.5.0"
             python3 -I -c 'import sqlite3, sys
 con = sqlite3.connect(sys.argv[2])
-con.executescript(open(sys.argv[1]).read())' "$here/ma-veille-0.5.0.sql" "$home/$data_dir/ma-veille.db"
+con.executescript(open(sys.argv[1]).read())' "$here/ma-veille-0.5.0.sql" "$scenario_dir/$data_dir/ma-veille.db"
         fi
-        printf '[app]\nterminal_background = "off"\n\n[[feeds]]\nname = "Feed A"\nurl = "http://127.0.0.1:%s/feedA.xml"\n' "$port" > "$home/$config_dir/config.toml"
+        printf '[app]\nterminal_background = "off"\n\n[[feeds]]\nname = "Feed A"\nurl = "http://127.0.0.1:%s/feedA.xml"\n' "$port" > "$scenario_dir/$config_dir/config.toml"
     fi
     echo "=== $scenario"
     # In the background, so a signal to this script reaches it through the trap.
-    "$venv/bin/python" -I "$here/drive.py" "$bin" "$home" "$scenario" "http://127.0.0.1:$port" &
+    "$venv/bin/python" -I "$here/drive.py" "$bin" "$scenario_dir" "$scenario" "http://127.0.0.1:$port" &
     drive=$!
     if wait $drive; then
         # It may be a copy of the user's own, which nobody needs any more.
-        rm -f "$home/$data_dir/ma-veille.db"*
+        rm -f "$scenario_dir/$data_dir/ma-veille.db"*
     else
         failed=1
     fi
