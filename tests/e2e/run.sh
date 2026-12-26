@@ -18,8 +18,12 @@
 # Exit status: 0 when every check of every scenario passed, 1 when a check failed,
 # 2 when the test could not run (usage, binaries, pyte, feed server).
 set -euo pipefail
-# The app's paths here are macOS's; elsewhere XDG paths could reach the user's own files.
-[[ "$(uname)" = Darwin ]] || { echo "run.sh runs on macOS only" >&2; exit 2; }
+# Where each system keeps the app's files and Homebrew's cache, under HOME (as in drive.py).
+case "$(uname)" in
+    Darwin) config_dir="Library/Application Support/ma-veille" data_dir=$config_dir cache_dir="Library/Caches" ;;
+    Linux) config_dir=".config/ma-veille" data_dir=".local/share/ma-veille" cache_dir=".cache" ;;
+    *) echo "run.sh runs on macOS and Linux only" >&2; exit 2 ;;
+esac
 need() { [[ $# -ge 2 ]] || { echo "$1 needs a value" >&2; exit 2; }; }
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -37,7 +41,7 @@ while [[ $# -gt 0 ]]; do
 done
 [[ ${#scenarios[@]} -eq 0 ]] && scenarios=(upgrade fresh)
 if [[ -n "$db" ]] && [[ ! -f "$db" ]]; then echo "no database at --db $db" >&2; exit 2; fi
-db=${db:-"$HOME/Library/Application Support/ma-veille/ma-veille.db"}
+db=${db:-"$HOME/$data_dir/ma-veille.db"}
 work=${work:-$(mktemp -d "${TMPDIR:-/tmp}/ma-veille-app-test.XXXXXX")}
 mkdir -p "$work"
 if [[ -n "$(ls -A "$work")" ]] && [[ ! -f "$work/.ma-veille-app-test" ]]; then
@@ -92,9 +96,9 @@ curl -sf "http://127.0.0.1:$port/feedA.xml" >/dev/null \
     || { echo "the local feed server did not start on port $port" >&2; exit 2; }
 
 # Homebrew's name lists: the real ones when this machine has them, else a synthetic catalogue.
-real_api="$HOME/Library/Caches/Homebrew/api"
+real_api="$HOME/$cache_dir/Homebrew/api"
 seed_brew() { # $1: HOME
-    local api="$1/Library/Caches/Homebrew/api" kind
+    local api="$1/$cache_dir/Homebrew/api" kind
     mkdir -p "$api"
     for kind in formula cask; do
         if [[ -s "$real_api/${kind}_names.txt" ]]; then
@@ -111,19 +115,18 @@ for scenario in "${scenarios[@]}"; do
     home="$work/$scenario"
     rm -rf "$home"
     seed_brew "$home"
-    app="$home/Library/Application Support/ma-veille"
     if [[ "$scenario" = upgrade ]]; then
-        mkdir -p "$app"
+        mkdir -p "$home/$config_dir" "$home/$data_dir"
         if [[ -f "$db" ]]; then
             # .backup takes a quoted path: back up to a name with no quote, then move it.
             snap=$(mktemp "${TMPDIR:-/tmp}/ma-veille-db.XXXXXX")
             sqlite3 -readonly "$db" ".backup '$snap'" \
                 || { rm -f "$snap"; echo "cannot copy $db (locked or corrupt?)" >&2; exit 2; }
-            mv "$snap" "$app/ma-veille.db"
+            mv "$snap" "$home/$data_dir/ma-veille.db"
         else
             echo "no database at $db: upgrade runs on an empty one"
         fi
-        printf '[app]\nterminal_background = "off"\n\n[[feeds]]\nname = "Feed A"\nurl = "http://127.0.0.1:%s/feedA.xml"\n' "$port" > "$app/config.toml"
+        printf '[app]\nterminal_background = "off"\n\n[[feeds]]\nname = "Feed A"\nurl = "http://127.0.0.1:%s/feedA.xml"\n' "$port" > "$home/$config_dir/config.toml"
     fi
     echo "=== $scenario"
     # In the background, so a signal to this script reaches it through the trap.

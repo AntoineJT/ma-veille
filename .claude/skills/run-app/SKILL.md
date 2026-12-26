@@ -5,8 +5,8 @@ description: Run ma-veille for real — the release daemon and the release TUI, 
 
 `cargo test` checks functions and the daemon's wiring; it never looks at the TUI's screen. This
 runs both binaries the way a user does and reads the screen through a terminal emulator.
-Requires macOS (the paths are macOS's), python3, sqlite3, curl, and the network to install
-`pyte` unless `APP_TEST_VENV` names a venv that has it. Delete the printed work directory after
+Requires macOS or Linux, python3, sqlite3, curl, and the network to install `pyte` unless
+`APP_TEST_VENV` names a venv that has it. Delete the printed work directory after
 reporting, unless a `KO` still needs its screens.
 
 ## Run

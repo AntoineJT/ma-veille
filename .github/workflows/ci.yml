@@ -72,6 +72,23 @@ jobs:
       # the TUI draws must come with them redrawn (cargo xtask screenshots).
       - name: Check that the screenshots match the TUI
         run: cargo xtask screenshots --check
+      # The real programs, in a real terminal, as a user meets them. Once is
+      # enough: macOS runs it before a release (cargo xtask release-check).
+      - name: Run the app end to end
+        if: runner.os == 'Linux'
+        run: |
+          cargo build --locked
+          tests/e2e/run.sh --bin target/debug --work "$RUNNER_TEMP/e2e"
+      - name: Keep the screens of a failed end-to-end test
+        if: failure() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-screens
+          path: |
+            ${{ runner.temp }}/e2e/*/screens
+            ${{ runner.temp }}/e2e/*/daemon.err
+          if-no-files-found: ignore
+          retention-days: 7
       # Cargo.toml promises that this Rust builds the app (rust-version): the
       # steps above use the runner's stable one. Once is enough, on Linux.
       - name: Check the build with the oldest supported Rust
