@@ -69,16 +69,16 @@ fn spawn_feed_server() -> (u16, Receiver<()>) {
 struct Daemon(Child);
 
 impl Daemon {
-    /// Drains stderr on a thread, echoing it into the test log, and signals once
-    /// `marker` is seen. Draining also keeps the child from blocking on a full pipe.
-    fn watch_stderr_for(&mut self, marker: &'static str) -> Receiver<()> {
+    /// Drains stderr on a thread, echoing it into the test log, and sends each
+    /// line that contains `marker`. Draining also keeps the child from blocking on a full pipe.
+    fn watch_stderr_for(&mut self, marker: &'static str) -> Receiver<String> {
         let stderr = self.0.stderr.take().expect("piped stderr");
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
             for line in BufReader::new(stderr).lines().map_while(Result::ok) {
                 eprintln!("[daemon] {line}");
                 if line.contains(marker) {
-                    let _ = tx.send(());
+                    let _ = tx.send(line);
                 }
             }
         });
@@ -448,6 +448,26 @@ fn daemon_reloads_a_config_repaired_after_a_mistake() {
     assert!(daemon.is_running());
 }
 
+/// Regression: the log only said `Failed to parse config file`, not where the mistake is.
+#[test]
+fn a_config_mistake_is_logged_with_its_line() {
+    let home = home_with_config(NO_FEED);
+    let mut daemon = start_daemon(home.path());
+    let config_log = daemon.watch_stderr_for("[config]");
+    config_log
+        .recv_timeout(STARTUP_TIMEOUT)
+        .expect("daemon never watched its config");
+
+    save_by_replacing(
+        &config_file(home.path()),
+        "[app]\npoll_interval_secs = 3600\ntheme = dark\n",
+    );
+    let logged = config_log
+        .recv_timeout(FETCH_TIMEOUT)
+        .expect("the daemon's log does not say that the config cannot be read");
+    assert!(logged.contains("line 3"), "no faulty line in: {logged}");
+}
+
 /// Regression: the daemon awaited the RSS poller and the brew watcher in a `select!`,
 /// so the brew watcher stopping — Homebrew's cache without its names files, say, as
 /// with `HOMEBREW_NO_INSTALL_FROM_API` — ended `main` and cancelled the RSS poller.
@@ -556,4 +576,20 @@ fn a_feed_error_names_the_feed_and_the_status() {
     logged
         .recv_timeout(Duration::from_secs(10))
         .expect("no log line names the feed and its 404 status");
+}
+
+/// Regression: a feed whose server cannot be reached was logged without the reason.
+#[test]
+fn an_unreachable_feed_is_logged_with_the_reason() {
+    // Bound then dropped: nothing listens on this port any more.
+    let port = TcpListener::bind("127.0.0.1:0")
+        .and_then(|listener| listener.local_addr())
+        .expect("free port")
+        .port();
+    let home = home_with_config(&format!("{NO_FEED}{}", feed_entry(port)));
+    let mut daemon = start_daemon(home.path());
+    let refused = daemon.watch_stderr_for("Connection refused");
+    refused
+        .recv_timeout(STARTUP_TIMEOUT)
+        .expect("the log does not say why the feed could not be fetched");
 }

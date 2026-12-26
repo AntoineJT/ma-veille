@@ -111,7 +111,7 @@ async fn fetch_all(feeds: &[FeedConfig], client: &Client) -> Vec<Item> {
     for (name, handle) in handles {
         match handle.await {
             Ok(Ok(batch)) => items.extend(batch),
-            Ok(Err(e)) => eprintln!("[rss] Fetch error for {name:?}: {e}"),
+            Ok(Err(e)) => eprintln!("[rss] Fetch error for {name:?}: {e:#}"),
             Err(e) => eprintln!("[rss] Task error for {name:?}: {e}"),
         }
     }

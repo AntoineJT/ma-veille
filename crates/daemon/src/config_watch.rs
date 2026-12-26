@@ -86,6 +86,6 @@ fn reload(feeds: &Mutex<Vec<FeedConfig>>, wake: &Notify) {
             *feeds.lock().unwrap_or_else(PoisonError::into_inner) = config.enabled_feeds();
             wake.notify_one();
         }
-        Err(e) => eprintln!("[config] Failed to reload: {}", e),
+        Err(e) => eprintln!("[config] Failed to reload: {:#}", e),
     }
 }
