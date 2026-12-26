@@ -209,12 +209,7 @@ jobs:
       - name: Check the dependencies
         run: cargo deny check
       - name: Check that the third-party notices are up to date
-        run: |
-          cargo about generate THIRD-PARTY-NOTICES.md.hbs -o "$RUNNER_TEMP/notices.md"
-          if ! cmp -s THIRD-PARTY-NOTICES.md "$RUNNER_TEMP/notices.md"; then
-            echo "::error::THIRD-PARTY-NOTICES.md is stale: cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md"
-            exit 1
-          fi
+        run: cargo xtask check notices
 
   # Checks every version in Cargo.lock against OSV's malicious-packages
   # advisories (`MAL-…`): versions published to do harm, a hijacked account or
