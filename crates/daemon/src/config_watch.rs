@@ -118,10 +118,10 @@ fn config_files(config_path: &Path) -> Vec<PathBuf> {
     files
 }
 
-/// Whether `event` is a change of one of `files`. On macOS the database lives beside
-/// config.toml: without this, every database write would have the config read again. Matched by
-/// name, as FSEvents may report a canonical path.
-fn changes_one_of(event: &Event, files: &[PathBuf]) -> bool {
+/// Whether `event` is a change of one of `files`: on Linux, reading them is an event too, and
+/// on macOS the database, written often, lives beside config.toml. Matched by name, as
+/// FSEvents may report a canonical path.
+pub fn changes_one_of(event: &Event, files: &[PathBuf]) -> bool {
     matches!(event.kind, EventKind::Modify(_) | EventKind::Create(_))
         && event.paths.iter().any(|changed| {
             files

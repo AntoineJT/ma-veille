@@ -665,23 +665,20 @@ fn daemon_follows_a_config_replaced_by_a_symlink() {
 }
 
 /// Regression: the daemon awaited the RSS poller and the brew watcher in a `select!`,
-/// so the brew watcher stopping — Homebrew's cache without its names files, say, as
-/// with `HOMEBREW_NO_INSTALL_FROM_API` — ended `main` and cancelled the RSS poller.
-/// The process did not even exit (the config thread kept the runtime alive), so the
-/// service manager never restarted it: the daemon stayed up and fetched nothing.
+/// so the brew watcher stopping ended `main` and cancelled the RSS poller. The process did
+/// not even exit (the config thread kept the runtime alive), so the service manager never
+/// restarted it: the daemon stayed up and fetched nothing.
 #[test]
 #[cfg(unix)]
 fn rss_keeps_polling_after_the_brew_watcher_stops() {
     let (port, fetched) = spawn_feed_server();
     let home = home_with_config("[app]\npoll_interval_secs = 3600\n\n[brew]\nenabled = true\n");
-    // The cache directory exists but holds no names files: the watcher cannot start.
-    std::fs::create_dir_all(brew_api_dir(home.path())).unwrap();
-
+    // Homebrew never ran here: there is nothing to watch.
     let mut daemon = start_daemon(home.path());
-    let brew_stopped = daemon.watch_stderr_for("[brew] Fatal");
+    let brew_stopped = daemon.watch_stderr_for("[brew] Cache directory not found");
     brew_stopped
         .recv_timeout(STARTUP_TIMEOUT)
-        .expect("the brew watcher was expected to fail without names files");
+        .expect("the brew watcher was expected to stop without a cache");
     std::thread::sleep(Duration::from_secs(1));
 
     let mut f = std::fs::OpenOptions::new()
@@ -750,6 +747,38 @@ fn one_brew_update_is_handled_once() {
             .expect("an update without a new package was not logged");
     }
     assert_eq!(nothing_new, "[brew] Update: 0 new formulae, 0 new casks");
+}
+
+/// Regression: the watcher stopped at once when a list was missing at its start and, on Linux,
+/// followed the list Homebrew moves away at each update, not the new one.
+#[test]
+#[cfg(unix)]
+fn a_list_that_homebrew_replaces_is_still_followed() {
+    let home = home_with_config("[app]\npoll_interval_secs = 3600\n\n[brew]\nenabled = true\n");
+    let api = brew_api_dir(home.path());
+    std::fs::create_dir_all(&api).unwrap();
+    std::fs::write(api.join("cask_names.txt"), "warp\n").unwrap();
+
+    let mut daemon = start_daemon(home.path());
+    let log = daemon.watch_stderr_for("[brew]");
+    let wait_for = |expected: &str| {
+        while !log
+            .recv_timeout(STARTUP_TIMEOUT)
+            .unwrap_or_else(|_| panic!("never logged: {expected}"))
+            .contains(expected)
+        {}
+    };
+    wait_for("Watching");
+    let list = api.join("formula_names.txt");
+    std::fs::write(&list, "git\n").unwrap();
+    wait_for("Recorded 1 formula names");
+    for names in ["git\nuv\n", "git\nmise\nuv\n"] {
+        std::fs::rename(&list, api.join("formula_names.before.txt")).unwrap();
+        std::fs::write(&list, names).unwrap();
+        wait_for("Update: 1 new formulae");
+        // What the rename itself wakes up, once the new list is there.
+        while log.recv_timeout(Duration::from_secs(1)).is_ok() {}
+    }
 }
 
 /// Regression: `poll_interval_secs = 0` was taken as is, and `sleep(0)` returns at

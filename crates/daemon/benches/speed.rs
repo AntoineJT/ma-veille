@@ -18,6 +18,9 @@ use tempfile::TempDir;
 #[path = "../src/brew.rs"]
 #[expect(dead_code, reason = "only the reading of the catalogue is measured")]
 mod brew;
+#[path = "../src/config_watch.rs"]
+#[expect(dead_code, reason = "the Homebrew watcher uses one function of it")]
+mod config_watch;
 #[path = "../src/rss.rs"]
 #[expect(
     dead_code,
