@@ -23,7 +23,6 @@ ma-veille-core.workspace = true
 open.workspace = true
 ratatui.workspace = true
 terminal-colorsaurus.workspace = true
-tokio.workspace = true
 url.workspace = true
 
 [dev-dependencies]
