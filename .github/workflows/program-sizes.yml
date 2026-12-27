@@ -1,0 +1,132 @@
+name: Program sizes
+
+# How a pull request changes the size of the programs a user downloads, on each system:
+# a table in one comment, rewritten at each push. It informs and blocks nothing.
+
+on:
+  pull_request:
+    paths:
+      - crates/**
+      - .cargo/**
+      - Cargo.toml
+      - Cargo.lock
+      - .github/workflows/program-sizes.yml
+
+# Every job declares the permissions it needs; a job that forgets gets none,
+# rather than the repository's default token scope.
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # Both versions on the same machine, so that only the pull request makes a difference:
+  # its result once merged, then what it merges into, which in a stack is the pull request
+  # below it. The runners are those of the released programs (ci.yml).
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: Linux
+            runner: ubuntu-24.04
+          - system: Windows
+            runner: windows-2025
+    runs-on: ${{ matrix.runner }}
+    permissions: &read-only
+      contents: read
+    env:
+      SYSTEM: ${{ matrix.system }}
+
+    steps: &measure-steps
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # The merge commit and its parents.
+          fetch-depth: 2
+      - name: Build both versions and measure them
+        shell: bash
+        run: |
+          exe=''
+          if [ "$RUNNER_OS" = Windows ]; then exe=.exe; fi
+          for version in after before; do
+            if [ "$version" = before ]; then git checkout --quiet --detach HEAD^1; fi
+            cargo build --release --locked --bin ma-veille --bin ma-veille-daemon
+            for program in ma-veille ma-veille-daemon; do
+              echo "$SYSTEM $version $program $(($(wc -c < "target/release/$program$exe")))" >> "sizes-$SYSTEM.txt"
+            done
+          done
+          cat "sizes-$SYSTEM.txt"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sizes-${{ env.SYSTEM }}
+          path: sizes-${{ env.SYSTEM }}.txt
+          retention-days: 1
+
+  # Apart, since GitHub may never start a macOS job (ci.yml): the comment does not wait for
+  # it.
+  measure-macos:
+    runs-on: macos-26
+    permissions: *read-only
+    env:
+      SYSTEM: macOS
+    steps: *measure-steps
+
+  # Apart from the builds, so that no code of the pull request runs in a job holding a
+  # token that can write. What they hand over is read as numbers, never as text to show.
+  comment:
+    needs: measure
+    runs-on: ubuntu-26.04
+    permissions: &comment-only
+      pull-requests: write # writes the comment
+
+    steps: &comment-steps
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: sizes-*
+          path: sizes
+          merge-multiple: true
+      - name: Write the table
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          cat sizes/*.txt | jq -nRr --arg base "$BASE" '
+            def digits: tostring | if length < 2 then "0" + . else . end;
+            def mb: (. / 10000 | round) | "\(. / 100 | floor).\(. % 100 | digits) MB";
+            def signed: if . == 0 then "0" elif . > 0 then "+\(.)" else "\(.)" end;
+            def cell:
+              if .before == null or .after == null then "not measured"
+              elif .before == .after then "\(.after | mb) (=)"
+              else (.after - .before) as $change
+                | "\(.after | mb) (**\($change / 1000 * 10 | round / 10 | signed) kB**, "
+                  + "\($change / .before * 1000 | round / 10 | signed)%)"
+              end;
+            reduce (inputs
+              | capture("^(?<system>macOS|Linux|Windows) (?<version>before|after) (?<program>ma-veille(-daemon)?) (?<bytes>[1-9][0-9]*)$")
+            ) as $line ({}; .[$line.program][$line.system][$line.version] = ($line.bytes | tonumber))
+            | if . == {} then error("nothing was measured") else . end
+            | "### Program sizes\n\nOnce merged, against `\($base)`:\n",
+              "| Program | macOS | Linux | Windows |",
+              "|---|---|---|---|",
+              (("ma-veille", "ma-veille-daemon") as $program
+                | "| `\($program)` | \([.[$program][("macOS", "Linux", "Windows")] | cell] | join(" | ")) |")
+          ' > table.md
+          cat table.md >> "$GITHUB_STEP_SUMMARY"
+      # A fork's token cannot write: its table is in the summary of this job alone.
+      - name: Comment on the pull request
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --edit-last --create-if-none --body-file table.md
+
+  # Rewrites the comment with macOS, if it was measured.
+  comment-macos:
+    needs: [comment, measure-macos]
+    runs-on: ubuntu-26.04
+    permissions: *comment-only
+    steps: *comment-steps
