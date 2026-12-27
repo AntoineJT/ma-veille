@@ -137,39 +137,19 @@ pub fn add_feed(path: &Path, name: &str, url: &str) -> Result<Config, SaveError>
         set(&mut feed, "name", name);
         set(&mut feed, "url", url);
         set(&mut feed, "enabled", true);
-        feeds(doc)?.push(feed);
+        match feeds(doc) {
+            Item::ArrayOfTables(sections) => sections.push(feed),
+            Item::Value(Value::Array(list)) => list.push(feed.into_inline_table()),
+            _ => return Err(SaveError::NotASection("feeds")),
+        }
         Ok(())
     })
 }
 
-/// The feeds of `doc`, as `[[feeds]]` sections. Those written as `feeds = [ … ]` become so,
-/// with their comments.
-fn feeds(doc: &mut DocumentMut) -> Result<&mut ArrayOfTables, SaveError> {
-    if let Some((key, Item::Value(Value::Array(list)))) = doc.get_key_value("feeds") {
-        let mut above = text(key.leaf_decor().prefix()).to_string();
-        let mut sections = ArrayOfTables::new();
-        for feed in list {
-            let Some(table) = feed.as_inline_table() else {
-                continue;
-            };
-            let mut table = table.clone().into_table();
-            above.push('\n');
-            above.push_str(&comments(text(feed.decor().prefix())));
-            table.decor_mut().set_prefix(std::mem::take(&mut above));
-            sections.push(table);
-        }
-        let below = above + &comments(text(Some(list.trailing())));
-        if !below.is_empty() {
-            let end = format!("{}\n{below}", text(Some(doc.trailing())));
-            doc.set_trailing(end);
-        }
-        doc.remove("feeds");
-        doc.insert("feeds", Item::ArrayOfTables(sections));
-    }
+/// The feeds of `doc`: `[[feeds]]` sections, or a list `feeds = [ … ]` if the user wrote one.
+fn feeds(doc: &mut DocumentMut) -> &mut Item {
     doc.entry("feeds")
         .or_insert(Item::ArrayOfTables(ArrayOfTables::new()))
-        .as_array_of_tables_mut()
-        .ok_or(SaveError::NotASection("feeds"))
 }
 
 /// Writes in the config file at `path` what changed from the look `before` to the one `after`.
@@ -222,11 +202,17 @@ fn set(section: &mut dyn TableLike, key: &str, new: impl Into<Value>) {
 /// be a feed commented out.
 pub fn remove_feed(path: &Path, feed: &FeedConfig) -> Result<Config, SaveError> {
     edit(path, |doc| {
-        let feeds = feeds(doc)?;
-        let Some(index) = feeds.iter().position(|table| is_feed(table, feed)) else {
+        let feeds = feeds(doc);
+        let Some(index) = position(feeds, feed) else {
             return Ok(()); // already removed, by hand for example
         };
-        let removed = feeds.remove(index);
+        let removed = match feeds {
+            Item::ArrayOfTables(sections) => sections.remove(index),
+            list => {
+                list.as_array_mut().map(|list| list.remove(index));
+                return Ok(());
+            }
+        };
         let removed_above = text(removed.decor().prefix());
         // What comes before a table belongs to it: the kept comments go to the next one.
         let next = doc
@@ -247,18 +233,6 @@ pub fn remove_feed(path: &Path, feed: &FeedConfig) -> Result<Config, SaveError> 
         }
         Ok(())
     })
-}
-
-/// The comments of `raw`, what is around a feed in a list, without their indentation. The
-/// blank lines that follow them stay, as they set them apart from the feed below.
-fn comments(raw: &str) -> String {
-    // The last line is the feed's own indentation.
-    let lines = raw.rsplit_once('\n').map_or("", |(lines, _)| lines);
-    let lines: String = lines
-        .split('\n')
-        .map(|line| line.trim().to_owned() + "\n")
-        .collect();
-    lines.trim_start_matches('\n').to_owned()
 }
 
 fn text(raw: Option<&RawString>) -> &str {
@@ -291,18 +265,22 @@ pub fn set_feed_enabled(
     enabled: bool,
 ) -> Result<Config, SaveError> {
     edit(path, |doc| {
-        let mut feeds = feeds(doc)?.iter_mut();
-        let table = feeds.find(|table| is_feed(table, feed));
-        set(table.ok_or(SaveError::FeedGone)?, "enabled", enabled);
+        let feeds = feeds(doc);
+        let table = position(feeds, feed)
+            .and_then(|index| feeds.get_mut(index)?.as_table_like_mut())
+            .ok_or(SaveError::FeedGone)?;
+        set(table, "enabled", enabled);
         Ok(())
     })
 }
 
-/// Whether `table` is `feed`. By name and address: a file written by hand can hold the same
+/// Where `feed` is in `feeds`. By name and address: a file written by hand can hold the same
 /// name twice.
-fn is_feed(table: &Table, feed: &FeedConfig) -> bool {
-    let text = |key| table.get(key).and_then(Item::as_str);
-    text("name") == Some(&feed.name) && text("url") == Some(&feed.url)
+fn position(feeds: &Item, feed: &FeedConfig) -> Option<usize> {
+    let holds = |item: &Item, key, value| item.get(key).and_then(Item::as_str) == Some(value);
+    (0..)
+        .map_while(|index| feeds.get(index))
+        .position(|item| holds(item, "name", &feed.name) && holds(item, "url", &feed.url))
 }
 
 /// Applies `change` to the config file at `path`, keeping its comments and layout, and

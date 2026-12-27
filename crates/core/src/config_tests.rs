@@ -211,68 +211,42 @@ fn pausing_a_feed_changes_only_its_enabled_key() {
 }
 
 #[test]
-fn feeds_written_on_one_line_are_edited_too() {
-    let initial = "feeds = [{ name = \"a\", url = \"https://a.com/rss\" }, { name = \"b\", url = \"https://b.com/rss\" }]\n";
-    let text = edited(initial, |path| set_feed_enabled(path, &feed("b"), false));
-    assert!(text.contains("enabled = false"), "{text}");
-    let config: Config = text.parse().unwrap();
-    assert_eq!(config.enabled_feeds().len(), 1);
-    let text = edited(initial, |path| remove_feed(path, &feed("a")));
+fn feeds_written_as_a_list_stay_a_list() {
+    let one_line = "feeds = [{ name = \"a\", url = \"https://a.com/rss\" }]\n";
     assert_eq!(
-        text,
-        "[[feeds]]\nname = \"b\"\nurl = \"https://b.com/rss\"\n"
+        edited(one_line, |path| add_feed(path, "b", "https://b.com/rss")),
+        "feeds = [{ name = \"a\", url = \"https://a.com/rss\" }, \
+         { name = \"b\", url = \"https://b.com/rss\", enabled = true }]\n"
     );
-}
+    let removed = edited(one_line, |path| remove_feed(path, &feed("a")));
+    assert_eq!(removed, "feeds = []\n");
 
-#[test]
-fn the_comments_of_feeds_written_as_a_list_stay() {
-    let initial = r#"# My config
-
-# My feeds
+    let list = r#"# My feeds
 feeds = [
     # Every morning
     { name = "a", url = "https://a.com/rss" },
-    # { name = "later", url = "https://later.com/rss" },
-    { name = "b", url = "https://b.com/rss" }, # noisy
+    # Too noisy
+    { name = "b", url = "https://b.com/rss" }, # for now
     # The end
 ]
 "#;
-    let text = edited(initial, |path| set_feed_enabled(path, &feed("b"), false));
+    let b = r#"{ name = "b", url = "https://b.com/rss" }"#;
     assert_eq!(
-        text,
-        r#"# My config
-
-# My feeds
-
-# Every morning
-[[feeds]]
-name = "a"
-url = "https://a.com/rss"
-
-# { name = "later", url = "https://later.com/rss" },
-[[feeds]]
-name = "b"
-url = "https://b.com/rss"
-enabled = false
-
-# noisy
-# The end
-"#
+        edited(list, |path| set_feed_enabled(path, &feed("b"), false)),
+        list.replace(
+            b,
+            r#"{ name = "b", url = "https://b.com/rss" , enabled = false }"#
+        )
     );
-    // A blank line sets a comment apart from the feed below, which goes without it.
-    let text = edited(
-        initial
-            .replace("},\n    { name = \"b\"", "},\n\n    { name = \"b\"")
-            .as_str(),
-        |path| remove_feed(path, &feed("b")),
+    assert_eq!(
+        edited(list, |path| remove_feed(path, &feed("b"))),
+        list.replace(&format!("\n    # Too noisy\n    {b},"), "")
     );
-    assert!(text.contains("\n# { name = \"later\""), "{text}");
-    let emptied = edited("# My feeds\nfeeds = [\n  # none yet\n]\n", |path| {
-        add_feed(path, "a", "https://a.com/rss")
-    });
-    for comment in ["# My feeds\n", "# none yet\n"] {
-        assert!(emptied.contains(comment), "{emptied}");
-    }
+    let c = r#"{ name = "c", url = "https://c.com/rss", enabled = true }"#;
+    assert_eq!(
+        edited(list, |path| add_feed(path, "c", "https://c.com/rss")),
+        list.replace(&format!("{b},"), &format!("{b}, {c},"))
+    );
 }
 
 #[test]
