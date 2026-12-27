@@ -7,7 +7,7 @@
 use anyhow::{Result, bail};
 use chrono::Utc;
 use feed_rs::parser;
-use reqwest::{Client, Response};
+use reqwest::{Client, Response, Url};
 use std::time::Duration;
 use tokio::sync::watch;
 
@@ -22,6 +22,7 @@ const MAX_FEED_BYTES: usize = 20_000_000;
 fn feed_item_to_item(
     entry: &feed_rs::model::Entry,
     feed_type: &FeedType,
+    address: &Url,
     feed_name: &str,
 ) -> NewItem {
     // feed-rs says text/plain for what is plain text in Atom (`type="text"`) and JSON
@@ -38,7 +39,10 @@ fn feed_item_to_item(
     // Only Atom says what a link is for: "alternate" is the page of the item.
     let is_page = |link: &&Link| matches!(link.rel.as_deref(), None | Some("alternate"));
     let page = entry.links.iter().find(is_page).or(entry.links.first());
-    let url = page.map(|link| link.href.clone());
+    let url = page.map(|link| match address.join(&link.href) {
+        Ok(url) => url.into(),
+        Err(_) => link.href.clone(),
+    });
 
     let summary = entry.summary.as_ref();
     let content = entry.content.as_ref();
@@ -81,21 +85,25 @@ fn as_html(text: &str, plain: bool) -> String {
 }
 
 pub async fn poll_once(feed: &FeedConfig, client: &Client) -> Result<Vec<NewItem>> {
-    let bytes = download(&feed.url, client).await?;
-
-    let feed_data = parser::parse(bytes.as_slice())?;
-    let items = feed_data
-        .entries
-        .iter()
-        .map(|e| feed_item_to_item(e, &feed_data.feed_type, &feed.name))
-        .collect();
-
-    Ok(items)
+    let (bytes, address) = download(&feed.url, client).await?;
+    parse(&bytes, &address, &feed.name)
 }
 
-/// The errors never hold the address: that of a private feed has its token, and they go to
-/// the log.
-async fn download(url: &str, client: &Client) -> Result<Vec<u8>> {
+/// The items of the feed in `bytes`, found at `address`.
+fn parse(bytes: &[u8], address: &Url, feed_name: &str) -> Result<Vec<NewItem>> {
+    // The relative links are completed later, not by feed-rs: it leaves those of JSON Feed as
+    // they are, and would make another id for the items that have only such a link.
+    let feed = parser::parse(bytes)?;
+    // A link such as "#" would take the parameters, where a private feed has its token.
+    let mut address = address.clone();
+    address.set_query(None);
+    let to_item = |entry| feed_item_to_item(entry, &feed.feed_type, &address, feed_name);
+    Ok(feed.entries.iter().map(to_item).collect())
+}
+
+/// A feed and the address it was found at, redirects followed. The errors never hold the
+/// address: that of a private feed has its token, and they go to the log.
+async fn download(url: &str, client: &Client) -> Result<(Vec<u8>, Url)> {
     let mut response = client
         .get(url)
         .timeout(Duration::from_secs(15))
@@ -103,6 +111,7 @@ async fn download(url: &str, client: &Client) -> Result<Vec<u8>> {
         .await
         .and_then(Response::error_for_status)
         .map_err(reqwest::Error::without_url)?;
+    let address = response.url().clone();
     let mut body = Vec::new();
     while let Some(chunk) = response
         .chunk()
@@ -114,7 +123,7 @@ async fn download(url: &str, client: &Client) -> Result<Vec<u8>> {
         }
         body.extend_from_slice(&chunk);
     }
-    Ok(body)
+    Ok((body, address))
 }
 
 /// Fetch all feeds concurrently and return all items.

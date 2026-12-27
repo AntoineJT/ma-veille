@@ -5,12 +5,8 @@ use std::io::{Read, Write};
 use std::net::TcpListener;
 
 fn entries(feed: &str) -> Vec<NewItem> {
-    let parsed = feed_rs::parser::parse(feed.as_bytes()).unwrap();
-    parsed
-        .entries
-        .iter()
-        .map(|e| feed_item_to_item(e, &parsed.feed_type, "F"))
-        .collect()
+    let address = Url::parse("https://f/blog/feed?token=s3cret").unwrap();
+    parse(feed.as_bytes(), &address, "F").unwrap()
 }
 
 // Regression: summaries are shown as HTML since 0.3.0, so a plain-text summary
@@ -129,4 +125,52 @@ fn an_atom_item_opens_its_page() {
             Some("https://elsewhere/3") // better than nothing
         ]
     );
+}
+
+const RELATIVE_LINKS: &str = r#"<rss version="2.0"><channel><title>F</title>
+    <item><title>root</title><link>/posts/1</link></item>
+    <item><title>beside</title><link>posts/2</link></item>
+    <item><title>query</title><link>?p=3</link></item>
+    <item><title>empty</title><link>#</link></item>
+    <item><title>whole</title><link>https://elsewhere/5</link></item>
+    <item><title>own id</title><link>/posts/6</link><guid>six</guid></item></channel></rss>"#;
+
+// Regression: such a link was stored as it is, and could not be opened.
+#[test]
+fn a_relative_link_starts_from_the_address_of_the_feed() {
+    let items = entries(RELATIVE_LINKS);
+    let urls: Vec<_> = items.iter().flat_map(|item| item.url.as_deref()).collect();
+    assert_eq!(
+        urls,
+        [
+            "https://f/posts/1",
+            "https://f/blog/posts/2",
+            "https://f/blog/feed?p=3",
+            "https://f/blog/feed#", // without the token of the feed
+            "https://elsewhere/5",
+            "https://f/posts/6",
+        ]
+    );
+}
+
+// Another id would bring back, as new, every item already stored and read.
+#[test]
+fn the_ids_are_those_of_the_items_already_stored() {
+    let ids: Vec<_> = entries(RELATIVE_LINKS)
+        .into_iter()
+        .map(|i| i.guid)
+        .collect();
+    let stored = feed_rs::parser::parse(RELATIVE_LINKS.as_bytes()).unwrap();
+    let stored: Vec<_> = stored.entries.into_iter().map(|e| e.id).collect();
+    assert_eq!(ids, stored);
+}
+
+#[tokio::test]
+async fn a_link_does_not_take_the_login_of_the_feed() {
+    let body = r#"<rss version="2.0"><channel><item><link>/1</link></item></channel></rss>"#;
+    let port = serve("", body, 1);
+    let url = format!("http://me:s3cret@127.0.0.1:{port}/feed");
+    let items = poll_once(&feed(url), &Client::new()).await.unwrap();
+    let expected = format!("http://127.0.0.1:{port}/1");
+    assert_eq!(items[0].url.as_deref(), Some(expected.as_str()));
 }
