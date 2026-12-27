@@ -232,3 +232,20 @@ fn a_title_is_one_line_of_html() {
     let titles: Vec<_> = atom.iter().map(|item| item.title.as_str()).collect();
     assert_eq!(titles, ["Vec&lt;T&gt; explained", "Tom &amp; <b>Jerry</b>"]);
 }
+
+// Regression: YouTube describes its videos there, and they were shown without a word.
+// The Yahoo address is the name of the format, Media RSS, which YouTube uses.
+#[test]
+fn the_description_of_a_video_is_kept() {
+    let items = entries(
+        r#"<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+            <title>F</title><id>f</id><entry><id>e1</id><title>t</title>
+            <media:group><media:title>t</media:title>
+            <media:description>First line, a &lt; b
+second line</media:description></media:group></entry></feed>"#,
+    );
+    assert_eq!(
+        items[0].summary.as_deref(),
+        Some("First line, a &lt; b<br>second line")
+    );
+}
