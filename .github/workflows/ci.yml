@@ -213,7 +213,7 @@ jobs:
         run: cargo xtask check notices
 
   # The package of flake.nix, on a NixOS machine where a user logs in. Not required by the
-  # release.
+  # release, only by the branch NixOS follows (the `stable` job).
   test-nix:
     runs-on: ubuntu-26.04
     permissions: *read-only
@@ -385,4 +385,30 @@ jobs:
             [[ "$TAG" == *-* ]] && prerelease=(--prerelease)
             gh release create "$TAG" programs/* --repo "$GITHUB_REPOSITORY" --verify-tag \
               --title "$TAG" --notes-file release-notes.md "${prerelease[@]}"
+          fi
+
+  # Moves the branch NixOS follows to the release, once the package is known to build.
+  # Apart from the release, which does not wait for it. Not for a prerelease.
+  stable:
+    if: ${{ !contains(github.ref_name, '-') }}
+    needs: [release, test-nix]
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write # moves the branch
+
+    steps:
+      - name: Move the stable branch to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          commit=$(gh api "$repo/commits/$TAG" --jq .sha)
+          trap 'echo "::error::stable did not move. By hand: git push origin $commit:refs/heads/stable"' ERR
+          if ! state=$(gh api "$repo/compare/stable...$commit" --jq .status 2> /dev/null); then
+            gh api "$repo/git/refs" -f ref=refs/heads/stable -f sha="$commit"
+          elif [ "$state" = behind ]; then
+            echo "stable is already at a later release"
+          else
+            gh api --method PATCH "$repo/git/refs/heads/stable" -f sha="$commit"
           fi
