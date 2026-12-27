@@ -92,8 +92,11 @@ jobs:
           merge-multiple: true
       - name: Write the table
         env:
-          BASE: ${{ github.base_ref }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
+          # In a stack, github.base_ref names main and not the pull request below.
+          BASE=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json baseRefName --jq .baseRefName)
           cat sizes/*.txt | jq -nRr --arg base "$BASE" '
             def digits: tostring | if length < 2 then "0" + . else . end;
             def mb: (. / 10000 | round) | "\(. / 100 | floor).\(. % 100 | digits) MB";
