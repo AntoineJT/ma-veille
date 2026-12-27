@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+//! Reads the feeds. "RSS" here means any of three formats, which feed-rs recognizes and turns
+//! into one structure: RSS and Atom, both XML, and JSON Feed. Atom and JSON Feed say whether a
+//! text is plain or HTML; RSS does not.
+
 use anyhow::{Result, bail};
 use chrono::Utc;
 use feed_rs::parser;
@@ -23,7 +27,7 @@ fn feed_item_to_item(
     // feed-rs says text/plain for what is plain text in Atom (`type="text"`) and JSON
     // Feed (`summary`, `content_text`), but also for every RSS 1.0 description, which
     // holds HTML in practice: only the first two are escaped.
-    let typed = matches!(feed_type, FeedType::Atom | FeedType::JSON);
+    let says_text_kind = matches!(feed_type, FeedType::Atom | FeedType::JSON);
     let now = Utc::now();
     let title = entry
         .title
@@ -33,20 +37,15 @@ fn feed_item_to_item(
 
     let url = entry.links.first().map(|l| l.href.clone());
 
-    let summary = entry
-        .summary
-        .as_ref()
-        .map(|s| {
-            as_html(
-                &s.content,
-                typed && s.content_type.ty() == "text" && s.content_type.subty() == "plain",
-            )
-        })
-        .or_else(|| {
-            let c = entry.content.as_ref()?;
-            let plain = typed && c.content_type.ty() == "text" && c.content_type.subty() == "plain";
-            Some(as_html(c.body.as_deref()?, plain))
-        });
+    let summary = entry.summary.as_ref();
+    let content = entry.content.as_ref();
+    let text = summary
+        .map(|s| (s.content.as_str(), &s.content_type))
+        .or_else(|| content.and_then(|c| Some((c.body.as_deref()?, &c.content_type))));
+    let summary = text.map(|(text, kind)| {
+        let plain = says_text_kind && kind.ty() == "text" && kind.subty() == "plain";
+        as_html(text, plain)
+    });
 
     let published_at = entry
         .published
