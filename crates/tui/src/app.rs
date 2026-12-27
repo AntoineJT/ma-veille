@@ -6,6 +6,7 @@ use std::time::Instant;
 use chrono::{DateTime, FixedOffset, Local, Utc};
 use url::{Position, Url};
 
+use crate::text;
 use ma_veille_core::config::FeedConfig;
 use ma_veille_core::db::Db;
 use ma_veille_core::look::{Background, Look, ThemeMode};
@@ -44,6 +45,13 @@ impl Reload {
                 .source_names_by_kind()
                 .map_err(|e| format!("Could not load sources: {e}")),
         }
+    }
+}
+
+/// Titles are stored as the feeds write them, in HTML.
+fn show_as_text(item: &mut Item) {
+    if let Some(title) = text::title_text(&item.title) {
+        item.title = title;
     }
 }
 
@@ -574,7 +582,12 @@ impl App {
         let selected = self.selected_id();
         self.reload_error = None;
         match reload.items {
-            Ok(items) => self.items = items,
+            Ok(mut items) => {
+                for item in items.iter_mut().filter(|i| i.kind == SourceKind::Rss) {
+                    show_as_text(item);
+                }
+                self.items = items;
+            }
             Err(e) => self.reload_error = Some(e),
         }
         match reload.counts {

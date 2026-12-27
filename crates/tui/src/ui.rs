@@ -13,6 +13,7 @@ use ratatui::{
 };
 
 use crate::app::{AddFeedField, App, FeedRemoval, FeedsWindow, Focus, SidebarEntry, shown_address};
+use crate::text::html_to_text;
 use crate::theme::Palette;
 use ma_veille_core::models::SourceKind;
 
@@ -843,21 +844,6 @@ fn summary_text(summary: &str, kind: &SourceKind, width: usize) -> String {
     text.chars()
         .filter(|c| *c == '\n' || !c.is_control())
         .collect()
-}
-
-/// Lays HTML out at the panel's width: tables and rules are sized to it, where a wide
-/// layout would pad every row to the widest cell. When html2text finds the panel too
-/// narrow for a table, a wide layout with trailing padding trimmed is the fallback.
-fn html_to_text(html: &str, width: usize) -> String {
-    let render = |w: usize| {
-        html2text::config::with_decorator(html2text::render::TrivialDecorator::new())
-            .string_from_read(html.as_bytes(), w)
-    };
-    render(width.max(20))
-        .or_else(|_| {
-            render(10_000).map(|t| t.lines().map(str::trim_end).collect::<Vec<_>>().join("\n"))
-        })
-        .unwrap_or_else(|_| html.to_string())
 }
 
 #[cfg(test)]

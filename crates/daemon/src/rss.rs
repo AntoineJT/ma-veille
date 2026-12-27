@@ -30,11 +30,15 @@ fn feed_item_to_item(
     // Feed (`summary`, `content_text`), but also for every RSS 1.0 description, which
     // holds HTML in practice: only the first two are escaped.
     let says_text_kind = matches!(feed_type, FeedType::Atom | FeedType::JSON);
+    let is_plain = |kind: &str| says_text_kind && kind.starts_with("text/plain");
     let now = Utc::now();
     let title = entry
         .title
         .as_ref()
-        .map(|t| t.content.clone())
+        .map(|t| {
+            let line = t.content.split_whitespace().collect::<Vec<_>>().join(" ");
+            as_html(&line, is_plain(t.content_type.as_str()))
+        })
         .unwrap_or_else(|| "(no title)".to_string());
 
     // Only Atom says what a link is for: "alternate" is the page of the item.
@@ -50,10 +54,7 @@ fn feed_item_to_item(
     let text = summary
         .map(|s| (s.content.as_str(), &s.content_type))
         .or_else(|| content.and_then(|c| Some((c.body.as_deref()?, &c.content_type))));
-    let summary = text.map(|(text, kind)| {
-        let plain = says_text_kind && kind.ty() == "text" && kind.subty() == "plain";
-        as_html(text, plain)
-    });
+    let summary = text.map(|(text, kind)| as_html(text, is_plain(kind.as_str())));
 
     let published_at = entry
         .published
