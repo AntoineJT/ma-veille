@@ -1843,3 +1843,13 @@ fn opening_an_item_without_a_link_says_so() {
     press(&mut app, &db, KeyCode::Char('o'));
     assert_eq!(app.status_message.as_deref(), Some("This item has no link"));
 }
+
+// Regression: nothing said that the read items were hidden.
+#[test]
+fn the_items_title_says_when_the_read_ones_are_hidden() {
+    let db = db_with_titles(&["one"]);
+    let mut app = loaded_app_with(&db, false);
+    assert!(render(&mut app).contains(" Items (unread) "));
+    app.show_read = true;
+    assert!(!render(&mut app).contains("(unread)"));
+}
