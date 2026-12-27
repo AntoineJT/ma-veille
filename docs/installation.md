@@ -122,7 +122,7 @@ The downloaded programs do not start on NixOS ("Could not start dynamically link
 
 ```nix
 {
-  inputs.ma-veille.url = "github:AntoineJT/ma-veille";
+  inputs.ma-veille.url = "github:AntoineJT/ma-veille/stable";
 
   outputs = { nixpkgs, ma-veille, ... }: {
     nixosConfigurations.my-computer = nixpkgs.lib.nixosSystem {
@@ -143,14 +143,14 @@ To update, `nix flake update ma-veille`, then `nixos-rebuild switch`. To uninsta
 Without a flake, or with Nix on another Linux system, install the programs alone, and start the daemon yourself:
 
 ```sh
-nix --extra-experimental-features 'nix-command flakes' profile add github:AntoineJT/ma-veille
+nix --extra-experimental-features 'nix-command flakes' profile add github:AntoineJT/ma-veille/stable
 ma-veille-daemon 2> daemon.log &
 ma-veille
 ```
 
 To update, stop the daemon with `pkill -f ma-veille-daemon`, run the first command again with `upgrade ma-veille` instead of `add` and the address, then start the daemon. To uninstall, stop it, then use `remove ma-veille`.
 
-This gives the latest commit of `main`. The config and the database are in the same folders as on [Linux](#linux), and stay there when you uninstall.
+`stable` is the latest release. It starts with the one after 0.6.0; until then, or to try the latest changes, write `main` instead. The config and the database are in the same folders as on [Linux](#linux), and stay there when you uninstall.
 
 ### Windows
 

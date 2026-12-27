@@ -36,7 +36,7 @@ The repository is public: someone on Linux, macOS or Windows must be able to con
 - `workflow-security.yml` runs zizmor, which looks for security holes in the workflows themselves.
 - SonarQube Cloud (`.github/workflows/sonar.yml`, `sonar-project.properties`) analyses `main` and the pull requests with the test coverage and clippy's findings; its automatic analysis must stay off.
 - Tool versions are pinned in `.mise.toml`, third-party actions by hash (GitHub's own by tag, `.github/zizmor.yml`); Renovate (`.renovaterc.json`) moves both after 7 days.
-- A pushed `vX.Y.Z` tag publishes the GitHub Release: the Linux and Windows programs with their instructions (`packaging/`), and notes written by git-cliff (`cliff.toml`). The `/release` skill prepares it; its gate (`cargo xtask release-check`) adds what the CI cannot run: the real Homebrew cache and the app end to end on macOS (`tests/e2e/run.sh`, which the CI runs on Linux).
+- A pushed `vX.Y.Z` tag publishes the GitHub Release: the Linux and Windows programs with their instructions (`packaging/`), and notes written by git-cliff (`cliff.toml`). Once `test-nix` passes too (the package of `flake.nix`, on a NixOS machine), the `stable` branch, which NixOS follows, moves to that release: never commit there. The `/release` skill prepares it; its gate (`cargo xtask release-check`) adds what the CI cannot run: the real Homebrew cache and the app end to end on macOS (`tests/e2e/run.sh`, which the CI runs on Linux).
 
 ## Documentation
 
