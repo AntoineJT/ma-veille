@@ -161,8 +161,8 @@ fn sample_db() -> Db {
             "SQLite as an application file format",
             "https://lobste.rs/s/def456",
             "<p>Discussion</p>",
-            16,
-            22,
+            17,
+            9,
         ),
         item(
             "hn2",
