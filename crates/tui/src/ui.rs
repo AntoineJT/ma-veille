@@ -802,19 +802,21 @@ where
     if !relative {
         return dt.format("%Y-%m-%d").to_string();
     }
-    let secs = now.signed_duration_since(&dt).num_seconds().max(0);
-    match secs {
-        s if s < 60 => "just now".to_string(),
-        s if s < 3_600 => format!("{}m ago", s / 60),
-        s if s < 86_400 => format!("{}h ago", s / 3_600),
-        _ => {
-            let today = now.with_timezone(&dt.timezone()).date_naive();
-            match (today - dt.date_naive()).num_days() {
-                ..=1 => "yesterday".to_string(),
-                days @ 2..=6 => format!("{days}d ago"),
-                _ => dt.format("%Y-%m-%d").to_string(),
-            }
-        }
+    let age = now.signed_duration_since(&dt);
+    if age.num_minutes() < 1 {
+        return "just now".to_string();
+    }
+    if age.num_hours() < 1 {
+        return format!("{}m ago", age.num_minutes());
+    }
+    if age.num_days() < 1 {
+        return format!("{}h ago", age.num_hours());
+    }
+    let today = now.with_timezone(&dt.timezone()).date_naive();
+    match (today - dt.date_naive()).num_days() {
+        ..=1 => "yesterday".to_string(),
+        days @ 2..=6 => format!("{days}d ago"),
+        _ => dt.format("%Y-%m-%d").to_string(),
     }
 }
 
