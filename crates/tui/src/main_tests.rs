@@ -1083,10 +1083,9 @@ fn the_filter_on_a_feed_removed_from_the_config_is_cleared() {
 #[test]
 fn configured_feed_names_include_disabled_feeds() {
     // A disabled feed is paused, not removed: its history stays visible.
-    let config: Config = toml::from_str(
-            "[[feeds]]\nname = \"On\"\nurl = \"u1\"\n\n[[feeds]]\nname = \"Off\"\nurl = \"u2\"\nenabled = false\n",
-        )
-        .unwrap();
+    let text = "[[feeds]]\nname = \"On\"\nurl = \"u1\"\n\n\
+                [[feeds]]\nname = \"Off\"\nurl = \"u2\"\nenabled = false\n";
+    let config: Config = text.parse().unwrap();
     let names = configured_feed_names(&config);
     assert!(names.contains("On") && names.contains("Off"));
 }
@@ -1281,7 +1280,7 @@ fn the_confirmation_of_a_background_change_goes_away_on_its_own() {
 /// theme and the background color it started with.
 fn session(path: &std::path::Path, keys: &str) -> (ThemeMode, Color) {
     let text = std::fs::read_to_string(path).unwrap_or_default();
-    let config: Config = toml::from_str(&text).unwrap();
+    let config: Config = text.parse().unwrap();
     let db = db_with_titles(&[]);
     let mut app = App::new(true, configured_theme(&config.app.theme).0);
     app.terminal_background =

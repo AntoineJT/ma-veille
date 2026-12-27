@@ -34,7 +34,7 @@ fn a_look_is_read_back_by_the_names_it_is_written_with() {
     for theme in ThemeMode::ALL {
         for background in [Background::Terminal, Background::Own] {
             let line = format!("{} = \"{}\"", theme.name(), background.name());
-            let config: Config = toml::from_str(&format!("[app.backgrounds]\n{line}")).unwrap();
+            let config: Config = format!("[app.backgrounds]\n{line}").parse().unwrap();
             let read = config.app.backgrounds;
             assert_eq!(read, BTreeMap::from([(theme, background)]), "{line}");
         }
@@ -48,7 +48,7 @@ fn a_mistake_in_a_background_is_explained() {
         ("\"néon\" = \"own\"", "neon"),
     ] {
         let text = format!("[app.backgrounds]\n{line}");
-        let error = toml::from_str::<Config>(&text).unwrap_err().to_string();
+        let error = text.parse::<Config>().unwrap_err().to_string();
         assert!(error.contains(expected), "{error}");
     }
 }

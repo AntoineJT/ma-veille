@@ -200,7 +200,7 @@ fn reread_feed_names(path: &std::path::Path) -> Option<std::collections::HashSet
     if text.trim().is_empty() {
         return None;
     }
-    let config: Config = toml::from_str(&text).ok()?;
+    let config: Config = text.parse().ok()?;
     Some(configured_feed_names(&config))
 }
 
