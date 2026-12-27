@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::*;
+use ma_veille_core::models::{Item, SourceKind};
 
 fn reread_names(path: &Path) -> Option<Vec<String>> {
     Some(reread_feeds(path)?.into_iter().map(|f| f.name).collect())
@@ -65,4 +66,43 @@ fn an_automatic_terminal_background_follows_the_terminals_answer() {
     for unusable in [None, Some(Color::Rgb(128, 128, 128))] {
         assert_eq!(auto(unusable), (vec![], None), "{unusable:?}");
     }
+}
+
+#[test]
+fn the_items_are_read_again_only_after_a_change() {
+    let folder = tempfile::tempdir().unwrap();
+    let config = folder.path().join("config.toml");
+    let feed = "[[feeds]]\nname = \"A\"\nurl = \"https://a.example\"\n";
+    std::fs::write(&config, feed).unwrap();
+    let db = Db::open_in_memory().unwrap();
+    let item = Item {
+        id: 0,
+        guid: "guid".to_string(),
+        source_name: "A".to_string(),
+        title: "one".to_string(),
+        url: None,
+        summary: None,
+        published_at: None,
+        fetched_at: chrono::Utc::now(),
+        read: false,
+        kind: SourceKind::Rss,
+    };
+    assert_eq!(db.daemon().insert_items(&[item], "test"), 1);
+    let mut app = App::new(true, ThemeMode::Dark);
+    let mut loaded = None;
+    // The items come back only when they are read again.
+    let mut reads = |app: &mut App| {
+        app.items.clear();
+        reload_if_changed(&db, app, &config, &mut loaded);
+        !app.items.is_empty()
+    };
+    assert!(reads(&mut app), "the first time");
+    assert!(!reads(&mut app), "nothing changed");
+    db.mark_read(1, true).unwrap();
+    assert!(reads(&mut app), "a write");
+    assert!(!reads(&mut app), "that write was seen");
+    std::fs::write(&config, format!("{feed}enabled = false\n")).unwrap();
+    assert!(reads(&mut app), "the feeds of config.toml");
+    app.reload_error = Some("locked".to_string());
+    assert!(reads(&mut app), "the last reload failed");
 }

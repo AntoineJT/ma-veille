@@ -253,14 +253,14 @@ fn handle_feeds_input(key: KeyEvent, app: &mut App, db: &Db, config_path: &Path)
         KeyCode::Char('k') | KeyCode::Up => app.prev_feed(),
         KeyCode::Char('+') => app.add_feed = AddFeedState::open(),
         KeyCode::Char('x') => app.ask_feed_removal(),
-        KeyCode::Char('p') => pause_selected_feed(app, config_path),
+        KeyCode::Char('p') => pause_selected_feed(app, db, config_path),
         KeyCode::Enter => app.show_selected_feed(),
         _ => {}
     }
 }
 
 /// Pauses the feed the Feeds window is on, or resumes it: the daemon sees the file change.
-fn pause_selected_feed(app: &mut App, config_path: &Path) {
+fn pause_selected_feed(app: &mut App, db: &Db, config_path: &Path) {
     let Some(feed) = app.selected_feed().cloned() else {
         return;
     };
@@ -269,6 +269,7 @@ fn pause_selected_feed(app: &mut App, config_path: &Path) {
             app.set_feeds(config.feeds);
             let done = if feed.enabled { "paused" } else { "resumed" };
             app.confirm(format!("{} {done}", feed.name));
+            reload_items(db, app); // the file may have changed by hand too
         }
         Err(e) => app.status_message = Some(format!("Not saved: {e}")),
     }

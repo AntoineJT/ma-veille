@@ -140,6 +140,15 @@ impl Db {
         Ok((rss, builtins))
     }
 
+    /// Differs from the last one once anything was written, by this program or another.
+    pub fn version(&self) -> Result<(i64, u64)> {
+        // SQLite counts the writes of the other connections in one, this one's in the other.
+        let others = self
+            .conn
+            .pragma_query_value(None, "data_version", |row| row.get(0))?;
+        Ok((others, self.conn.total_changes()))
+    }
+
     /// The newest item id stored, read or not.
     pub fn max_item_id(&self) -> Result<Option<i64>> {
         Ok(self
