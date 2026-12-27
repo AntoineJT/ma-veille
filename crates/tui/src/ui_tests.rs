@@ -56,13 +56,6 @@ fn format_date_hours_ago() {
 }
 
 #[test]
-fn format_date_yesterday() {
-    let now = Utc::now();
-    let dt = now - Duration::hours(25);
-    assert_eq!(format_date(dt, true, now), "yesterday");
-}
-
-#[test]
 fn format_date_days_ago() {
     let now = Utc::now();
     let dt = now - Duration::days(5);
@@ -202,4 +195,12 @@ fn rss_summary_fits_the_panel_width() {
         "a line of {widest} columns in a 60-column panel"
     );
     assert!(text.contains("after"), "{text:?}");
+}
+
+// Regression: anything between 24 and 48 hours old was "yesterday", even two days before.
+#[test]
+fn yesterday_is_the_day_before_not_the_last_48_hours() {
+    let at = |day, hour| Utc.with_ymd_and_hms(2026, 6, day, hour, 30, 0).unwrap();
+    assert_eq!(format_date(at(1, 1), true, at(2, 23)), "yesterday");
+    assert_eq!(format_date(at(1, 1), true, at(3, 0)), "2d ago");
 }
