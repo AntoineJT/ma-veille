@@ -240,6 +240,14 @@ def scenario(tui):
     check("the confirmation of b leaves the status bar on its own",
           confirmed and "[q] Quit" in tui.screen.display[-1], tui.screen.display[-1].strip()[:60])
 
+    # Nothing on the screen is about to change any more: only the look for news, every
+    # 5 s, may draw it again. The margin is for a drawing read in two parts.
+    drawn = len(tui.frames)
+    tui.pump(4)
+    drawn = len(tui.frames) - drawn
+    check("the TUI rests while nothing changes", tui.alive() and drawn <= 2,
+          f"drew {drawn} time(s) in 4 s")
+
     # Light, on the terminal's background: neither is what a first start shows.
     for key in [b"\x1b", b"T", b"b"]:
         tui.send(key, 0.3)
