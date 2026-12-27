@@ -206,7 +206,7 @@ fn read_names_is_none_for_a_missing_or_empty_file() {
 #[test]
 fn make_brew_items_formula() {
     let meta = HashMap::new();
-    let items = make_brew_items(vec!["uv".to_string(), "mise".to_string()], "formula", &meta);
+    let items = make_brew_items(&["uv".to_string(), "mise".to_string()], "formula", &meta);
     assert_eq!(items.len(), 2);
     assert_eq!(items[0].guid, "brew:formula:uv");
     assert_eq!(items[0].title, "New formula: uv");
@@ -224,7 +224,7 @@ fn make_brew_items_formula() {
 #[test]
 fn make_brew_items_cask() {
     let meta = HashMap::new();
-    let items = make_brew_items(vec!["warp".to_string()], "cask", &meta);
+    let items = make_brew_items(&["warp".to_string()], "cask", &meta);
     assert_eq!(items[0].guid, "brew:cask:warp");
     assert_eq!(items[0].title, "New cask: warp");
     assert!(
@@ -243,7 +243,7 @@ fn make_brew_items_uses_metadata() {
         "uv".to_string(),
         "A fast Python package manager\n\nVersion: 0.5.0".to_string(),
     );
-    let items = make_brew_items(vec!["uv".to_string(), "mise".to_string()], "formula", &meta);
+    let items = make_brew_items(&["uv".to_string(), "mise".to_string()], "formula", &meta);
     assert!(items[0].summary.is_some());
     assert!(items[0].summary.as_deref().unwrap().contains("fast Python"));
     assert!(items[1].summary.is_none()); // mise not in meta

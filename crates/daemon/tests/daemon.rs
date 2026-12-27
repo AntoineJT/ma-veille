@@ -739,7 +739,17 @@ fn one_brew_update_is_handled_once() {
         .iter()
         .partition(|line| line.contains("No package metadata"));
     assert_eq!(updates.len(), 1, "{logged:?}");
-    assert_eq!(others, ["[brew] 4 new package(s) detected"]);
+    assert_eq!(others, ["[brew] Update: 3 new formulae, 1 new casks"]);
+
+    // An update that brings nothing new is logged too.
+    std::fs::write(list("cask"), "warp\n").unwrap();
+    let mut nothing_new = String::new();
+    while !nothing_new.contains("Update:") {
+        nothing_new = brew_log
+            .recv_timeout(STARTUP_TIMEOUT)
+            .expect("an update without a new package was not logged");
+    }
+    assert_eq!(nothing_new, "[brew] Update: 0 new formulae, 0 new casks");
 }
 
 /// Regression: `poll_interval_secs = 0` was taken as is, and `sleep(0)` returns at
