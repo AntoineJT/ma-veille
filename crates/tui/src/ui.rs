@@ -457,17 +457,6 @@ fn fit_hints(hints: &[(u8, &str)], width: usize) -> String {
     format!(" {}", shown.join(SEP))
 }
 
-fn centered_rect(width: u16, height: u16, area: Rect) -> Rect {
-    let x = area.x + area.width.saturating_sub(width) / 2;
-    let y = area.y + area.height.saturating_sub(height) / 2;
-    Rect {
-        x,
-        y,
-        width: width.min(area.width),
-        height: height.min(area.height),
-    }
-}
-
 fn draw_help(f: &mut Frame, app: &mut App, palette: &Palette, area: Rect) {
     let lines: Vec<Line> = vec![
         Line::from(Span::styled(
@@ -540,7 +529,7 @@ fn draw_help(f: &mut Frame, app: &mut App, palette: &Palette, area: Rect) {
 
     let height = lines.len() as u16 + 2;
     let width = 48u16;
-    let popup_area = centered_rect(width, height, area);
+    let popup_area = area.centered(Constraint::Length(width), Constraint::Length(height));
 
     // On a terminal shorter than the help, it scrolls. The offset is clamped here,
     // where the visible height is known, so a key press past the end has no effect.
@@ -585,7 +574,10 @@ fn draw_feeds_window(
     let feeds = app.feeds();
     // Around the feeds: the borders, the column titles, a blank line and the keys.
     let height = u16::try_from(feeds.len().max(3)).unwrap_or(u16::MAX);
-    let popup_area = centered_rect(84, height.saturating_add(5), area);
+    let popup_area = area.centered(
+        Constraint::Length(84),
+        Constraint::Length(height.saturating_add(5)),
+    );
     let block = Block::default()
         .title(format!(" Feeds ({}) ", feeds.len()))
         .borders(Borders::ALL)
@@ -681,7 +673,10 @@ fn draw_feed_removal(f: &mut Frame, palette: &Palette, removal: &FeedRemoval, ar
     };
     lines.push(Line::from(keys).style(dim));
 
-    let popup_area = centered_rect(56, lines.len() as u16 + 2, area);
+    let popup_area = area.centered(
+        Constraint::Length(56),
+        Constraint::Length(lines.len() as u16 + 2),
+    );
     let block = Block::default()
         .title(" Remove Feed ")
         .borders(Borders::ALL)
@@ -772,7 +767,10 @@ fn draw_add_feed(f: &mut Frame, app: &App, palette: &Palette, area: Rect) {
     let modal = Paragraph::new(lines)
         .block(block)
         .wrap(Wrap { trim: false });
-    let popup_area = centered_rect(56, modal.line_count(52) as u16, area);
+    let popup_area = area.centered(
+        Constraint::Length(56),
+        Constraint::Length(modal.line_count(52) as u16),
+    );
 
     f.render_widget(Clear, popup_area);
     paint(f, palette, popup_area);

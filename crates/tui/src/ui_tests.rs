@@ -3,7 +3,6 @@
 use super::*;
 use chrono::Duration;
 use ma_veille_core::look::ThemeMode;
-use ratatui::layout::Rect;
 
 // ── colors ────────────────────────────────────────────────────────────────
 
@@ -23,67 +22,6 @@ fn the_terminal_background_is_used_by_the_chosen_themes_only() {
         assert_eq!(palette.bg, expected, "{theme:?}");
         assert_eq!(palette.fg, own.fg, "{theme:?}: the text stays its own");
     }
-}
-
-// ── centered_rect ─────────────────────────────────────────────────────────
-
-#[test]
-fn centered_rect_is_centered_in_area() {
-    let area = Rect {
-        x: 0,
-        y: 0,
-        width: 100,
-        height: 40,
-    };
-    let r = centered_rect(40, 20, area);
-    assert_eq!(r.width, 40);
-    assert_eq!(r.height, 20);
-    // Should be horizontally centered: x = (100-40)/2 = 30
-    assert_eq!(r.x, 30);
-    // Should be vertically centered: y = (40-20)/2 = 10
-    assert_eq!(r.y, 10);
-}
-
-#[test]
-fn centered_rect_with_offset_area() {
-    // Area starting at non-zero origin (e.g. nested layout)
-    let area = Rect {
-        x: 10,
-        y: 5,
-        width: 80,
-        height: 30,
-    };
-    let r = centered_rect(40, 10, area);
-    assert_eq!(r.width, 40);
-    assert_eq!(r.height, 10);
-    assert_eq!(r.x, 10 + (80 - 40) / 2); // 30
-    assert_eq!(r.y, 5 + (30 - 10) / 2); // 15
-}
-
-#[test]
-fn centered_rect_clamps_width_to_area() {
-    let area = Rect {
-        x: 0,
-        y: 0,
-        width: 30,
-        height: 20,
-    };
-    let r = centered_rect(50, 10, area); // popup wider than area
-    assert_eq!(r.width, 30); // clamped
-    assert_eq!(r.x, 0); // no negative offset
-}
-
-#[test]
-fn centered_rect_clamps_height_to_area() {
-    let area = Rect {
-        x: 0,
-        y: 0,
-        width: 80,
-        height: 10,
-    };
-    let r = centered_rect(40, 30, area); // popup taller than area
-    assert_eq!(r.height, 10); // clamped
-    assert_eq!(r.y, 0);
 }
 
 // ── format_date ───────────────────────────────────────────────────────────
