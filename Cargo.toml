@@ -45,7 +45,7 @@ codegen-units = 1      # single CGU lets LTO work harder
 # The benchmarks measure the programs as they are released, plus what valgrind needs to
 # find the measured function.
 [profile.bench]
-debug         = true
+debug         = "line-tables-only"
 strip         = false
 
 # Checked by `cargo clippy --all-targets -- -D warnings`, locally and in CI.
