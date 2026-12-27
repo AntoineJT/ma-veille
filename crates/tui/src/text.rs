@@ -17,6 +17,14 @@ pub fn title_text(title: &str) -> Option<String> {
     Some(one_line(&html_to_text(title, usize::from(u16::MAX))))
 }
 
+/// The start of a post, as the title of one that has none.
+pub fn start_of(html: &str) -> Option<String> {
+    // Converting all of a long post for its first words would slow each reload.
+    let start: String = html.chars().take(2_000).collect();
+    let text = one_line(&html_to_text(&start, 2_000));
+    (!text.is_empty()).then(|| truncate_chars(&text, 100))
+}
+
 fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -34,4 +42,13 @@ pub fn html_to_text(html: &str, width: usize) -> String {
             render(10_000).map(|t| t.lines().map(str::trim_end).collect::<Vec<_>>().join("\n"))
         })
         .unwrap_or_else(|_| html.to_string())
+}
+
+/// At most `max_chars` characters of `s`, the last one "…" when some are left out.
+pub fn truncate_chars(s: &str, max_chars: usize) -> String {
+    if s.chars().count() <= max_chars {
+        return s.to_string();
+    }
+    let kept = s.chars().take(max_chars.saturating_sub(1));
+    kept.chain(['…']).collect()
 }

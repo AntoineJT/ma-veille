@@ -78,7 +78,7 @@ For Homebrew items, the summary contains: description, version, license (formula
 
 For RSS items, the summary is the item's `<description>` field converted from HTML to plain text: paragraphs, line breaks and list items keep their own lines, entities such as `&amp;` show as their character, and links show their text only (the item's own URL is in the panel header). YouTube videos show their own description. Some feeds (e.g. the official HN RSS) provide very little content in that field.
 
-RSS titles are converted the same way, on one line, and the text filter searches them as they are shown.
+RSS titles are converted the same way, on one line, and the text filter searches them as they are shown. A post without a title, as on Mastodon, shows the start of its text instead.
 
 Summaries never carry control characters: feed text cannot send escape sequences to the terminal.
 

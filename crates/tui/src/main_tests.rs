@@ -79,7 +79,7 @@ fn the_items_are_read_again_only_after_a_change() {
         guid: "guid".to_string(),
         known_by_link: false,
         source_name: "A".to_string(),
-        title: "one".to_string(),
+        title: Some("one".to_string()),
         url: None,
         summary: None,
         published_at: None,

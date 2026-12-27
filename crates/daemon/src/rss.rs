@@ -32,14 +32,10 @@ fn feed_item_to_item(
     let says_text_kind = matches!(feed_type, FeedType::Atom | FeedType::JSON);
     let is_plain = |kind: &str| says_text_kind && kind.starts_with("text/plain");
     let now = Utc::now();
-    let title = entry
-        .title
-        .as_ref()
-        .map(|t| {
-            let line = t.content.split_whitespace().collect::<Vec<_>>().join(" ");
-            as_html(&line, is_plain(t.content_type.as_str()))
-        })
-        .unwrap_or_else(|| "(no title)".to_string());
+    let title = entry.title.as_ref().and_then(|t| {
+        let line = t.content.split_whitespace().collect::<Vec<_>>().join(" ");
+        (!line.is_empty()).then(|| as_html(&line, is_plain(t.content_type.as_str())))
+    });
 
     // Only Atom says what a link is for: "alternate" is the page of the item.
     let is_page = |link: &&Link| matches!(link.rel.as_deref(), None | Some("alternate"));

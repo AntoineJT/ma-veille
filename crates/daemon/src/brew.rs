@@ -464,7 +464,7 @@ fn make_brew_items(
             guid: brew_guid(subkind, name),
             known_by_link: false,
             source_name: BREW_SOURCE.to_string(),
-            title: format!("New {}: {}", subkind, name),
+            title: Some(format!("New {}: {}", subkind, name)),
             url: Some(format!("https://formulae.brew.sh/{}/{}", subkind, name)),
             summary: meta.get(name).cloned(),
             published_at: Some(now),

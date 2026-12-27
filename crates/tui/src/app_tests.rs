@@ -9,7 +9,7 @@ fn item(id: i64, source: &str, title: &str, read: bool) -> Item {
         id,
         guid: format!("guid-{}", id),
         source_name: source.to_string(),
-        title: title.to_string(),
+        title: Some(title.to_string()),
         url: None,
         summary: None,
         published_at: None,
@@ -674,7 +674,7 @@ fn the_html_of_a_title_is_shown_as_text() {
     ];
     items[3].kind = SourceKind::Brew;
     app.apply_reload(reload_of(items));
-    let titles: Vec<_> = app.items.iter().map(|i| i.title.as_str()).collect();
+    let titles: Vec<_> = app.items.iter().map(shown_title).collect();
     assert_eq!(
         titles,
         [
@@ -684,5 +684,30 @@ fn the_html_of_a_title_is_shown_as_text() {
             "a &amp; b",
             "C++ & Rust: Option<T>; Result<T, E>"
         ]
+    );
+}
+
+#[test]
+fn a_post_without_a_title_shows_the_start_of_its_text() {
+    let mut app = App::new(true, ThemeMode::Dark);
+    let untitled = |id, summary: &str| Item {
+        title: None,
+        summary: Some(summary.to_string()),
+        ..item(id, "A", "", false)
+    };
+    app.apply_reload(reload_of(vec![
+        untitled(1, "<p>Hello <b>all</b></p><p>&amp; more</p>"),
+        untitled(2, &format!("<p>{}</p>", "é".repeat(5_000))),
+        untitled(3, "<img src='cat.jpg'>"),
+        Item {
+            summary: None,
+            ..untitled(4, "")
+        },
+    ]));
+    let titles: Vec<_> = app.items.iter().map(shown_title).collect();
+    let long = format!("{}…", "é".repeat(99));
+    assert_eq!(
+        titles,
+        ["Hello all & more", &long, "(no title)", "(no title)"]
     );
 }

@@ -33,7 +33,7 @@ fn items() -> Vec<NewItem> {
             guid: format!("item-{n}"),
             known_by_link: false,
             source_name: format!("Source {}", n % SOURCES),
-            title: format!("Some {topic} worth reading, number {n}"),
+            title: Some(format!("Some {topic} worth reading, number {n}")),
             url: Some(format!("https://example.com/{n}")),
             summary: Some("<p>What it is about, in a <em>few</em> words.</p>".repeat(5)),
             published_at: Some(date),

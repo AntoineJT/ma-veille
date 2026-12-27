@@ -48,11 +48,20 @@ impl Reload {
     }
 }
 
-/// Titles are stored as the feeds write them, in HTML.
+/// Titles are stored as the feeds write them, in HTML. A post may have none.
 fn show_as_text(item: &mut Item) {
-    if let Some(title) = text::title_text(&item.title) {
+    let title = match &item.title {
+        Some(title) => text::title_text(title),
+        None => item.summary.as_deref().and_then(text::start_of),
+    };
+    if title.is_some() {
         item.title = title;
     }
+}
+
+/// The title of an item, as the list and the Detail panel show it.
+pub fn shown_title(item: &Item) -> &str {
+    item.title.as_deref().unwrap_or("(no title)")
 }
 
 fn build_sidebar_entries(rss: &[String], builtins: &[String]) -> Vec<SidebarEntry> {
@@ -441,7 +450,7 @@ impl App {
                 .as_ref()
                 .is_none_or(|src| &item.source_name == src)
                 && !self.hidden_sources.contains(&item.source_name)
-                && (needle.is_empty() || item.title.to_lowercase().contains(&needle))
+                && (needle.is_empty() || shown_title(item).to_lowercase().contains(&needle))
         })
     }
 
