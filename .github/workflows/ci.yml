@@ -124,7 +124,6 @@ jobs:
   # run of main, never by name alone.
   programs:
     if: github.event_name != 'pull_request'
-    name: programs-${{ matrix.system }}
     strategy:
       fail-fast: false
       matrix:
@@ -176,7 +175,6 @@ jobs:
   # sources, so a release does not wait for one more macOS runner.
   programs-macos:
     if: github.event_name != 'pull_request' && github.ref_type == 'branch'
-    name: programs-${{ matrix.system }}
     strategy:
       matrix:
         include:
