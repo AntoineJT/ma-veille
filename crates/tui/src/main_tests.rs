@@ -1210,6 +1210,7 @@ fn item_urls_open_only_over_http_and_https() {
         "ms-msdt:/id PCWDiagnostic",
         "javascript:alert(1)",
         "-a Calculator",
+        "https://",
     ];
     let db = db_with_urls(&urls);
     let mut app = loaded_app(&db);
@@ -1221,7 +1222,7 @@ fn item_urls_open_only_over_http_and_https() {
     );
 }
 
-// Web URLs keep opening, from o and from Enter alike, passed on unchanged.
+// Web URLs keep opening, from o and from Enter alike, as they were read.
 #[test]
 fn item_web_urls_are_still_opened() {
     let db = db_with_urls(&["https://example.com/a?b=c&d", "HTTP://example.com/upper"]);
@@ -1233,7 +1234,7 @@ fn item_web_urls_are_still_opened() {
         launched(),
         [
             "https://example.com/a?b=c&d",
-            "HTTP://example.com/upper",
+            "http://example.com/upper",
             "https://example.com/a?b=c&d"
         ]
     );
@@ -1247,7 +1248,7 @@ fn refused_item_url_is_explained_in_the_status_bar() {
     press(&mut app, &db, KeyCode::Char('o'));
     let status = status_row(&mut app, 120, 40);
     assert!(
-        status.contains("Not opened: only http and https links are"),
+        status.contains("Not opened: not a web address"),
         "{status:?}"
     );
     assert!(

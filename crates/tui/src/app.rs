@@ -197,7 +197,7 @@ fn has_feed(feeds: &[FeedConfig], name: &str) -> bool {
 }
 
 /// The web address in `text`, if it is one, read as the daemon does to fetch it.
-fn web_address(text: &str) -> Option<Url> {
+pub fn web_address(text: &str) -> Option<Url> {
     let url = Url::parse(text).ok()?;
     matches!(url.scheme(), "http" | "https").then_some(url)
 }
