@@ -1,7 +1,8 @@
-name: Program sizes
+name: Program sizes and speed
 
-# How a pull request changes the size of the programs a user downloads, on each system:
-# a table in one comment, rewritten at each push. It informs and blocks nothing.
+# How a pull request changes the size of the programs a user downloads, on each system, and
+# the work they do: tables in one comment, rewritten at each push. It informs and blocks
+# nothing.
 
 on:
   pull_request:
@@ -76,10 +77,48 @@ jobs:
       SYSTEM: macOS
     steps: *measure-steps
 
+  # The work is counted in instructions, which valgrind gives nearly the same at each run
+  # whatever else the machine does, unlike a duration.
+  speed:
+    runs-on: ubuntu-26.04
+    permissions: *read-only
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: github:gungraun/gungraun
+          cache: false
+      - name: Install valgrind
+        run: sudo apt-get update -qq && sudo apt-get install -qq -y valgrind
+      - name: Run the benchmarks of both versions
+        run: |
+          measure() {
+            local version=$1
+            cargo bench --locked --bench speed -- --output-format=json > "$version.jsonl" &&
+              jq -r --arg version "$version" '
+                "\($version) \(.package_dir) \(.function_name) \(.profiles[0].data.total.metrics.Ir.values.new)"
+              ' "$version.jsonl" >> speed.txt
+          }
+          measure after
+          git checkout --quiet --detach HEAD^1
+          measure before || echo "::warning::The branch it merges into could not be measured"
+          cat speed.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: speed
+          path: speed.txt
+          retention-days: 1
+
   # Apart from the builds, so that no code of the pull request runs in a job holding a
   # token that can write. What they hand over is read as numbers, never as text to show.
   comment:
-    needs: measure
+    needs: [measure, speed]
+    # Without the speed when it could not be measured.
+    if: ${{ !cancelled() && needs.measure.result == 'success' }}
     runs-on: ubuntu-26.04
     permissions: &comment-only
       pull-requests: write # writes the comment
@@ -87,8 +126,7 @@ jobs:
     steps: &comment-steps
       - uses: actions/download-artifact@v8
         with:
-          pattern: sizes-*
-          path: sizes
+          path: measures
           merge-multiple: true
       - name: Write the table
         env:
@@ -97,7 +135,7 @@ jobs:
         run: |
           # In a stack, github.base_ref names main and not the pull request below.
           BASE=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json baseRefName --jq .baseRefName)
-          cat sizes/*.txt | jq -nRr --arg base "$BASE" '
+          cat measures/sizes-*.txt | jq -nRr --arg base "$BASE" '
             def digits: tostring | if length < 2 then "0" + . else . end;
             def mb: (. / 10000 | round) | "\(. / 100 | floor).\(. % 100 | digits) MB";
             def signed: if . == 0 then "0" elif . > 0 then "+\(.)" else "\(.)" end;
@@ -118,6 +156,30 @@ jobs:
               (("ma-veille", "ma-veille-daemon") as $program
                 | "| `\($program)` | \([.[$program][("macOS", "Linux", "Windows")] | cell] | join(" | ")) |")
           ' > table.md
+          touch measures/speed.txt # absent when it could not be measured
+          cat measures/speed.txt | jq -nRr '
+            def signed: if . > 0 then "+\(.)" else "\(.)" end;
+            def millions: . / 100000 | round / 10;
+            def cell:
+              if .after == null then "gone"
+              elif .before == null then "\(.after | millions) M (new)"
+              else (.after - .before) as $change
+                | ($change / .before * 1000 | round / 10) as $percent
+                | "\(.after | millions) M (" + (if $percent == 0 then "=)"
+                    else "**\($change | millions | signed) M**, \($percent | signed)%)" end)
+              end;
+            reduce (inputs
+              | capture("^(?<version>before|after) crates/(?<crate>tui|daemon) (?<work>[a-z0-9_]{1,40}) (?<count>[1-9][0-9]*)$")
+            ) as $line ({}; .[$line.crate][$line.work][$line.version] = ($line.count | tonumber))
+            | if . == {} then "\nThe speed was not measured."
+              else "\n### Speed\n\nInstructions run, once merged: the fewer, the faster.\n",
+                "| Program | Work | Linux |",
+                "|---|---|---|",
+                ((["tui", "ma-veille"], ["daemon", "ma-veille-daemon"]) as [$crate, $program]
+                  | .[$crate] // {} | to_entries[]
+                  | "| `\($program)` | \(.key | gsub("_"; " ")) | \(.value | cell) |")
+              end
+          ' >> table.md
           cat table.md >> "$GITHUB_STEP_SUMMARY"
       # A fork's token cannot write: its table is in the summary of this job alone.
       - name: Comment on the pull request
@@ -130,6 +192,7 @@ jobs:
   # Rewrites the comment with macOS, if it was measured.
   comment-macos:
     needs: [comment, measure-macos]
+    if: ${{ !cancelled() && needs.comment.result == 'success' && needs.measure-macos.result == 'success' }}
     runs-on: ubuntu-26.04
     permissions: *comment-only
     steps: *comment-steps

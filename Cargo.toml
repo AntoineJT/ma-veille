@@ -19,6 +19,7 @@ clap = { version = "4.6.7", features = ["cargo"] }
 crossterm = "0.29.0"
 directories = "6.0.0"
 feed-rs = "2.3.1"
+gungraun = "=0.20.2"
 html2text = "0.17.4"
 notify = "8.2.0"
 # shellexecute-on-windows: ShellExecuteExW instead of spawning PowerShell.
@@ -40,6 +41,12 @@ url = "2.5.9"
 lto           = true   # dead-code elimination across crates
 strip         = true   # remove symbols and debug info
 codegen-units = 1      # single CGU lets LTO work harder
+
+# The benchmarks measure the programs as they are released, plus what valgrind needs to
+# find the measured function.
+[profile.bench]
+debug         = true
+strip         = false
 
 # Checked by `cargo clippy --all-targets -- -D warnings`, locally and in CI.
 # An exception names its reason: #[expect(lint, reason = "…")].
