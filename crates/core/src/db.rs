@@ -45,8 +45,6 @@ impl Db {
                 read         INTEGER NOT NULL DEFAULT 0,
                 kind         TEXT    NOT NULL
             );
-            CREATE INDEX IF NOT EXISTS idx_items_read
-                ON items(read);
             CREATE INDEX IF NOT EXISTS idx_items_fetched_at
                 ON items(fetched_at DESC);
             -- Homebrew package names already seen, per kind ('formula' or 'cask'):
