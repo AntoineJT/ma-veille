@@ -114,9 +114,10 @@ with an error, so that `brew services` restarts it.
 ## Terminal UI
 
 The UI (`crates/tui/src/main.rs`, its events in `crates/tui/src/events.rs`, what each key
-does in `crates/tui/src/input.rs`) reacts to three things: a key
-press, a 5-second timer that reloads from the database, and a faster tick that keeps the
-screen current (relative dates, highlights).
+does in `crates/tui/src/input.rs`) waits for one of two things: a key, or the end of the
+5 seconds after which it looks for changes in the database and in `config.toml`. It draws the
+screen after each, and more often only while a highlight or a confirmation is about to go
+away.
 
 Its state rules — what a reload changes, what the sidebar lists, which item stays
 selected, how filters combine — live in the TUI's library (`crates/tui/src/app.rs`), apart from

@@ -12,7 +12,7 @@ use ma_veille_core::look::{Background, Look, ThemeMode};
 use ma_veille_core::models::{BREW_SOURCE, Item, SourceKind};
 
 /// How long a sidebar source stays highlighted after receiving new items (ms).
-pub const HIGHLIGHT_DURATION_MS: u128 = 1500;
+const HIGHLIGHT_DURATION_MS: u128 = 1500;
 /// How long the status bar confirms a key press before it lists the keys again.
 const CONFIRMATION_DURATION_MS: u128 = 2000;
 
@@ -536,16 +536,33 @@ impl App {
         }
     }
 
-    /// What the status bar says instead of listing the keys.
-    pub fn message(&self) -> Option<&str> {
-        let confirmation = self
-            .confirmation
+    pub fn is_highlighted(&self, source: &str) -> bool {
+        self.highlight_sources
+            .get(source)
+            .is_some_and(|since| since.elapsed().as_millis() < HIGHLIGHT_DURATION_MS)
+    }
+
+    fn shown_confirmation(&self) -> Option<&String> {
+        self.confirmation
             .as_ref()
             .filter(|(_, shown)| shown.elapsed().as_millis() < CONFIRMATION_DURATION_MS)
-            .map(|(message, _)| message);
+            .map(|(message, _)| message)
+    }
+
+    /// Whether something on the screen goes away on its own in a moment.
+    pub fn fades(&self) -> bool {
+        self.shown_confirmation().is_some()
+            || self
+                .highlight_sources
+                .keys()
+                .any(|source| self.is_highlighted(source))
+    }
+
+    /// What the status bar says instead of listing the keys.
+    pub fn message(&self) -> Option<&str> {
         self.status_message
             .as_ref()
-            .or(confirmation)
+            .or(self.shown_confirmation())
             .or(self.reload_error.as_ref())
             .map(String::as_str)
     }

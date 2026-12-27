@@ -82,7 +82,7 @@ fn main() -> Result<()> {
 
 /// How often the database and config.toml are read again.
 const RELOAD_EVERY: Duration = Duration::from_secs(5);
-/// How often the screen is drawn while nothing happens.
+/// How often the screen is drawn while something on it is about to go away.
 const REDRAW_EVERY: Duration = Duration::from_millis(200);
 
 fn run_loop(
@@ -94,10 +94,15 @@ fn run_loop(
 ) -> Result<()> {
     let mut next_reload = Instant::now() + RELOAD_EVERY;
     loop {
+        // Asked before drawing: what is gone by then is drawn once more, without it.
+        let fades = app.fades();
         terminal.draw(|f| ui::draw(f, app, &mut view))?;
 
-        let before_reload = next_reload.saturating_duration_since(Instant::now());
-        if let Some(event) = next_event(before_reload.min(REDRAW_EVERY))?
+        let mut wait = next_reload.saturating_duration_since(Instant::now());
+        if fades {
+            wait = wait.min(REDRAW_EVERY);
+        }
+        if let Some(event) = next_event(wait)?
             && input::handle(event, app, db, config_path)
         {
             return Ok(());
