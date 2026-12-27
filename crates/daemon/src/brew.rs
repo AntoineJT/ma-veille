@@ -445,23 +445,39 @@ fn find_new_names(cache_dir: &Path, db: &Db, subkind: &str) -> Result<Vec<String
     }
 }
 
-fn make_brew_items(names: Vec<String>, subkind: &str, meta: &HashMap<String, String>) -> Vec<Item> {
+fn make_brew_items(names: &[String], subkind: &str, meta: &HashMap<String, String>) -> Vec<Item> {
     let now = Utc::now();
     names
-        .into_iter()
+        .iter()
         .map(|name| Item {
             id: 0,
-            guid: brew_guid(subkind, &name),
+            guid: brew_guid(subkind, name),
             source_name: BREW_SOURCE.to_string(),
             title: format!("New {}: {}", subkind, name),
             url: Some(format!("https://formulae.brew.sh/{}/{}", subkind, name)),
-            summary: meta.get(&name).cloned(),
+            summary: meta.get(name).cloned(),
             published_at: Some(now),
             fetched_at: now,
             read: false,
             kind: SourceKind::Brew,
         })
         .collect()
+}
+
+/// Stores the `subkind` packages `names` as items, and returns how many were.
+fn store_packages(
+    db: &Db,
+    subkind: &str,
+    names: &[String],
+    meta: &HashMap<String, String>,
+) -> usize {
+    let stored = db
+        .daemon()
+        .insert_items(&make_brew_items(names, subkind, meta), "brew");
+    if let Err(e) = db.daemon().add_stored_brew_names(subkind, names) {
+        eprintln!("[brew] DB error for the {subkind} names: {e:#}");
+    }
+    stored
 }
 
 /// Stores the new packages and refreshes the descriptions of the others. A step that fails
@@ -473,21 +489,9 @@ fn handle_update(cache_dir: &Path, db: &Db) {
     // Read once per brew update: Homebrew's cache weighs several megabytes.
     let meta = load_brew_metadata(cache_dir);
 
-    // Insert new packages
-    let all_items: Vec<Item> = make_brew_items(new_formulae.clone(), "formula", &meta.formulae)
-        .into_iter()
-        .chain(make_brew_items(new_casks.clone(), "cask", &meta.casks))
-        .collect();
-
-    let inserted = db.daemon().insert_items(&all_items, "brew");
-    if inserted > 0 {
-        eprintln!("[brew] {} new package(s) detected", inserted);
-    }
-    for (subkind, names) in [("formula", &new_formulae), ("cask", &new_casks)] {
-        if let Err(e) = db.daemon().add_stored_brew_names(subkind, names) {
-            eprintln!("[brew] DB error for the {subkind} names: {e:#}");
-        }
-    }
+    let formulae = store_packages(db, "formula", &new_formulae, &meta.formulae);
+    let casks = store_packages(db, "cask", &new_casks, &meta.casks);
+    eprintln!("[brew] Update: {formulae} new formulae, {casks} new casks");
 
     // Refresh metadata for all existing brew items — versions/descriptions
     // change on every brew update, not just for new packages.
