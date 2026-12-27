@@ -238,3 +238,28 @@ fn deleting_a_feeds_items_leaves_the_other_sources() {
     left.sort();
     assert_eq!(left, ["2", "3"]);
 }
+
+#[test]
+fn the_version_changes_with_every_write_and_only_then() {
+    let folder = tempfile::tempdir().unwrap();
+    let open = || {
+        let conn = Connection::open(folder.path().join("test.db")).unwrap();
+        let db = Db { conn };
+        db.init_schema().unwrap();
+        db
+    };
+    let (daemon, tui) = (open(), open());
+    let start = tui.version().unwrap();
+    tui.load_items(true).unwrap();
+    assert_eq!(tui.version().unwrap(), start, "reading is not a change");
+
+    daemon
+        .daemon()
+        .insert_items(&[item("a", "Feed", SourceKind::Rss)], "test");
+    let after_the_daemon = tui.version().unwrap();
+    assert_ne!(after_the_daemon, start);
+
+    let id = tui.load_items(true).unwrap()[0].id;
+    tui.mark_read(id, true).unwrap();
+    assert_ne!(tui.version().unwrap(), after_the_daemon);
+}

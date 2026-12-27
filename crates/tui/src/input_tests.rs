@@ -624,6 +624,17 @@ fn p_pauses_a_feed_then_resumes_it() {
     assert_eq!(config.enabled_feeds().len(), 2);
 }
 
+// Regression: `p` took in the whole new list of feeds, so that the next poll saw no change
+// and the items of the feeds edited by hand did not follow.
+#[test]
+fn p_also_shows_what_an_edit_by_hand_changed() {
+    let mut s = feeds_window();
+    let text = s.config().replace("Rust Blog", "Renamed by hand");
+    std::fs::write(s.config_path(), text).unwrap();
+    s.press(KeyCode::Char('p'));
+    assert!(s.app.items.iter().all(|item| item.source_name == "LWN"));
+}
+
 #[test]
 fn enter_shows_the_items_of_the_feed_even_hidden() {
     let mut s = feeds_window();

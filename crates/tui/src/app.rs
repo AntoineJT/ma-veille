@@ -121,7 +121,8 @@ pub struct App {
     pub show_help: bool,
     /// One-off explanation shown in the status bar until the next key press
     pub status_message: Option<String>,
-    reload_error: Option<String>,
+    /// Why the last reload lacks something
+    pub reload_error: Option<String>,
     /// What the last key press did and when, shown in the status bar for a moment, unlike
     /// a `status_message`, which must be read
     pub confirmation: Option<(String, Instant)>,

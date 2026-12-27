@@ -80,7 +80,7 @@ fn main() -> Result<()> {
     result.and(saved.context("Theme not saved"))
 }
 
-/// How often the database and config.toml are read again.
+/// How often the database and config.toml are looked at for changes.
 const RELOAD_EVERY: Duration = Duration::from_secs(5);
 /// How often the screen is drawn while something on it is about to go away.
 const REDRAW_EVERY: Duration = Duration::from_millis(200);
@@ -93,6 +93,7 @@ fn run_loop(
     config_path: &Path,
 ) -> Result<()> {
     let mut next_reload = Instant::now() + RELOAD_EVERY;
+    let mut loaded = None;
     loop {
         // Asked before drawing: what is gone by then is drawn once more, without it.
         let fades = app.fades();
@@ -108,11 +109,7 @@ fn run_loop(
             return Ok(());
         }
         if Instant::now() >= next_reload {
-            // Follows config.toml edits; mid-save, the last good list stays.
-            if let Some(feeds) = reread_feeds(config_path) {
-                app.set_feeds(feeds);
-            }
-            reload_items(db, app);
+            reload_if_changed(db, app, config_path, &mut loaded);
             next_reload = Instant::now() + RELOAD_EVERY;
         }
     }
@@ -174,6 +171,26 @@ fn reread_feeds(path: &Path) -> Option<Vec<FeedConfig>> {
     }
     let config: Config = text.parse().ok()?;
     Some(config.feeds)
+}
+
+/// Reads the items again if the database or the feeds of config.toml changed since the last
+/// time, when the database was at the version `loaded`.
+fn reload_if_changed(db: &Db, app: &mut App, config_path: &Path, loaded: &mut Option<(i64, u64)>) {
+    let feeds = app.configured_feeds.clone();
+    // Mid-save, the last good list stays.
+    if let Some(feeds) = reread_feeds(config_path) {
+        app.set_feeds(feeds);
+    }
+    // Asked before the items are read: what is written meanwhile is read next time.
+    let version = db.version().ok();
+    if version.is_none()
+        || version != *loaded
+        || app.configured_feeds != feeds
+        || app.reload_error.is_some()
+    {
+        reload_items(db, app);
+        *loaded = version;
+    }
 }
 
 fn reload_items(db: &Db, app: &mut App) {
