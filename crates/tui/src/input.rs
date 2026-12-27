@@ -178,7 +178,11 @@ fn handle_panels_input(key: KeyEvent, app: &mut App, db: &Db) -> bool {
 /// come from third-party feeds, and the system opener hands any scheme to its registered
 /// handler (file:, smb:, ms-msdt:, …).
 fn open_selected_url(app: &mut App) {
-    let Some(url) = app.selected_item().and_then(|item| item.url.clone()) else {
+    let Some(item) = app.selected_item() else {
+        return;
+    };
+    let Some(url) = item.url.clone() else {
+        app.status_message = Some("This item has no link".to_string());
         return;
     };
     let Some(url) = web_address(&url) else {

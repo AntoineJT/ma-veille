@@ -1834,3 +1834,12 @@ fn letters_held_with_ctrl_or_alt_are_not_keys_of_the_app() {
     assert!(app.show_read && app.relative_dates);
     assert!(!app.show_help && app.feeds_window.is_none());
 }
+
+// Regression: `o` did nothing, without a word.
+#[test]
+fn opening_an_item_without_a_link_says_so() {
+    let db = db_with_titles(&["one"]);
+    let mut app = loaded_app(&db);
+    press(&mut app, &db, KeyCode::Char('o'));
+    assert_eq!(app.status_message.as_deref(), Some("This item has no link"));
+}
