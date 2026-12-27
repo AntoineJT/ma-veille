@@ -9,7 +9,7 @@
 ## Sources
 
 ### RSS / Atom feeds
-Any RSS 2.0 or Atom feed URL. Each feed has a name and can be enabled or disabled individually without removing it from the config.
+Any RSS 2.0 or Atom feed URL. Each feed has a name and can be enabled or disabled individually without removing it from the config. A feed larger than 20 MB is not read, and the daemon's log names it.
 
 Useful feed types beyond blogs:
 - GitHub releases: `https://github.com/<user>/<repo>/releases.atom`
