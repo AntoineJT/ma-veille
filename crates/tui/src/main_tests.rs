@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::*;
-use ma_veille_core::models::{Item, SourceKind};
+use ma_veille_core::models::{NewItem, SourceKind};
 
 fn reread_names(path: &Path) -> Option<Vec<String>> {
     Some(reread_feeds(path)?.into_iter().map(|f| f.name).collect())
@@ -75,8 +75,7 @@ fn the_items_are_read_again_only_after_a_change() {
     let feed = "[[feeds]]\nname = \"A\"\nurl = \"https://a.example\"\n";
     std::fs::write(&config, feed).unwrap();
     let db = Db::open_in_memory().unwrap();
-    let item = Item {
-        id: 0,
+    let item = NewItem {
         guid: "guid".to_string(),
         source_name: "A".to_string(),
         title: "one".to_string(),
@@ -84,7 +83,6 @@ fn the_items_are_read_again_only_after_a_change() {
         summary: None,
         published_at: None,
         fetched_at: chrono::Utc::now(),
-        read: false,
         kind: SourceKind::Rss,
     };
     assert_eq!(db.daemon().insert_items(&[item], "test"), 1);

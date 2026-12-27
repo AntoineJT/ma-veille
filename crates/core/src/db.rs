@@ -7,7 +7,7 @@ use rusqlite::{Connection, params};
 use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 
-use crate::models::{Item, brew_guid};
+use crate::models::{Item, NewItem, brew_guid};
 
 /// The database, as a user interface has it: everything to read, and only what the user
 /// decides to write. What fills it is apart, in [`DaemonDb`].
@@ -182,7 +182,7 @@ pub struct DaemonDb<'a>(&'a Db);
 
 impl DaemonDb<'_> {
     /// Returns true if the item was inserted, false if it already existed.
-    pub fn insert_item_if_new(&self, item: &Item) -> Result<bool> {
+    pub fn insert_item_if_new(&self, item: &NewItem) -> Result<bool> {
         let rows = self.0.conn.execute(
             // Not left to OR IGNORE alone: it uses up an id, so it writes, for each item
             // already stored.
@@ -207,7 +207,7 @@ impl DaemonDb<'_> {
     /// Inserts the items not stored yet and returns how many were. An error, logged under
     /// `[tag]`, stores none of them: a locked database or a full disk refuses them all, and
     /// the next poll or `brew update` brings them back.
-    pub fn insert_items(&self, items: &[Item], tag: &str) -> usize {
+    pub fn insert_items(&self, items: &[NewItem], tag: &str) -> usize {
         self.insert_together(items).unwrap_or_else(|e| {
             eprintln!(
                 "[{tag}] DB error, {} item(s) not stored: {e:#}",
@@ -218,7 +218,7 @@ impl DaemonDb<'_> {
     }
 
     /// In one transaction: written to disk once, rather than once per item.
-    fn insert_together(&self, items: &[Item]) -> Result<usize> {
+    fn insert_together(&self, items: &[NewItem]) -> Result<usize> {
         let tx = self.0.conn.unchecked_transaction()?;
         let mut inserted = 0;
         for item in items {

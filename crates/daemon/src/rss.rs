@@ -10,9 +10,13 @@ use tokio::sync::watch;
 use feed_rs::model::FeedType;
 use ma_veille_core::config::{Config, FeedConfig};
 use ma_veille_core::db::Db;
-use ma_veille_core::models::{Item, SourceKind};
+use ma_veille_core::models::{NewItem, SourceKind};
 
-fn feed_item_to_item(entry: &feed_rs::model::Entry, feed_type: &FeedType, feed_name: &str) -> Item {
+fn feed_item_to_item(
+    entry: &feed_rs::model::Entry,
+    feed_type: &FeedType,
+    feed_name: &str,
+) -> NewItem {
     // feed-rs says text/plain for what is plain text in Atom (`type="text"`) and JSON
     // Feed (`summary`, `content_text`), but also for every RSS 1.0 description, which
     // holds HTML in practice: only the first two are escaped.
@@ -46,8 +50,7 @@ fn feed_item_to_item(entry: &feed_rs::model::Entry, feed_type: &FeedType, feed_n
         .or(entry.updated)
         .map(|dt| dt.with_timezone(&Utc));
 
-    Item {
-        id: 0,
+    NewItem {
         guid: entry.id.clone(),
         source_name: feed_name.to_string(),
         title,
@@ -55,7 +58,6 @@ fn feed_item_to_item(entry: &feed_rs::model::Entry, feed_type: &FeedType, feed_n
         summary,
         published_at,
         fetched_at: now,
-        read: false,
         kind: SourceKind::Rss,
     }
 }
@@ -73,7 +75,7 @@ fn as_html(text: &str, plain: bool) -> String {
         .replace('\n', "<br>")
 }
 
-pub async fn poll_once(feed: &FeedConfig, client: &Client) -> Result<Vec<Item>> {
+pub async fn poll_once(feed: &FeedConfig, client: &Client) -> Result<Vec<NewItem>> {
     // The address of a private feed holds its token, and this error goes to the log.
     let bytes = download(&feed.url, client)
         .await
@@ -102,7 +104,7 @@ async fn download(url: &str, client: &Client) -> reqwest::Result<impl AsRef<[u8]
 
 /// Fetch all feeds concurrently and return all items.
 /// Does NOT touch the DB — callers insert synchronously so no &Db crosses an await.
-async fn fetch_all(feeds: &[FeedConfig], client: &Client) -> Vec<Item> {
+async fn fetch_all(feeds: &[FeedConfig], client: &Client) -> Vec<NewItem> {
     let handles: Vec<_> = feeds
         .iter()
         .map(|f| {

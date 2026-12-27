@@ -3,7 +3,7 @@
 use super::*;
 use crate::{configured_terminal_background, configured_theme, reread_feeds};
 use ma_veille_core::config::{Config, FeedConfig};
-use ma_veille_core::models::Item;
+use ma_veille_core::models::NewItem;
 use ma_veille_core::models::SourceKind;
 use ma_veille_tui::app::{AddFeedField, SidebarEntry};
 use ma_veille_tui::theme::ThemeMode;
@@ -54,10 +54,9 @@ fn type_text(app: &mut App, db: &Db, text: &str) {
 }
 
 /// An unread RSS item of source "A", fetched now: tests override the fields that
-/// matter to them (`Item { title: …, ..test_item() }`).
-fn test_item() -> Item {
-    Item {
-        id: 0,
+/// matter to them (`NewItem { title: …, ..test_item() }`).
+fn test_item() -> NewItem {
+    NewItem {
         guid: "guid".to_string(),
         source_name: "A".to_string(),
         title: "item".to_string(),
@@ -65,7 +64,6 @@ fn test_item() -> Item {
         summary: None,
         published_at: None,
         fetched_at: chrono::Utc::now(),
-        read: false,
         kind: SourceKind::Rss,
     }
 }
@@ -75,7 +73,7 @@ fn test_item() -> Item {
     clippy::disallowed_methods,
     reason = "the tests need items, which only the daemon writes"
 )]
-fn store(db: &Db, item: Item) {
+fn store(db: &Db, item: NewItem) {
     db.daemon().insert_item_if_new(&item).unwrap();
 }
 
@@ -85,7 +83,7 @@ fn db_with_titles(titles: &[&str]) -> Db {
     for (i, title) in titles.iter().enumerate() {
         store(
             &db,
-            Item {
+            NewItem {
                 guid: format!("guid-{}", i),
                 source_name: "A".to_string(),
                 title: title.to_string(),
@@ -278,7 +276,7 @@ fn a_feed_added_without_a_name_takes_its_domain() {
 #[test]
 fn enter_pressed_twice_to_add_a_feed_opens_no_article() {
     let mut s = Session::new("[[feeds]]\nname = \"A\"\nurl = \"https://a.com/rss\"\n");
-    let item = Item {
+    let item = NewItem {
         source_name: "A".to_string(),
         url: Some("https://example.com/article".to_string()),
         ..test_item()
@@ -396,7 +394,7 @@ url = "https://example.com/rss"
 fn feeds_window() -> Session {
     let mut s = Session::new(THREE_FEEDS);
     for (guid, source) in [("1", "LWN"), ("2", "LWN"), ("3", "Rust Blog")] {
-        let item = Item {
+        let item = NewItem {
             guid: guid.to_string(),
             source_name: source.to_string(),
             ..test_item()
@@ -961,7 +959,7 @@ for_sizes!(panels_show_whole_counts_and_dates, |w, h| {
         for (n, source) in ["This Week in Rust", "Lobsters"].into_iter().enumerate() {
             store(
                 &db,
-                Item {
+                NewItem {
                     guid: source.to_string(),
                     source_name: source.to_string(),
                     title: "A title long enough to fill the list whatever its width".to_string(),
@@ -1013,7 +1011,7 @@ fn db_with_long_summary(lines: usize) -> Db {
         .collect();
     store(
         &db,
-        Item {
+        NewItem {
             guid: "long".to_string(),
             source_name: "A".to_string(),
             title: "Long item".to_string(),
@@ -1109,7 +1107,7 @@ fn detail_scroll_counts_wrapped_lines() {
     let words: Vec<String> = (1..=300).map(|i| format!("w{i}")).collect();
     store(
         &db,
-        Item {
+        NewItem {
             guid: "wrapped".to_string(),
             source_name: "A".to_string(),
             title: "Wrapped item".to_string(),
@@ -1133,7 +1131,7 @@ fn detail_scroll_counts_wrapped_lines() {
 fn add_item(db: &Db, source: &str, kind: SourceKind) {
     store(
         db,
-        Item {
+        NewItem {
             guid: format!(
                 "{source}-{}",
                 chrono::Utc::now().timestamp_nanos_opt().unwrap()
@@ -1209,7 +1207,7 @@ fn db_with_urls(urls: &[&str]) -> Db {
     for (i, url) in urls.iter().enumerate() {
         store(
             &db,
-            Item {
+            NewItem {
                 guid: format!("url-{i}"),
                 source_name: "A".to_string(),
                 title: format!("item {i}"),
@@ -1635,7 +1633,7 @@ fn feed_titles_and_links_carry_no_control_characters_to_the_screen() {
     let db = Db::open_in_memory().unwrap();
     store(
         &db,
-        Item {
+        NewItem {
             guid: "evil".to_string(),
             source_name: "A".to_string(),
             title: "Evil \u{1b}]52;c;Zm9v\u{7} title \u{9b}31m".to_string(),

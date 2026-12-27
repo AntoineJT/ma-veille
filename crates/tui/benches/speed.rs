@@ -16,7 +16,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 use gungraun::prelude::*;
 use ma_veille_core::db::Db;
 use ma_veille_core::look::ThemeMode;
-use ma_veille_core::models::{Item, SourceKind};
+use ma_veille_core::models::{NewItem, SourceKind};
 use ma_veille_tui::app::{App, Reload};
 use ma_veille_tui::ui::{self, View};
 use ratatui::{Terminal, backend::TestBackend};
@@ -25,12 +25,11 @@ const ITEMS: i64 = 10_000;
 const SOURCES: i64 = 10;
 
 /// Items of several sources, one in ten about Rust.
-fn items() -> Vec<Item> {
+fn items() -> Vec<NewItem> {
     let item = |n: i64| {
         let topic = if n % 10 == 0 { "Rust" } else { "news" };
         let date = DateTime::<Utc>::UNIX_EPOCH + TimeDelta::minutes(n);
-        Item {
-            id: 0,
+        NewItem {
             guid: format!("item-{n}"),
             source_name: format!("Source {}", n % SOURCES),
             title: format!("Some {topic} worth reading, number {n}"),
@@ -38,7 +37,6 @@ fn items() -> Vec<Item> {
             summary: Some("<p>What it is about, in a <em>few</em> words.</p>".repeat(5)),
             published_at: Some(date),
             fetched_at: date,
-            read: false,
             kind: SourceKind::Rss,
         }
     };
