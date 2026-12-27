@@ -241,12 +241,15 @@ const MIN_TITLE_WIDTH: u16 = 20;
 const DATE_WIDTH: u16 = 10;
 
 fn draw_items(f: &mut Frame, app: &App, palette: &Palette, state: &mut TableState, area: Rect) {
+    let mut title = " Items ".to_string();
+    if !app.show_read {
+        title.push_str("(unread) ");
+    }
+    if app.filtering || !app.filter_text.is_empty() {
+        title.push_str(&format!(" / {} ", app.filter_text));
+    }
     let block = Block::default()
-        .title(if app.filtering || !app.filter_text.is_empty() {
-            format!(" Items  / {} ", app.filter_text)
-        } else {
-            " Items ".to_string()
-        })
+        .title(title)
         .borders(Borders::ALL)
         .border_style(border_style(app, palette, Focus::Items))
         .title_style(title_style(app, palette, Focus::Items));
