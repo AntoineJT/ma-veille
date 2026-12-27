@@ -7,6 +7,9 @@ targets = [
     "x86_64-pc-windows-msvc",
 ]
 
+# What only the tests and the benchmarks use is not in the programs.
+ignore-dev-dependencies = true
+
 # ma-veille's own crates (publish = false) are not third parties: COPYING has their license.
 private = { ignore = true }
 

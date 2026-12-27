@@ -60,6 +60,15 @@
       "groupName": "commitlint"
     },
     {
+      "description": "gungraun refuses a runner of another version than the crate: one pull request for both, and not automerged, as the benchmarks run in no required check",
+      "matchPackageNames": [
+        "gungraun",
+        "github:gungraun/gungraun"
+      ],
+      "groupName": "gungraun",
+      "automerge": false
+    },
+    {
       "description": "cargo-deny and cargo-about stay manual: a new cargo-deny can change the schema of deny.toml, and a new cargo-about the notices it writes, which the local release check must then produce the same",
       "matchManagers": [
         "mise"

@@ -22,7 +22,13 @@ serde_json.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]
+gungraun.workspace = true
 tempfile.workspace = true
+
+# Its own main: gungraun runs it, not the test harness.
+[[bench]]
+name = "speed"
+harness = false
 
 [lints]
 workspace = true
