@@ -11,7 +11,7 @@ use reqwest::{Client, Response};
 use std::time::Duration;
 use tokio::sync::watch;
 
-use feed_rs::model::FeedType;
+use feed_rs::model::{FeedType, Link};
 use ma_veille_core::config::{Config, FeedConfig};
 use ma_veille_core::db::Db;
 use ma_veille_core::models::{NewItem, SourceKind};
@@ -35,7 +35,10 @@ fn feed_item_to_item(
         .map(|t| t.content.clone())
         .unwrap_or_else(|| "(no title)".to_string());
 
-    let url = entry.links.first().map(|l| l.href.clone());
+    // Only Atom says what a link is for: "alternate" is the page of the item.
+    let is_page = |link: &&Link| matches!(link.rel.as_deref(), None | Some("alternate"));
+    let page = entry.links.iter().find(is_page).or(entry.links.first());
+    let url = page.map(|link| link.href.clone());
 
     let summary = entry.summary.as_ref();
     let content = entry.content.as_ref();

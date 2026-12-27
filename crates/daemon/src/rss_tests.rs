@@ -104,3 +104,29 @@ async fn a_feed_too_large_is_refused() {
     let error = poll_once(&feed(url), &Client::new()).await.unwrap_err();
     assert_eq!(format!("{error:#}"), "larger than 20 MB");
 }
+
+// Regression: an Atom item opened its first link, whatever that link was for.
+#[test]
+fn an_atom_item_opens_its_page() {
+    let items = entries(
+        r#"<feed xmlns="http://www.w3.org/2005/Atom"><title>F</title><id>f</id>
+            <entry><id>e1</id><title>t</title>
+            <link rel="replies" href="https://f/1/comments"/>
+            <link rel="edit" href="https://f/1/edit"/>
+            <link rel="alternate" href="https://f/1"/></entry>
+            <entry><id>e2</id><title>t</title>
+            <link rel="replies" href="https://f/2/comments"/>
+            <link href="https://f/2"/></entry>
+            <entry><id>e3</id><title>t</title>
+            <link rel="related" href="https://elsewhere/3"/></entry></feed>"#,
+    );
+    let urls: Vec<_> = items.iter().map(|item| item.url.as_deref()).collect();
+    assert_eq!(
+        urls,
+        [
+            Some("https://f/1"),
+            Some("https://f/2"),
+            Some("https://elsewhere/3") // better than nothing
+        ]
+    );
+}
