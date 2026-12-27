@@ -116,6 +116,42 @@ cd ma-veille-X.Y.Z-experimental-linux-x86_64/
 
 The daemon keeps running after you quit `ma-veille`. To stop it: `pkill -f ma-veille-daemon`. The config file goes in `~/.config/ma-veille/`, and the database in `~/.local/share/ma-veille/`.
 
+### NixOS
+
+The downloaded programs do not start on NixOS ("Could not start dynamically linked executable"). If your system's configuration is a flake, on NixOS 26.05 or later, add ma-veille to it instead:
+
+```nix
+{
+  inputs.ma-veille.url = "github:AntoineJT/ma-veille";
+
+  outputs = { nixpkgs, ma-veille, ... }: {
+    nixosConfigurations.my-computer = nixpkgs.lib.nixosSystem {
+      modules = [
+        ./configuration.nix
+        ma-veille.nixosModules.default
+        { services.ma-veille.enable = true; }
+      ];
+    };
+  };
+}
+```
+
+After `nixos-rebuild switch`, `ma-veille` is installed and its daemon runs, now and each time you log in. Its log: `journalctl --user -u ma-veille-daemon`.
+
+To update, `nix flake update ma-veille`, then `nixos-rebuild switch`. To uninstall, remove these lines, then `nixos-rebuild switch`.
+
+Without a flake, or with Nix on another Linux system, install the programs alone, and start the daemon yourself:
+
+```sh
+nix --extra-experimental-features 'nix-command flakes' profile add github:AntoineJT/ma-veille
+ma-veille-daemon 2> daemon.log &
+ma-veille
+```
+
+To update, stop the daemon with `pkill -f ma-veille-daemon`, run the first command again with `upgrade ma-veille` instead of `add` and the address, then start the daemon. To uninstall, stop it, then use `remove ma-veille`.
+
+This gives the latest commit of `main`. The config and the database are in the same folders as on [Linux](#linux), and stay there when you uninstall.
+
 ### Windows
 
 Homebrew does not exist on Windows, so only RSS feeds are collected.

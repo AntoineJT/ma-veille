@@ -21,6 +21,10 @@
     "minimumReleaseAge": null,
     "automerge": false
   },
+  "nix": {
+    "enabled": true,
+    "description": "Off by default. The weekly lock file maintenance then also moves the nixpkgs of flake.lock, whose OpenSSL and SQLite the Nix package uses"
+  },
   "customManagers": [
     {
       "description": "commitlint, run with npx by the commit-messages job and the git hook, and pinned in both: this Rust project has no package.json",

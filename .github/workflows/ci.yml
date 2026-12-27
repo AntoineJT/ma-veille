@@ -212,6 +212,21 @@ jobs:
       - name: Check that the third-party notices are up to date
         run: cargo xtask check notices
 
+  # The package of flake.nix, on a NixOS machine where a user logs in. Not required by the
+  # release.
+  test-nix:
+    runs-on: ubuntu-26.04
+    permissions: *read-only
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Nix
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Build the package and test its service
+        run: nix flake check --print-build-logs
+
   # Checks every version in Cargo.lock against OSV's malicious-packages
   # advisories (`MAL-…`): versions published to do harm, a hijacked account or
   # a typosquat, that the 7-day release age of Renovate did not keep out, or
@@ -319,6 +334,7 @@ jobs:
           ### Install
 
           - **macOS**: with [Homebrew](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/docs/installation.md#install).
+          - **NixOS**: with [its module](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/docs/installation.md#nixos).
           - **Linux** and **Windows**, experimental: download the file for your system below, extract it, and follow its \`INSTALL.txt\`.
           EOF
       - uses: actions/upload-artifact@v7
