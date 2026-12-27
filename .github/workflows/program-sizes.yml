@@ -98,7 +98,7 @@ jobs:
         run: |
           measure() {
             local version=$1
-            cargo bench --locked --bench speed -- --output-format=json > "$version.jsonl" &&
+            cargo bench --locked --bench speed -- --parallel --output-format=json > "$version.jsonl" &&
               jq -r --arg version "$version" '
                 "\($version) \(.package_dir) \(.function_name) \(.profiles[0].data.total.metrics.Ir.values.new)"
               ' "$version.jsonl" >> speed.txt
