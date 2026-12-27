@@ -3,13 +3,14 @@
 use anyhow::Result;
 use chrono::Utc;
 use directories::BaseDirs;
-use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
+use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::Deserialize;
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Duration;
 
+use crate::config_watch::changes_one_of;
 use ma_veille_core::db::Db;
 use ma_veille_core::models::{BREW_SOURCE, NewItem, SourceKind, brew_guid};
 
@@ -511,8 +512,10 @@ pub fn run_brew_watcher(db: Db) -> Result<()> {
         eprintln!("[brew] No cache directory for this user: Homebrew is not watched");
         return Ok(());
     };
-    let formula_path = cache_dir.join("formula_names.txt");
-    let cask_path = cache_dir.join("cask_names.txt");
+    let lists = [
+        cache_dir.join("formula_names.txt"),
+        cache_dir.join("cask_names.txt"),
+    ];
 
     if !cache_dir.exists() {
         eprintln!("[brew] Cache directory not found: {}", cache_dir.display());
@@ -522,8 +525,9 @@ pub fn run_brew_watcher(db: Db) -> Result<()> {
     let (tx, rx) = mpsc::channel::<notify::Result<Event>>();
     let mut watcher = RecommendedWatcher::new(tx, notify::Config::default())?;
 
-    watcher.watch(&formula_path, RecursiveMode::NonRecursive)?;
-    watcher.watch(&cask_path, RecursiveMode::NonRecursive)?;
+    // The directory rather than the lists: Homebrew moves each away before it writes the new
+    // one, and on Linux a watch follows the old file, not its name.
+    watcher.watch(&cache_dir, RecursiveMode::NonRecursive)?;
 
     // Process the current diff immediately so existing new packages are visible on startup.
     handle_update(&cache_dir, &db);
@@ -532,8 +536,7 @@ pub fn run_brew_watcher(db: Db) -> Result<()> {
 
     for event in &rx {
         match event {
-            // Only these: on Linux, reading the lists is an event too.
-            Ok(event) if matches!(event.kind, EventKind::Modify(_) | EventKind::Create(_)) => {
+            Ok(event) if changes_one_of(&event, &lists) => {
                 // One `brew update` is many events: wait for the last one.
                 while rx.recv_timeout(SETTLE).is_ok() {}
                 handle_update(&cache_dir, &db);
