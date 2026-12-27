@@ -16,19 +16,17 @@ use ma_veille_core::{
 };
 use ma_veille_tui::{
     app::{App, Reload},
-    events::{AppEvent, spawn_input_task},
+    events::next_event,
     theme::{ThemeMode, themes_readable_on},
     ui::{self, View},
 };
 use ratatui::{Terminal, backend::CrosstermBackend, style::Color};
 use std::io;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use terminal_colorsaurus::{QueryOptions, background_color};
-use tokio::sync::mpsc;
 
-#[tokio::main]
-async fn main() -> Result<()> {
+fn main() -> Result<()> {
     // Before the config and the database: --version and --help need neither.
     clap::command!("ma-veille").get_matches();
 
@@ -38,28 +36,6 @@ async fn main() -> Result<()> {
         e => e.into(),
     })?;
     let db = Db::open()?;
-
-    let (tx, mut rx) = mpsc::channel::<AppEvent>(256);
-
-    // DB poll timer: reload items periodically
-    let tx_poll = tx.clone();
-    tokio::spawn(async move {
-        let mut interval = tokio::time::interval(Duration::from_secs(5));
-        loop {
-            interval.tick().await;
-            let _ = tx_poll.send(AppEvent::DbPoll).await;
-        }
-    });
-
-    // UI tick for smooth rendering
-    let tx_tick = tx.clone();
-    tokio::spawn(async move {
-        let mut interval = tokio::time::interval(Duration::from_millis(200));
-        loop {
-            interval.tick().await;
-            let _ = tx_tick.send(AppEvent::Tick).await;
-        }
-    });
 
     // Raw mode and the alternate screen, plus a panic hook that restores both before
     // the panic message prints: without it a panic left the shell unusable.
@@ -88,17 +64,13 @@ async fn main() -> Result<()> {
     app.status_message = theme_warning.or(background_warning);
     let look_at_start = app.look.clone();
 
-    // Input task: crossterm events → channel. Not before the terminal was asked for its
-    // background: it would take the answer for key presses.
-    spawn_input_task(tx.clone());
-
     app.set_feeds(config.feeds);
 
     // Initial load
     reload_items(&db, &mut app);
 
     let view = View::new(true_color);
-    let result = run_loop(&mut terminal, view, &mut app, &mut rx, &db, &config_path).await;
+    let result = run_loop(&mut terminal, view, &mut app, &db, &config_path);
 
     let _ = terminal.show_cursor();
     ratatui::restore();
@@ -108,36 +80,37 @@ async fn main() -> Result<()> {
     result.and(saved.context("Theme not saved"))
 }
 
-async fn run_loop(
+/// How often the database and config.toml are read again.
+const RELOAD_EVERY: Duration = Duration::from_secs(5);
+/// How often the screen is drawn while nothing happens.
+const REDRAW_EVERY: Duration = Duration::from_millis(200);
+
+fn run_loop(
     terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
     mut view: View,
     app: &mut App,
-    rx: &mut mpsc::Receiver<AppEvent>,
     db: &Db,
     config_path: &Path,
 ) -> Result<()> {
+    let mut next_reload = Instant::now() + RELOAD_EVERY;
     loop {
         terminal.draw(|f| ui::draw(f, app, &mut view))?;
 
-        let Some(event) = rx.recv().await else { break };
-
-        match event {
-            AppEvent::DbPoll => {
-                // Follows config.toml edits; mid-save, the last good list stays.
-                if let Some(feeds) = reread_feeds(config_path) {
-                    app.set_feeds(feeds);
-                }
-                reload_items(db, app);
+        let before_reload = next_reload.saturating_duration_since(Instant::now());
+        if let Some(event) = next_event(before_reload.min(REDRAW_EVERY))?
+            && input::handle(event, app, db, config_path)
+        {
+            return Ok(());
+        }
+        if Instant::now() >= next_reload {
+            // Follows config.toml edits; mid-save, the last good list stays.
+            if let Some(feeds) = reread_feeds(config_path) {
+                app.set_feeds(feeds);
             }
-            AppEvent::Tick => {}
-            AppEvent::Terminal(ev) => {
-                if input::handle(ev, app, db, config_path) {
-                    break;
-                }
-            }
+            reload_items(db, app);
+            next_reload = Instant::now() + RELOAD_EVERY;
         }
     }
-    Ok(())
 }
 
 /// The theme named in config.toml, or dark with a message for the status bar when
