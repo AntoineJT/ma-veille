@@ -13,8 +13,8 @@ use ratatui::{
 };
 
 use crate::app::{
-    AddFeedField, App, CONFIRMATION_DURATION_MS, FeedRemoval, FeedsWindow, Focus,
-    HIGHLIGHT_DURATION_MS, SidebarEntry, shown_address,
+    AddFeedField, App, FeedRemoval, FeedsWindow, Focus, HIGHLIGHT_DURATION_MS, SidebarEntry,
+    shown_address,
 };
 use crate::theme::Palette;
 use ma_veille_core::models::SourceKind;
@@ -409,12 +409,7 @@ fn draw_detail(
 }
 
 fn draw_status(f: &mut Frame, app: &App, palette: &Palette, area: Rect) {
-    let confirmation = app
-        .confirmation
-        .as_ref()
-        .filter(|(_, shown)| shown.elapsed().as_millis() < CONFIRMATION_DURATION_MS)
-        .map(|(message, _)| message);
-    let keys = if let Some(message) = app.status_message.as_ref().or(confirmation) {
+    let keys = if let Some(message) = app.message() {
         format!(" {message}")
     } else if app.filtering {
         " [Enter] Confirm  [Esc] Cancel filter ".to_string()

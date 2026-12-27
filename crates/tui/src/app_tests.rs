@@ -72,10 +72,7 @@ fn a_reload_part_that_fails_keeps_the_current_value_and_says_why() {
     failed.items = Err("Could not load items: disk I/O error".into());
     app.apply_reload(failed);
     assert_eq!(app.items.len(), 1, "the items already shown were dropped");
-    assert_eq!(
-        app.status_message.as_deref(),
-        Some("Could not load items: disk I/O error")
-    );
+    assert_eq!(app.message(), Some("Could not load items: disk I/O error"));
 }
 
 // Regression: the selection was a row number. An item arriving just before `r` marked
@@ -606,4 +603,25 @@ fn toggling_the_terminal_background_acts_on_the_current_theme_and_says_so() {
     assert!(app.uses_terminal_background(), "still chosen for dark");
     app.toggle_terminal_background();
     assert!(!app.uses_terminal_background());
+}
+
+// Regression: the error of one reload stayed in the status bar once the next ones worked.
+#[test]
+fn a_reload_error_goes_away_when_a_reload_works() {
+    let items = vec![item(1, "A", "one", false)];
+    let mut app = reloaded(items.clone());
+    let mut failed = reload_of(items.clone());
+    failed.counts = Err("Could not count items: disk I/O error".into());
+    app.apply_reload(failed);
+    assert_eq!(app.message(), Some("Could not count items: disk I/O error"));
+    app.apply_reload(reload_of(items));
+    assert_eq!(app.message(), None);
+}
+
+#[test]
+fn a_reload_that_works_leaves_the_message_of_the_last_key() {
+    let mut app = reloaded(vec![]);
+    app.status_message = Some("Read state not saved: locked".into());
+    app.apply_reload(reload_of(vec![]));
+    assert_eq!(app.message(), Some("Read state not saved: locked"));
 }
