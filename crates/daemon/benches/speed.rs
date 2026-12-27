@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! How much work the daemon does to read Homebrew's catalogue, at each `brew update`. See
-//! `crates/tui/benches/speed.rs`.
+//! How much work the daemon does at each `brew update` and each time it fetches the feeds.
+//! See `crates/tui/benches/speed.rs`.
 
 #![expect(clippy::unwrap_used, reason = "a benchmark that fails is a panic")]
 #![expect(clippy::disallowed_methods, reason = "gungraun reads its own options")]
 
+use chrono::DateTime;
 use gungraun::prelude::*;
+use ma_veille_core::db::Db;
+use ma_veille_core::models::{Item, SourceKind};
 use serde_json::{Map, Value, json};
 use tempfile::TempDir;
 
@@ -54,5 +57,35 @@ fn read_the_homebrew_catalogue(folder: TempDir) -> (TempDir, brew::BrewMetadata)
     (folder, metadata)
 }
 
-library_benchmark_group!(name = daemon, benchmarks = read_the_homebrew_catalogue);
+/// A database of 10,000 items, and the 1,000 of them that the feeds still list.
+fn known_items() -> (Db, Vec<Item>) {
+    let item = |n: i64| Item {
+        id: 0,
+        guid: format!("item-{n}"),
+        source_name: format!("Source {}", n % 10),
+        title: format!("Some news worth reading, number {n}"),
+        url: Some(format!("https://example.com/{n}")),
+        summary: Some("<p>What it is about, in a <em>few</em> words.</p>".repeat(5)),
+        published_at: DateTime::from_timestamp(n * 60, 0),
+        fetched_at: DateTime::UNIX_EPOCH,
+        read: false,
+        kind: SourceKind::Rss,
+    };
+    let mut items: Vec<Item> = (0..10_000).map(item).collect();
+    let db = Db::open_in_memory().unwrap();
+    assert_eq!(db.daemon().insert_items(&items, "bench"), 10_000);
+    (db, items.split_off(9_000))
+}
+
+#[library_benchmark]
+#[bench::items(setup = known_items)]
+fn store_1000_known_items((db, items): (Db, Vec<Item>)) -> (Db, Vec<Item>) {
+    assert_eq!(db.daemon().insert_items(&items, "bench"), 0);
+    (db, items)
+}
+
+library_benchmark_group!(
+    name = daemon,
+    benchmarks = [read_the_homebrew_catalogue, store_1000_known_items]
+);
 main!(library_benchmark_groups = daemon);
