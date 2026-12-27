@@ -20,6 +20,8 @@ See `config.toml.example` at the repo root for a ready-to-copy template.
 |-----|------|---------|-------------|
 | `enabled` | boolean | `true` | Whether the Homebrew watcher is active |
 
+If you moved Homebrew's cache with the `HOMEBREW_CACHE` environment variable, start the daemon with the same variable: `brew services` does not pass it on.
+
 ## `[[feeds]]`
 
 Repeat this section for each RSS/Atom feed. Feeds can also be added, removed and paused from the TUI (`f`), which keeps the comments of the file.

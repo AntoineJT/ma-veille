@@ -206,20 +206,26 @@ fn start_daemon(home: &Path) -> Daemon {
 }
 
 fn start_daemon_with(home: &Path, options: &[&str]) -> Daemon {
-    Daemon(
-        Command::new(env!("CARGO_BIN_EXE_ma-veille-daemon"))
-            .args(options)
-            .env("HOME", home)
-            // On Linux these would place the config, the database and the cache
-            // outside the temporary HOME (a CI runner sets XDG_CONFIG_HOME).
-            .env_remove("XDG_CONFIG_HOME")
-            .env_remove("XDG_DATA_HOME")
-            .env_remove("XDG_CACHE_HOME")
-            .stdout(Stdio::null())
-            .stderr(Stdio::piped())
-            .spawn()
-            .expect("spawn daemon"),
-    )
+    start(daemon_command(home).args(options))
+}
+
+fn start(command: &mut Command) -> Daemon {
+    Daemon(command.spawn().expect("spawn daemon"))
+}
+
+fn daemon_command(home: &Path) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_ma-veille-daemon"));
+    command
+        .env("HOME", home)
+        // On Linux these would place the config, the database and the cache
+        // outside the temporary HOME (a CI runner sets XDG_CONFIG_HOME).
+        .env_remove("XDG_CONFIG_HOME")
+        .env_remove("XDG_DATA_HOME")
+        .env_remove("XDG_CACHE_HOME")
+        .env_remove("HOMEBREW_CACHE")
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    command
 }
 
 fn feed_entry(port: u16) -> String {
@@ -801,6 +807,24 @@ fn a_list_that_homebrew_replaces_is_still_followed() {
         // What the rename itself wakes up, once the new list is there.
         while log.recv_timeout(Duration::from_secs(1)).is_ok() {}
     }
+}
+
+// Regression: a cache moved with `HOMEBREW_CACHE` was looked for in its usual place.
+#[test]
+#[cfg(unix)]
+fn the_cache_is_followed_where_homebrew_cache_says() {
+    let home = home_with_config("[app]\npoll_interval_secs = 3600\n\n[brew]\nenabled = true\n");
+    let moved = home.path().join("elsewhere");
+    std::fs::create_dir_all(moved.join("api")).unwrap();
+    let mut daemon = start(daemon_command(home.path()).env("HOMEBREW_CACHE", &moved));
+    let first_line = daemon
+        .watch_stderr_for("[brew] ")
+        .recv_timeout(STARTUP_TIMEOUT)
+        .expect("nothing said about Homebrew");
+    assert!(
+        !first_line.contains("not found"),
+        "looked elsewhere: {first_line}"
+    );
 }
 
 /// Regression: `poll_interval_secs = 0` was taken as is, and `sleep(0)` returns at
