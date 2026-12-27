@@ -701,6 +701,47 @@ fn rss_keeps_polling_after_the_brew_watcher_stops() {
     );
 }
 
+/// Regression: each file event of a `brew update` was a whole update: the lists compared, the
+/// metadata read and the descriptions refreshed, some fifteen times in a row.
+#[test]
+#[cfg(unix)]
+fn one_brew_update_is_handled_once() {
+    let home = home_with_config("[app]\npoll_interval_secs = 3600\n\n[brew]\nenabled = true\n");
+    fake_brew_cache(home.path());
+    let list = |kind: &str| brew_api_dir(home.path()).join(format!("{kind}_names.txt"));
+    std::fs::write(list("formula"), "git\n").unwrap();
+    std::fs::write(list("cask"), "warp\n").unwrap();
+
+    let mut daemon = start_daemon(home.path());
+    let brew_log = daemon.watch_stderr_for("[brew]");
+    while !brew_log
+        .recv_timeout(STARTUP_TIMEOUT)
+        .expect("brew watcher never started")
+        .contains("Watching")
+    {}
+    // macOS may still report the files written before the start.
+    while brew_log.recv_timeout(Duration::from_secs(2)).is_ok() {}
+
+    let mut formulae = "git\n".to_string();
+    for name in ["mise", "ripgrep", "uv"] {
+        formulae.push_str(&format!("{name}\n"));
+        std::fs::write(list("formula"), &formulae).unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    std::fs::write(list("cask"), "warp\nzed\n").unwrap();
+
+    let mut logged = Vec::new();
+    while let Ok(line) = brew_log.recv_timeout(Duration::from_secs(3)) {
+        logged.push(line);
+    }
+    // The cache holds no metadata, which each update says once.
+    let (updates, others): (Vec<_>, Vec<_>) = logged
+        .iter()
+        .partition(|line| line.contains("No package metadata"));
+    assert_eq!(updates.len(), 1, "{logged:?}");
+    assert_eq!(others, ["[brew] 4 new package(s) detected"]);
+}
+
 /// Regression: `poll_interval_secs = 0` was taken as is, and `sleep(0)` returns at
 /// once: the daemon fetched every feed in a tight loop, hammering the servers.
 #[test]

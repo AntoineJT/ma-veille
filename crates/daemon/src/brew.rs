@@ -523,15 +523,15 @@ pub fn run_brew_watcher(db: Db) -> Result<()> {
 
     eprintln!("[brew] Watching {} for updates", cache_dir.display());
 
-    for event_result in rx {
-        match event_result {
-            Ok(event) => {
-                if matches!(event.kind, EventKind::Modify(_) | EventKind::Create(_)) {
-                    // Debounce: both files update together; a short sleep lets both settle
-                    std::thread::sleep(Duration::from_millis(200));
-                    handle_update(&cache_dir, &db);
-                }
+    for event in &rx {
+        match event {
+            // Only these: on Linux, reading the lists is an event too.
+            Ok(event) if matches!(event.kind, EventKind::Modify(_) | EventKind::Create(_)) => {
+                // One `brew update` is many events: wait for the last one.
+                while rx.recv_timeout(SETTLE).is_ok() {}
+                handle_update(&cache_dir, &db);
             }
+            Ok(_) => {}
             Err(e) => eprintln!("[brew] Watch error: {}", e),
         }
     }

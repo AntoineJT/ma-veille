@@ -80,7 +80,7 @@ sequenceDiagram
     You->>Homebrew: brew update
     Homebrew->>Homebrew: rewrites its lists of package names
     Homebrew-->>Daemon: file change notification
-    Daemon->>Daemon: waits 200 ms for both lists to settle
+    Daemon->>Daemon: waits for the lists to stop changing
     Daemon->>DB: compares the lists with the names already seen
     Daemon->>Homebrew: reads the cached metadata (no network)
     Daemon->>DB: stores the new packages and their names
