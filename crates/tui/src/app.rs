@@ -598,6 +598,12 @@ impl App {
             // The selected source is gone: stay on the same row, within the list.
             None => self.source_row.min(self.sidebar_entries.len() - 1),
         };
+        if matches!(
+            self.sidebar_entries[self.source_row],
+            SidebarEntry::Header(_)
+        ) {
+            self.prev_source();
+        }
         // A filter on a source no longer listed would show an empty list.
         if self
             .source_filter

@@ -625,3 +625,22 @@ fn a_reload_that_works_leaves_the_message_of_the_last_key() {
     app.apply_reload(reload_of(vec![]));
     assert_eq!(app.message(), Some("Read state not saved: locked"));
 }
+
+// Regression: with its source gone, the cursor could land on a section header.
+#[test]
+fn the_sidebar_cursor_never_rests_on_a_section_header() {
+    let mut brew = item(2, "Homebrew", "New formula: uv", false);
+    brew.kind = SourceKind::Brew;
+    let mut app = reloaded(vec![
+        item(1, "A", "one", false),
+        item(3, "B", "two", false),
+        brew.clone(),
+    ]);
+    select_sidebar(&mut app, "B");
+    app.apply_reload(reload_of(vec![item(1, "A", "one", false), brew]));
+    assert!(
+        !matches!(app.sidebar_entries[app.source_row], SidebarEntry::Header(_)),
+        "{:?}",
+        app.source_row
+    );
+}
