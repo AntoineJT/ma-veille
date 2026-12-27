@@ -12,10 +12,7 @@ use ratatui::{
     },
 };
 
-use crate::app::{
-    AddFeedField, App, FeedRemoval, FeedsWindow, Focus, HIGHLIGHT_DURATION_MS, SidebarEntry,
-    shown_address,
-};
+use crate::app::{AddFeedField, App, FeedRemoval, FeedsWindow, Focus, SidebarEntry, shown_address};
 use crate::theme::Palette;
 use ma_veille_core::models::SourceKind;
 
@@ -156,16 +153,11 @@ fn draw_sources(f: &mut Frame, app: &App, palette: &Palette, state: &mut ListSta
         .fg(palette.unread_dot)
         .add_modifier(Modifier::BOLD);
 
-    let is_highlighted = |name: &str| -> bool {
-        app.highlight_sources
-            .get(name)
-            .is_some_and(|t| t.elapsed().as_millis() < HIGHLIGHT_DURATION_MS)
-    };
     let is_active = |name: &str| -> bool { app.source_filter.as_deref() == Some(name) };
 
     // Priority: new-items highlight > active filter > hidden > default
     let source_style = |name: &str, default: Style| -> Style {
-        if is_highlighted(name) {
+        if app.is_highlighted(name) {
             highlight_style
         } else if is_active(name) {
             active_style

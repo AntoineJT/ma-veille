@@ -644,3 +644,17 @@ fn the_sidebar_cursor_never_rests_on_a_section_header() {
         app.source_row
     );
 }
+
+#[test]
+fn the_screen_fades_while_a_highlight_or_a_confirmation_shows() {
+    let mut app = reloaded(vec![item(1, "A", "one", false)]);
+    assert!(!app.fades());
+    app.confirm("A paused".to_string());
+    assert!(app.fades());
+    app.confirmation = None;
+    app.apply_reload(reload_of(vec![item(2, "A", "two", false)]));
+    assert!(app.fades());
+    let long_ago = Instant::now() - std::time::Duration::from_secs(2);
+    app.highlight_sources.insert("A".to_string(), long_ago);
+    assert!(!app.fades());
+}
