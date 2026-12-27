@@ -28,6 +28,10 @@ pub fn handle(ev: Event, app: &mut App, db: &Db, config_path: &Path) -> bool {
         return true;
     }
 
+    if matches!(key.code, KeyCode::Char(_)) && !is_text(key.modifiers) {
+        return false;
+    }
+
     // The Add Feed modal opens over the Feeds window.
     if app.show_help {
         handle_help_input(key, app);
@@ -74,7 +78,7 @@ fn handle_filter_input(key: KeyEvent, app: &mut App) {
                 text.pop();
             });
         }
-        KeyCode::Char(c) if is_text(key.modifiers) => {
+        KeyCode::Char(c) => {
             app.edit_filter(|text| text.push(c));
         }
         _ => {}
@@ -83,12 +87,8 @@ fn handle_filter_input(key: KeyEvent, app: &mut App) {
 
 /// The keys of the three panels; `true` when the key quits.
 fn handle_panels_input(key: KeyEvent, app: &mut App, db: &Db) -> bool {
-    // Quit
-    if key.code == KeyCode::Char('q') && key.modifiers.is_empty() {
-        return true;
-    }
-
     match key.code {
+        KeyCode::Char('q') => return true,
         KeyCode::Tab => {
             app.focus = match app.focus {
                 Focus::Sources => Focus::Items,
@@ -310,7 +310,7 @@ fn handle_add_feed_input(key: KeyEvent, app: &mut App, db: &Db, config_path: &Pa
             app.add_feed.active_input_mut().pop();
             app.add_feed.error = None;
         }
-        KeyCode::Char(c) if is_text(key.modifiers) => {
+        KeyCode::Char(c) => {
             app.add_feed.active_input_mut().push(c);
             app.add_feed.error = None;
         }
