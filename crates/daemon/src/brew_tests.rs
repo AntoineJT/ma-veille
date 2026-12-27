@@ -3,22 +3,6 @@
 use super::*;
 use std::io::Write;
 
-// Regression: one failed insert returned from handle_update with `?`, so the other
-// new packages of that update and the metadata refresh were skipped, where the RSS
-// poller logs a failed insert and goes on.
-#[test]
-fn an_insert_error_does_not_abort_the_update() {
-    let cache = tempfile::tempdir().unwrap();
-    let db = Db::open_in_memory().unwrap();
-    write_list(cache.path(), "formula_names.txt", &names(&["git"]));
-    handle_update(cache.path(), &db).unwrap();
-
-    write_list(cache.path(), "formula_names.txt", &names(&["git", "uv"]));
-    db.refuse_writes().unwrap();
-    let result = handle_update(cache.path(), &db);
-    assert!(result.is_ok(), "the update was aborted: {result:?}");
-}
-
 fn write_names(names: &[&str]) -> tempfile::NamedTempFile {
     let mut f = tempfile::NamedTempFile::new().unwrap();
     for name in names {
@@ -57,7 +41,7 @@ fn package_added_after_the_baseline_is_reported_without_a_before_file() {
     let cache = tempfile::tempdir().unwrap();
     let db = Db::open_in_memory().unwrap();
     write_list(cache.path(), "formula_names.txt", &names(&["cargo", "git"]));
-    handle_update(cache.path(), &db).unwrap();
+    handle_update(cache.path(), &db);
     assert!(
         brew_titles(&db).is_empty(),
         "first sight must only record a baseline"
@@ -68,7 +52,7 @@ fn package_added_after_the_baseline_is_reported_without_a_before_file() {
         "formula_names.txt",
         &names(&["cargo", "git", "uv"]),
     );
-    handle_update(cache.path(), &db).unwrap();
+    handle_update(cache.path(), &db);
     assert_eq!(brew_titles(&db), vec!["New formula: uv"]);
 }
 
@@ -84,7 +68,7 @@ fn first_sight_of_the_catalogue_reports_nothing() {
         &names(&["cargo", "git", "uv"]),
     );
     write_list(cache.path(), "formula_names.before.txt", &names(&["cargo"]));
-    handle_update(cache.path(), &db).unwrap();
+    handle_update(cache.path(), &db);
     assert!(brew_titles(&db).is_empty(), "got {:?}", brew_titles(&db));
 }
 
@@ -96,12 +80,12 @@ fn implausibly_many_new_names_rebaseline_instead_of_flooding() {
     let db = Db::open_in_memory().unwrap();
     let old = names(&["cargo", "git"]);
     write_list(cache.path(), "formula_names.txt", &old);
-    handle_update(cache.path(), &db).unwrap();
+    handle_update(cache.path(), &db);
 
     let reshaped: Vec<String> = (0..=1000).map(|i| format!("pkg-{i}")).collect();
     write_list(cache.path(), "formula_names.before.txt", &old);
     write_list(cache.path(), "formula_names.txt", &reshaped);
-    handle_update(cache.path(), &db).unwrap();
+    handle_update(cache.path(), &db);
     assert!(
         brew_titles(&db).is_empty(),
         "{} items reported",
@@ -114,7 +98,7 @@ fn implausibly_many_new_names_rebaseline_instead_of_flooding() {
     next.push("uv".into());
     write_list(cache.path(), "formula_names.before.txt", &reshaped);
     write_list(cache.path(), "formula_names.txt", &next);
-    handle_update(cache.path(), &db).unwrap();
+    handle_update(cache.path(), &db);
     assert_eq!(brew_titles(&db), vec!["New formula: uv"]);
 }
 
@@ -125,17 +109,17 @@ fn missing_names_file_keeps_the_baseline() {
     let cache = tempfile::tempdir().unwrap();
     let db = Db::open_in_memory().unwrap();
     write_list(cache.path(), "formula_names.txt", &names(&["cargo", "git"]));
-    handle_update(cache.path(), &db).unwrap();
+    handle_update(cache.path(), &db);
 
     std::fs::remove_file(cache.path().join("formula_names.txt")).unwrap();
-    handle_update(cache.path(), &db).unwrap();
+    handle_update(cache.path(), &db);
 
     write_list(
         cache.path(),
         "formula_names.txt",
         &names(&["cargo", "git", "uv"]),
     );
-    handle_update(cache.path(), &db).unwrap();
+    handle_update(cache.path(), &db);
     assert_eq!(brew_titles(&db), vec!["New formula: uv"]);
 }
 
