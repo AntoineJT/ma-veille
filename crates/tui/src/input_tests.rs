@@ -1819,3 +1819,18 @@ fn g_goes_to_the_top_and_bottom_of_the_panel_in_focus() {
     press(&mut app, &db, KeyCode::Char('g'));
     assert_eq!(app.detail_scroll, 0);
 }
+
+// Regression: Ctrl+R marked an item read, Ctrl+U hid the read ones.
+#[test]
+fn letters_held_with_ctrl_or_alt_are_not_keys_of_the_app() {
+    let db = db_with_titles(&["one"]);
+    let mut app = loaded_app(&db);
+    for modifier in [KeyModifiers::CONTROL, KeyModifiers::ALT] {
+        for key in ['r', 'u', 'd', '?', 'f', 'q'] {
+            assert!(!press_with(&mut app, &db, KeyCode::Char(key), modifier));
+        }
+    }
+    assert!(!app.items[0].read);
+    assert!(app.show_read && app.relative_dates);
+    assert!(!app.show_help && app.feeds_window.is_none());
+}
