@@ -31,11 +31,11 @@ Three-panel layout:
 ┌─ Sources ──────┬─ Items ───────────────────────────────┬─ Detail ──────────────────┐
 │ ► All (5/12)   │ ● This Week in Rust     2h ago        │ Title: ...                │
 │                │   Announcing Rust 1.82  yesterday     │ Source: ...               │
-│ ─ Feeds ─────  │                                       │ Date: ...                 │
-│   This Week... │ ● Homebrew              3h ago        │ URL: ...                  │
-│ · The Register │   New formula: uv                     │                           │
-│                │                                       │ Description text...       │
-│ ─ Built-in ──  │                                       │                           │
+│ ─ Feeds ─────  │                                       │ Published: ...            │
+│   This Week... │ ● Homebrew              3h ago        │ Fetched: ...              │
+│ · The Register │   New formula: uv                     │ URL: ...                  │
+│                │                                       │                           │
+│ ─ Built-in ──  │                                       │ Description text...       │
 │ ⌘ Homebrew     │                                       │                           │
 └────────────────┴───────────────────────────────────────┴───────────────────────────┘
 ```
@@ -68,11 +68,11 @@ The `All` entry follows the same active/default logic: it shows the active style
 
 Shows items from the active source filter (or all visible sources if none). Unread items are displayed in bold with a colored dot. Read items are dimmed. Homebrew items use the brew accent color for the source name column. When the terminal is narrow, the source names give way to the titles, down to no column at all: the Detail panel names the source of the selected item.
 
-Dates can be shown as relative ("just now", "45m ago", "3h ago", "yesterday", "5d ago") or absolute (`YYYY-MM-DD`). Dates older than 7 days always show as absolute.
+Dates can be shown as relative ("just now", "45m ago", "3h ago", "yesterday", "5d ago") or absolute (`YYYY-MM-DD`). Dates older than 7 days always show as absolute. They are those of the fetch: an article published long ago but just fetched comes first.
 
 ### Detail panel
 
-Shows full metadata for the selected item: title, source type (RSS / Homebrew), date, URL, and summary. The panel is scrollable with `j`/`k` when it has focus.
+Shows full metadata for the selected item: title, source type (RSS / Homebrew), when it was published (if the feed says so) and fetched, URL, and summary. The panel is scrollable with `j`/`k` when it has focus.
 
 For Homebrew items, the summary contains: description, version, license (formulas only), homepage, and dependencies (formulas only).
 
