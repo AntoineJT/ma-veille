@@ -464,7 +464,9 @@ fn make_brew_items(names: Vec<String>, subkind: &str, meta: &HashMap<String, Str
         .collect()
 }
 
-fn handle_update(cache_dir: &Path, db: &Db) -> Result<()> {
+/// Stores the new packages and refreshes the descriptions of the others. A step that fails
+/// is logged, and the next ones still run.
+fn handle_update(cache_dir: &Path, db: &Db) {
     let new_formulae = new_names(cache_dir, db, "formula");
     let new_casks = new_names(cache_dir, db, "cask");
 
@@ -477,8 +479,6 @@ fn handle_update(cache_dir: &Path, db: &Db) -> Result<()> {
         .chain(make_brew_items(new_casks.clone(), "cask", &meta.casks))
         .collect();
 
-    // A failed insert is logged and skipped: it must not drop the rest of this update
-    // nor its metadata refresh.
     let inserted = db.daemon().insert_items(&all_items, "brew");
     if inserted > 0 {
         eprintln!("[brew] {} new package(s) detected", inserted);
@@ -497,8 +497,6 @@ fn handle_update(cache_dir: &Path, db: &Db) -> Result<()> {
     {
         eprintln!("[brew] Error refreshing metadata: {:#}", e);
     }
-
-    Ok(())
 }
 
 pub fn run_brew_watcher(db: Db) -> Result<()> {
@@ -521,9 +519,7 @@ pub fn run_brew_watcher(db: Db) -> Result<()> {
     watcher.watch(&cask_path, RecursiveMode::NonRecursive)?;
 
     // Process the current diff immediately so existing new packages are visible on startup.
-    if let Err(e) = handle_update(&cache_dir, &db) {
-        eprintln!("[brew] Error on initial diff: {:#}", e);
-    }
+    handle_update(&cache_dir, &db);
 
     eprintln!("[brew] Watching {} for updates", cache_dir.display());
 
@@ -533,9 +529,7 @@ pub fn run_brew_watcher(db: Db) -> Result<()> {
                 if matches!(event.kind, EventKind::Modify(_) | EventKind::Create(_)) {
                     // Debounce: both files update together; a short sleep lets both settle
                     std::thread::sleep(Duration::from_millis(200));
-                    if let Err(e) = handle_update(&cache_dir, &db) {
-                        eprintln!("[brew] Error processing update: {:#}", e);
-                    }
+                    handle_update(&cache_dir, &db);
                 }
             }
             Err(e) => eprintln!("[brew] Watch error: {}", e),
