@@ -14,7 +14,7 @@ use ma_veille_core::models::{BREW_SOURCE, Item, SourceKind};
 /// How long a sidebar source stays highlighted after receiving new items (ms).
 pub const HIGHLIGHT_DURATION_MS: u128 = 1500;
 /// How long the status bar confirms a key press before it lists the keys again.
-pub const CONFIRMATION_DURATION_MS: u128 = 2000;
+const CONFIRMATION_DURATION_MS: u128 = 2000;
 
 #[derive(Debug, Clone)]
 /// What a reload reads from the database, as plain data. Each part is read on its own:
@@ -121,6 +121,7 @@ pub struct App {
     pub show_help: bool,
     /// One-off explanation shown in the status bar until the next key press
     pub status_message: Option<String>,
+    reload_error: Option<String>,
     /// What the last key press did and when, shown in the status bar for a moment, unlike
     /// a `status_message`, which must be read
     pub confirmation: Option<(String, Instant)>,
@@ -266,6 +267,7 @@ impl App {
             configured_feeds: None,
             show_help: false,
             status_message: None,
+            reload_error: None,
             confirmation: None,
             help_scroll: 0,
             add_feed: AddFeedState::default(),
@@ -534,17 +536,32 @@ impl App {
         }
     }
 
+    /// What the status bar says instead of listing the keys.
+    pub fn message(&self) -> Option<&str> {
+        let confirmation = self
+            .confirmation
+            .as_ref()
+            .filter(|(_, shown)| shown.elapsed().as_millis() < CONFIRMATION_DURATION_MS)
+            .map(|(message, _)| message);
+        self.status_message
+            .as_ref()
+            .or(confirmation)
+            .or(self.reload_error.as_ref())
+            .map(String::as_str)
+    }
+
     /// Takes in what a reload read from the database. A part that could not be read
-    /// leaves the current value, and its error goes to the status bar.
+    /// leaves the current value, and its error goes to the status bar until a reload works.
     pub fn apply_reload(&mut self, reload: Reload) {
         let selected = self.selected_id();
+        self.reload_error = None;
         match reload.items {
             Ok(items) => self.items = items,
-            Err(e) => self.status_message = Some(e),
+            Err(e) => self.reload_error = Some(e),
         }
         match reload.counts {
             Ok(counts) => self.source_counts = counts,
-            Err(e) => self.status_message = Some(e),
+            Err(e) => self.reload_error = Some(e),
         }
         // Highlight sources that gained new items (skipped on first load). Before hiding
         // removed feeds: a feed added back to the config brings old items, not new ones.
@@ -560,7 +577,7 @@ impl App {
             .retain(|_, t| t.elapsed().as_millis() < HIGHLIGHT_DURATION_MS);
         match reload.sources {
             Ok((rss, builtins)) => self.apply_sources(rss, builtins),
-            Err(e) => self.status_message = Some(e),
+            Err(e) => self.reload_error = Some(e),
         }
         self.select_again(selected);
     }
