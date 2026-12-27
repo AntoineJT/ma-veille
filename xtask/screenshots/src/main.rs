@@ -23,7 +23,7 @@ use std::path::PathBuf;
 
 use chrono::{TimeZone, Utc};
 use ma_veille_core::db::Db;
-use ma_veille_core::models::{Item, SourceKind};
+use ma_veille_core::models::{NewItem, SourceKind};
 use ma_veille_tui::app::{App, Reload};
 use ma_veille_tui::theme::ThemeMode;
 use ma_veille_tui::ui::{self, View};
@@ -81,7 +81,7 @@ fn sample_db() -> Db {
                 url: &str,
                 summary: &str,
                 day,
-                hour| Item {
+                hour| NewItem {
         guid: guid.into(),
         source_name: source.into(),
         title: title.into(),
@@ -90,8 +90,6 @@ fn sample_db() -> Db {
         published_at: Some(at(day, hour)),
         fetched_at: at(day, hour),
         kind,
-        id: 0,
-        read: false,
     };
     let items = [
         item(

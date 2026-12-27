@@ -46,6 +46,20 @@ pub struct Item {
     pub kind: SourceKind,
 }
 
+/// An item to store: the database numbers it, and it starts unread.
+#[derive(Debug)]
+pub struct NewItem {
+    /// See [`Item::guid`].
+    pub guid: String,
+    pub source_name: String,
+    pub title: String,
+    pub url: Option<String>,
+    pub summary: Option<String>,
+    pub published_at: Option<DateTime<Utc>>,
+    pub fetched_at: DateTime<Utc>,
+    pub kind: SourceKind,
+}
+
 /// The guid of a Homebrew item: `brew:<formula|cask>:<name>`. Inserting and refreshing
 /// items both rely on it, so it is written in one place.
 pub fn brew_guid(subkind: &str, name: &str) -> String {

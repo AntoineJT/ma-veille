@@ -9,7 +9,7 @@
 use chrono::DateTime;
 use gungraun::prelude::*;
 use ma_veille_core::db::Db;
-use ma_veille_core::models::{Item, SourceKind};
+use ma_veille_core::models::{NewItem, SourceKind};
 use serde_json::{Map, Value, json};
 use tempfile::TempDir;
 
@@ -58,9 +58,8 @@ fn read_the_homebrew_catalogue(folder: TempDir) -> (TempDir, brew::BrewMetadata)
 }
 
 /// A database of 10,000 items, and the 1,000 of them that the feeds still list.
-fn known_items() -> (Db, Vec<Item>) {
-    let item = |n: i64| Item {
-        id: 0,
+fn known_items() -> (Db, Vec<NewItem>) {
+    let item = |n: i64| NewItem {
         guid: format!("item-{n}"),
         source_name: format!("Source {}", n % 10),
         title: format!("Some news worth reading, number {n}"),
@@ -68,10 +67,9 @@ fn known_items() -> (Db, Vec<Item>) {
         summary: Some("<p>What it is about, in a <em>few</em> words.</p>".repeat(5)),
         published_at: DateTime::from_timestamp(n * 60, 0),
         fetched_at: DateTime::UNIX_EPOCH,
-        read: false,
         kind: SourceKind::Rss,
     };
-    let mut items: Vec<Item> = (0..10_000).map(item).collect();
+    let mut items: Vec<NewItem> = (0..10_000).map(item).collect();
     let db = Db::open_in_memory().unwrap();
     assert_eq!(db.daemon().insert_items(&items, "bench"), 10_000);
     (db, items.split_off(9_000))
@@ -79,7 +77,7 @@ fn known_items() -> (Db, Vec<Item>) {
 
 #[library_benchmark]
 #[bench::items(setup = known_items)]
-fn store_1000_known_items((db, items): (Db, Vec<Item>)) -> (Db, Vec<Item>) {
+fn store_1000_known_items((db, items): (Db, Vec<NewItem>)) -> (Db, Vec<NewItem>) {
     assert_eq!(db.daemon().insert_items(&items, "bench"), 0);
     (db, items)
 }

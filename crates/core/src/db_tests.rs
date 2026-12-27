@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::*;
-use crate::models::{Item, SourceKind};
+use crate::models::{NewItem, SourceKind};
 use chrono::Utc;
 use std::time::{Duration, Instant};
 
-fn item(guid: &str, source: &str, kind: SourceKind) -> Item {
-    Item {
-        id: 0,
+fn item(guid: &str, source: &str, kind: SourceKind) -> NewItem {
+    NewItem {
         guid: guid.to_string(),
         source_name: source.to_string(),
         title: format!("Title {}", guid),
@@ -15,7 +14,6 @@ fn item(guid: &str, source: &str, kind: SourceKind) -> Item {
         summary: None,
         published_at: None,
         fetched_at: Utc::now(),
-        read: false,
         kind,
     }
 }
@@ -89,7 +87,7 @@ fn a_locked_database_is_waited_for_once() {
     let db = Db { conn: open() };
     db.init_schema().unwrap();
     db.conn.busy_timeout(WAIT).unwrap();
-    let items: Vec<Item> = (0..20)
+    let items: Vec<NewItem> = (0..20)
         .map(|n| item(&format!("item-{n}"), "Feed", SourceKind::Rss))
         .collect();
 

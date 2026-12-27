@@ -2,7 +2,7 @@
 
 use super::*;
 
-fn entries(feed: &str) -> Vec<Item> {
+fn entries(feed: &str) -> Vec<NewItem> {
     let parsed = feed_rs::parser::parse(feed.as_bytes()).unwrap();
     parsed
         .entries

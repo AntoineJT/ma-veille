@@ -11,7 +11,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use ma_veille_core::db::Db;
-use ma_veille_core::models::{BREW_SOURCE, Item, SourceKind, brew_guid};
+use ma_veille_core::models::{BREW_SOURCE, NewItem, SourceKind, brew_guid};
 
 /// Homebrew's API cache, or `None` when the system gives this user no home directory.
 pub fn brew_cache_dir() -> Option<PathBuf> {
@@ -445,12 +445,15 @@ fn find_new_names(cache_dir: &Path, db: &Db, subkind: &str) -> Result<Vec<String
     }
 }
 
-fn make_brew_items(names: &[String], subkind: &str, meta: &HashMap<String, String>) -> Vec<Item> {
+fn make_brew_items(
+    names: &[String],
+    subkind: &str,
+    meta: &HashMap<String, String>,
+) -> Vec<NewItem> {
     let now = Utc::now();
     names
         .iter()
-        .map(|name| Item {
-            id: 0,
+        .map(|name| NewItem {
             guid: brew_guid(subkind, name),
             source_name: BREW_SOURCE.to_string(),
             title: format!("New {}: {}", subkind, name),
@@ -458,7 +461,6 @@ fn make_brew_items(names: &[String], subkind: &str, meta: &HashMap<String, Strin
             summary: meta.get(name).cloned(),
             published_at: Some(now),
             fetched_at: now,
-            read: false,
             kind: SourceKind::Brew,
         })
         .collect()
