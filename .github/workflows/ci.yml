@@ -46,7 +46,7 @@ jobs:
           persist-credentials: false
       # zizmor flags a cache in a workflow that also publishes. A run reads
       # only the caches of its own ref and of main, and the release jobs
-      # restore none: what they publish is text written by git-cliff.
+      # restore none, nor does the job that builds the programs.
       - name: Cache the Cargo registry and the build
         uses: actions/cache@v6 # zizmor: ignore[cache-poisoning]
         with:
@@ -341,7 +341,7 @@ jobs:
         with:
           name: release-notes
           path: release-notes.md
-          retention-days: 1
+          retention-days: 7 # so that the release job alone can run again
 
   # Creates the release of the tag with its programs, or replaces both when it
   # exists: a re-run from the tag. `--verify-tag` makes gh fail rather than

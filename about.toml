@@ -1,4 +1,4 @@
-# The systems binaries are built for: Homebrew on macOS, and the CI's snapshots. Each
+# The systems binaries are built for: Homebrew on macOS, and the CI's programs. Each
 # one's own dependencies (inotify on Linux) must appear in the generated notices.
 targets = [
     "aarch64-apple-darwin",
