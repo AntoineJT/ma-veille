@@ -87,12 +87,13 @@ pub enum ConfigError {
     Mistake(TomlError),
 }
 
-/// Why config.toml was not changed.
+/// Why config.toml was not changed. Shown on the user's screen, never logged: it can quote
+/// the file.
 #[derive(Debug, thiserror::Error)]
 pub enum SaveError {
     #[error("config.toml cannot be read")]
     Unreadable(#[source] io::Error),
-    #[error("config.toml has a mistake")]
+    #[error("config.toml has a mistake: {}", .0.message())]
     Mistake(#[from] TomlError),
     #[error("{0} is not a section in config.toml")]
     NotASection(&'static str),
