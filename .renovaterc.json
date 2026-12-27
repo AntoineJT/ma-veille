@@ -52,20 +52,6 @@
       "pinDigests": false
     },
     {
-      "description": "Automerge dev-dependency updates (minor and patch): the tests are the gate. Majors stay manual for review",
-      "matchManagers": [
-        "cargo"
-      ],
-      "matchDepTypes": [
-        "dev-dependencies"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ],
-      "automerge": true
-    },
-    {
       "description": "commitlint's CLI and its conventional config are released at the same version: one pull request for both",
       "matchPackageNames": [
         "@commitlint/cli",
