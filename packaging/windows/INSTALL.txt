@@ -21,9 +21,9 @@ Start it again the next time. To stop it:
 
        Stop-Process -Name ma-veille-daemon
 
-What it did is in daemon.log. The settings are in %APPDATA%\ma-veille\ and the
-news in %LOCALAPPDATA%\ma-veille\: to uninstall, stop the background program and
-delete these two folders and this one.
+What it did is in daemon.log. The settings are in %APPDATA%\ma-veille\config\ and
+the news in %LOCALAPPDATA%\ma-veille\data\: to uninstall, stop the background
+program, then delete these two "ma-veille" folders and this one.
 
 To update, stop the background program, then use the programs of the new
 version: the settings and the news are kept.
