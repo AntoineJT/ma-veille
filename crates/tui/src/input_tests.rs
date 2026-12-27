@@ -944,6 +944,28 @@ const STATUS_HINTS: [&str; 12] = [
     "[q] Quit",
 ];
 
+// Regression: at 80x24 the counts of the sidebar and the end of the dates were cut.
+for_sizes!(panels_show_whole_counts_and_dates, |w, h| {
+        let db = Db::open_in_memory().unwrap();
+        for (n, source) in ["This Week in Rust", "Lobsters"].into_iter().enumerate() {
+            store(
+                &db,
+                Item {
+                    guid: source.to_string(),
+                    source_name: source.to_string(),
+                    title: "A title long enough to fill the list whatever its width".to_string(),
+                    fetched_at: chrono::Utc::now() - chrono::Duration::hours(n as i64 + 2),
+                    ..test_item()
+                },
+            );
+        }
+        let screen = render_at(&mut loaded_app(&db), w, h);
+        assert_eq!(screen.matches("(1/1)").count(), 2, "{w}x{h}: {screen}");
+        for date in ["2h ago", "3h ago"] {
+            assert!(screen.contains(date), "{w}x{h}: no {date} in {screen}");
+        }
+    }, min_80x24: (80, 24), mid_120x40: (120, 40), large_175x51: (175, 51));
+
 // Hints are dropped whole, never cut in the middle: every segment of the
 // bar is one complete hint.
 for_sizes!(status_bar_never_cuts_a_hint, |w, h| {

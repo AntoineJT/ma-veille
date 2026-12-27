@@ -54,7 +54,7 @@ Section headers are display-only; navigation (`j`/`k`) skips over them automatic
 
 **Feeds follow `config.toml`.** The Feeds section lists only the feeds that have a `[[feeds]]` entry, enabled or not (a disabled feed is paused, not removed). When a feed is removed from `config.toml` by hand, it leaves the sidebar, `All`, the counts and the item list within 5 seconds; its items stay in the database and come back if the feed is added again, without being highlighted as new. Renaming a feed starts a new source: the items fetched under the old name are hidden with it, and the new name only shows posts published after the rename. Built-in sources have no `[[feeds]]` entry and are always listed. While `config.toml` is being saved, or does not parse, the last valid list is kept.
 
-Each entry shows `name (unread/total)`, counted over every item in the database: hiding read items with `u` does not change the counts. Names longer than 13 characters (11 for built-in sources, which carry the `⌘` prefix) are truncated with `…`.
+Each entry shows `name (unread/total)`, counted over every item in the database: hiding read items with `u` does not change the counts. A name too long for the panel ends with `…`: its counts stay whole.
 
 **Visual states** (priority order, highest first):
 1. **Highlight** — source recently received new items: bold, unread-dot color
@@ -66,7 +66,7 @@ The `All` entry follows the same active/default logic: it shows the active style
 
 ### Items panel
 
-Shows items from the active source filter (or all visible sources if none). Unread items are displayed in bold with a colored dot. Read items are dimmed. Homebrew items use the brew accent color for the source name column.
+Shows items from the active source filter (or all visible sources if none). Unread items are displayed in bold with a colored dot. Read items are dimmed. Homebrew items use the brew accent color for the source name column. When the terminal is narrow, the source names give way to the titles, down to no column at all: the Detail panel names the source of the selected item.
 
 Dates can be shown as relative ("just now", "45m ago", "3h ago", "yesterday", "5d ago") or absolute (`YYYY-MM-DD`). Dates older than 7 days always show as absolute.
 

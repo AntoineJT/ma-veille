@@ -67,7 +67,7 @@
 <text x="728.0 736.4 744.8 753.2" y="127" fill="#464646" xml:space="preserve">URL:</text>
 <text x="1181.6" y="127" fill="#afafaf" xml:space="preserve">│</text>
 <text x="14.0" y="145" fill="#afafaf" xml:space="preserve">│</text>
-<text x="39.2 47.6 56.0 64.4 72.8 81.2 89.6 98.0 106.4 114.8 123.2 131.6 140.0 148.4 156.8 165.2 173.6 182.0 190.4 198.8 207.2" y="145" fill="#1e1e1e" xml:space="preserve">This Week in … (1/2) </text>
+<text x="39.2 47.6 56.0 64.4 72.8 81.2 89.6 98.0 106.4 114.8 123.2 131.6 140.0 148.4 156.8 165.2 173.6 182.0 190.4 198.8 207.2" y="145" fill="#1e1e1e" xml:space="preserve">This Week in R… (1/2)</text>
 <text x="215.6" y="145" fill="#afafaf" xml:space="preserve">│</text>
 <text x="224.0" y="145" fill="#005fd2" xml:space="preserve">│</text>
 <text x="249.2" y="145" fill="#005fd2" xml:space="preserve">●</text>
@@ -79,7 +79,7 @@
 <text x="728.0 736.4 744.8 753.2 761.6 770.0 778.4 786.8 795.2 803.6 812.0 820.4 828.8 837.2 845.6 854.0 862.4 870.8 879.2 887.6 896.0 904.4 912.8 921.2 929.6 938.0 946.4 954.8 963.2 971.6 980.0 988.4 996.8 1005.2 1013.6 1022.0 1030.4 1038.8 1047.2 1055.6 1064.0 1072.4 1080.8 1089.2 1097.6 1106.0 1114.4 1122.8 1131.2 1139.6 1148.0 1156.4 1164.8 1173.2" y="145" fill="#0055be" xml:space="preserve">https://this-week-in-rust.org/blog/2026/12/17/this-wee</text>
 <text x="1181.6" y="145" fill="#afafaf" xml:space="preserve">│</text>
 <text x="14.0" y="163" fill="#afafaf" xml:space="preserve">│</text>
-<text x="39.2 47.6 56.0 64.4 72.8 81.2 89.6 98.0 106.4 114.8 123.2 131.6 140.0 148.4 156.8 165.2 173.6 182.0 190.4 198.8 207.2" y="163" fill="#1e1e1e" xml:space="preserve">ratatui relea… (1/1) </text>
+<text x="39.2 47.6 56.0 64.4 72.8 81.2 89.6 98.0 106.4 114.8 123.2 131.6 140.0 148.4 156.8 165.2 173.6 182.0 190.4 198.8 207.2" y="163" fill="#1e1e1e" xml:space="preserve">ratatui releas… (1/1)</text>
 <text x="215.6" y="163" fill="#afafaf" xml:space="preserve">│</text>
 <text x="224.0" y="163" fill="#005fd2" xml:space="preserve">│</text>
 <text x="249.2" y="163" fill="#005fd2" xml:space="preserve">●</text>
