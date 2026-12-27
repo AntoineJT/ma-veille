@@ -46,25 +46,17 @@ async fn main() -> Result<()> {
     if initial_feeds.is_empty() {
         eprintln!("[daemon] No feeds configured yet — RSS poller idle until one is added");
     }
-    // Spawned unconditionally: the config watcher can add feeds at runtime, so a
-    // poller must already be waiting on `feeds` to pick them up. Gating this on the
-    // initial list left a fresh install (no feeds) with nothing to wake.
-    let rss_handle = tokio::spawn(async move {
-        if let Err(e) = rss::run_rss_task(db_rss, poll_interval, feeds).await {
-            eprintln!("[rss] Fatal: {:#}", e);
-        }
-    });
 
     // Reloads the feed list when config.toml changes, and wakes the RSS task.
     if let Some(watch) = config_watch {
-        tokio::task::spawn_blocking(move || watch.follow_feeds(&feeds_sender));
+        std::thread::spawn(move || watch.follow_feeds(&feeds_sender));
     }
 
     // It may stop (no Homebrew, a cache without its names files): RSS does not depend on it,
     // so it keeps running alone.
     if config.brew.enabled {
         let db_brew = Db::open()?;
-        tokio::task::spawn_blocking(move || {
+        std::thread::spawn(move || {
             if let Err(e) = brew::run_brew_watcher(db_brew) {
                 eprintln!("[brew] Fatal: {:#}", e);
             }
@@ -74,11 +66,9 @@ async fn main() -> Result<()> {
         eprintln!("[daemon] Brew watcher disabled");
     }
 
-    // The RSS poller only ends on a fatal error. Exit then rather than return: the
-    // config and brew threads block in `spawn_blocking`, so dropping the runtime would
-    // wait for them forever, and a process that never exits is never restarted by
-    // launchd / `brew services`.
-    let _ = rss_handle.await;
-    eprintln!("[daemon] RSS poller stopped; exiting so the service manager restarts it");
-    std::process::exit(1);
+    // Even without a feed: the config watcher can add some while the daemon runs. The poller
+    // only ends on a fatal error, which ends the daemon, so that the service manager restarts it.
+    rss::run_rss_task(db_rss, poll_interval, feeds)
+        .await
+        .context("Fatal: the RSS poller stopped")
 }
