@@ -98,7 +98,7 @@ pub async fn poll_once(feed: &FeedConfig, client: &Client) -> Result<Vec<NewItem
 }
 
 /// The items of the feed in `bytes`, found at `address`.
-fn parse(bytes: &[u8], address: &Url, feed_name: &str) -> Result<Vec<NewItem>> {
+pub fn parse(bytes: &[u8], address: &Url, feed_name: &str) -> Result<Vec<NewItem>> {
     // The relative links are completed later, not by feed-rs: it leaves those of JSON Feed as
     // they are, and would make another id for the items that have only such a link.
     let feed = parser::Builder::new()
