@@ -113,7 +113,8 @@ with an error, so that `brew services` restarts it.
 
 ## Terminal UI
 
-The UI (`crates/tui/src/main.rs`, its events in `crates/tui/src/events.rs`) reacts to three things: a key
+The UI (`crates/tui/src/main.rs`, its events in `crates/tui/src/events.rs`, what each key
+does in `crates/tui/src/input.rs`) reacts to three things: a key
 press, a 5-second timer that reloads from the database, and a faster tick that keeps the
 screen current (relative dates, highlights).
 
