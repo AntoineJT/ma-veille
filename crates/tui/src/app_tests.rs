@@ -658,3 +658,31 @@ fn the_screen_fades_while_a_highlight_or_a_confirmation_shows() {
     app.highlight_sources.insert("A".to_string(), long_ago);
     assert!(!app.fades());
 }
+
+// ── titles ───────────────────────────────────────────────────────────────
+
+// Regression: the tags and the `&amp;` of a title were shown, and the filter searched them.
+#[test]
+fn the_html_of_a_title_is_shown_as_text() {
+    let mut app = App::new(true, ThemeMode::Dark);
+    let mut items = vec![
+        item(1, "A", "Tom &amp; <b>Jerry</b>", false),
+        item(2, "A", "Vec&lt;T&gt;", false),
+        item(3, "A", "Vec<T> at AT&T", false), // not HTML, though it looks like it
+        item(4, "Homebrew", "a &amp; b", false),
+        item(5, "A", "C++ & Rust: Option<T>; Result<T, E>", false),
+    ];
+    items[3].kind = SourceKind::Brew;
+    app.apply_reload(reload_of(items));
+    let titles: Vec<_> = app.items.iter().map(|i| i.title.as_str()).collect();
+    assert_eq!(
+        titles,
+        [
+            "Tom & Jerry",
+            "Vec<T>",
+            "Vec<T> at AT&T",
+            "a &amp; b",
+            "C++ & Rust: Option<T>; Result<T, E>"
+        ]
+    );
+}

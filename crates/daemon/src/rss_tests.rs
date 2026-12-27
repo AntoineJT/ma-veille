@@ -218,3 +218,17 @@ fn an_item_without_id_is_known_by_its_link() {
         [false, false]
     );
 }
+
+// `Vec<T>` is a tag in HTML: a plain title is stored so that it reads as written.
+#[test]
+fn a_title_is_one_line_of_html() {
+    let atom = entries(
+        r#"<feed xmlns="http://www.w3.org/2005/Atom"><title>F</title><id>f</id>
+            <entry><id>e1</id><title>Vec&lt;T&gt;
+              explained</title></entry>
+            <entry><id>e2</id><title type="html">Tom &amp;amp; &lt;b&gt;Jerry&lt;/b&gt;</title></entry>
+            </feed>"#,
+    );
+    let titles: Vec<_> = atom.iter().map(|item| item.title.as_str()).collect();
+    assert_eq!(titles, ["Vec&lt;T&gt; explained", "Tom &amp; <b>Jerry</b>"]);
+}
