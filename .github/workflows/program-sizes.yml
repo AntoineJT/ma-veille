@@ -28,20 +28,12 @@ jobs:
   # Both versions on the same machine, so that only the pull request makes a difference:
   # its result once merged, then what it merges into, which in a stack is the pull request
   # below it. The runners are those of the released programs (ci.yml).
-  measure:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - system: Linux
-            runner: ubuntu-24.04
-          - system: Windows
-            runner: windows-2025
-    runs-on: ${{ matrix.runner }}
+  measure-linux:
+    runs-on: ubuntu-24.04
     permissions: &read-only
       contents: read
     env:
-      SYSTEM: ${{ matrix.system }}
+      SYSTEM: Linux
 
     steps: &measure-steps
       - uses: actions/checkout@v7
@@ -68,8 +60,13 @@ jobs:
           path: sizes-${{ env.SYSTEM }}.txt
           retention-days: 1
 
-  # Apart, since GitHub may never start a macOS job (ci.yml): the comment does not wait for
-  # it.
+  measure-windows:
+    runs-on: windows-2025
+    permissions: *read-only
+    env:
+      SYSTEM: Windows
+    steps: *measure-steps
+
   measure-macos:
     runs-on: macos-26
     permissions: *read-only
@@ -115,11 +112,16 @@ jobs:
 
   # Apart from the builds, so that no code of the pull request runs in a job holding a
   # token that can write. What they hand over is read as numbers, never as text to show.
-  comment:
-    needs: [measure, speed]
-    # Without the speed when it could not be measured.
-    if: ${{ !cancelled() && needs.measure.result == 'success' }}
+  #
+  # One for each measure, which writes the comment again with all those done by then: none
+  # waits for the slowest, and GitHub may never start the macOS one (ci.yml).
+  comment-linux:
+    needs: measure-linux
     runs-on: ubuntu-26.04
+    # One at a time: of two together, the last to write could be the first to have read.
+    concurrency: &one-at-a-time
+      group: ${{ github.workflow }}-comment-${{ github.ref }}
+      queue: max
     permissions: &comment-only
       pull-requests: write # writes the comment
 
@@ -135,12 +137,13 @@ jobs:
         run: |
           # In a stack, github.base_ref names main and not the pull request below.
           BASE=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json baseRefName --jq .baseRefName)
+          touch measures/sizes-none.txt measures/speed.txt # for what is not measured yet
           cat measures/sizes-*.txt | jq -nRr --arg base "$BASE" '
             def digits: tostring | if length < 2 then "0" + . else . end;
             def mb: (. / 10000 | round) | "\(. / 100 | floor).\(. % 100 | digits) MB";
             def signed: if . == 0 then "0" elif . > 0 then "+\(.)" else "\(.)" end;
             def cell:
-              if .before == null or .after == null then "not measured"
+              if .before == null or .after == null then "not measured yet"
               elif .before == .after then "\(.after | mb) (=)"
               else (.after - .before) as $change
                 | "\(.after | mb) (**\($change / 1000 * 10 | round / 10 | signed) kB**, "
@@ -149,14 +152,12 @@ jobs:
             reduce (inputs
               | capture("^(?<system>macOS|Linux|Windows) (?<version>before|after) (?<program>ma-veille(-daemon)?) (?<bytes>[1-9][0-9]*)$")
             ) as $line ({}; .[$line.program][$line.system][$line.version] = ($line.bytes | tonumber))
-            | if . == {} then error("nothing was measured") else . end
             | "### Program sizes\n\nOnce merged, against `\($base)`:\n",
               "| Program | macOS | Linux | Windows |",
               "|---|---|---|---|",
               (("ma-veille", "ma-veille-daemon") as $program
                 | "| `\($program)` | \([.[$program][("macOS", "Linux", "Windows")] | cell] | join(" | ")) |")
           ' > table.md
-          touch measures/speed.txt # absent when it could not be measured
           cat measures/speed.txt | jq -nRr '
             def signed: if . > 0 then "+\(.)" else "\(.)" end;
             def millions: . / 100000 | round / 10;
@@ -171,7 +172,7 @@ jobs:
             reduce (inputs
               | capture("^(?<version>before|after) crates/(?<crate>tui|daemon) (?<work>[a-z0-9_]{1,40}) (?<count>[1-9][0-9]*)$")
             ) as $line ({}; .[$line.crate][$line.work][$line.version] = ($line.count | tonumber))
-            | if . == {} then "\nThe speed was not measured."
+            | if . == {} then "\nThe speed is not measured yet."
               else "\n### Speed\n\nInstructions run, once merged: the fewer, the faster.\n",
                 "| Program | Work | Linux |",
                 "|---|---|---|",
@@ -189,10 +190,23 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --edit-last --create-if-none --body-file table.md
 
-  # Rewrites the comment with macOS, if it was measured.
-  comment-macos:
-    needs: [comment, measure-macos]
-    if: ${{ !cancelled() && needs.comment.result == 'success' && needs.measure-macos.result == 'success' }}
+  comment-windows:
+    needs: measure-windows
     runs-on: ubuntu-26.04
+    concurrency: *one-at-a-time
+    permissions: *comment-only
+    steps: *comment-steps
+
+  comment-macos:
+    needs: measure-macos
+    runs-on: ubuntu-26.04
+    concurrency: *one-at-a-time
+    permissions: *comment-only
+    steps: *comment-steps
+
+  comment-speed:
+    needs: speed
+    runs-on: ubuntu-26.04
+    concurrency: *one-at-a-time
     permissions: *comment-only
     steps: *comment-steps
