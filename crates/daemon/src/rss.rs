@@ -51,9 +51,12 @@ fn feed_item_to_item(
 
     let summary = entry.summary.as_ref();
     let content = entry.content.as_ref();
+    let described = entry.media.iter().find_map(|m| m.description.as_ref());
     let text = summary
         .map(|s| (s.content.as_str(), &s.content_type))
-        .or_else(|| content.and_then(|c| Some((c.body.as_deref()?, &c.content_type))));
+        .or_else(|| content.and_then(|c| Some((c.body.as_deref()?, &c.content_type))))
+        // Where YouTube describes its videos.
+        .or_else(|| described.map(|d| (d.content.as_str(), &d.content_type)));
     let summary = text.map(|(text, kind)| as_html(text, is_plain(kind.as_str())));
 
     let published_at = entry
