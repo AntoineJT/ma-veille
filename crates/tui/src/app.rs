@@ -471,6 +471,7 @@ impl App {
     /// Hides or shows `source`. Hiding the source the list is filtered on drops the
     /// filter, which would otherwise show an empty list.
     pub fn toggle_hidden(&mut self, source: &str) {
+        let selected = self.selected_id();
         if self.hidden_sources.contains(source) {
             self.hidden_sources.remove(source);
         } else {
@@ -479,7 +480,7 @@ impl App {
                 self.source_filter = None;
             }
         }
-        self.clamp_item_selection();
+        self.select_again(selected);
     }
 
     /// The source of the selected sidebar entry; `None` on All or a section header.
@@ -536,6 +537,7 @@ impl App {
     /// Takes in what a reload read from the database. A part that could not be read
     /// leaves the current value, and its error goes to the status bar.
     pub fn apply_reload(&mut self, reload: Reload) {
+        let selected = self.selected_id();
         match reload.items {
             Ok(items) => self.items = items,
             Err(e) => self.status_message = Some(e),
@@ -560,7 +562,7 @@ impl App {
             Ok((rss, builtins)) => self.apply_sources(rss, builtins),
             Err(e) => self.status_message = Some(e),
         }
-        self.clamp_item_selection();
+        self.select_again(selected);
     }
 
     fn apply_sources(&mut self, mut rss: Vec<String>, builtins: Vec<String>) {
@@ -589,8 +591,30 @@ impl App {
         }
     }
 
+    /// Changes the text the list is filtered on.
+    pub fn edit_filter(&mut self, edit: impl FnOnce(&mut String)) {
+        let selected = self.selected_id();
+        edit(&mut self.filter_text);
+        self.select_again(selected);
+    }
+
+    fn selected_id(&self) -> Option<i64> {
+        self.selected_item().map(|item| item.id)
+    }
+
+    /// Selects the item that was before the list changed, or the one that took its place.
+    fn select_again(&mut self, id: Option<i64>) {
+        let row = self.filtered().position(|item| Some(item.id) == id);
+        if let Some(row) = row {
+            self.item_row = row;
+        } else {
+            self.clamp_item_selection();
+            self.detail_scroll = 0;
+        }
+    }
+
     /// Keeps the item selection within the filtered list, once that list changed.
-    pub fn clamp_item_selection(&mut self) {
+    fn clamp_item_selection(&mut self) {
         let last = self.filtered().count().saturating_sub(1);
         self.item_row = self.item_row.min(last);
     }

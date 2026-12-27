@@ -78,6 +78,52 @@ fn a_reload_part_that_fails_keeps_the_current_value_and_says_why() {
     );
 }
 
+// Regression: the selection was a row number. An item arriving just before `r` marked
+// another one read than the one on screen.
+#[test]
+fn the_selected_item_stays_selected_when_others_arrive_before_it() {
+    let old = [item(1, "A", "one", false), item(2, "A", "two", false)];
+    let mut app = reloaded(old.to_vec());
+    app.item_row = 1;
+    app.detail_scroll = 3;
+    app.apply_reload(reload_of(
+        [vec![item(3, "A", "new", false)], old.to_vec()].concat(),
+    ));
+    assert_eq!(app.selected_item().map(|i| i.id), Some(2));
+    assert_eq!(app.detail_scroll, 3, "the text being read moved");
+}
+
+#[test]
+fn the_next_item_is_selected_and_read_from_its_top_when_the_selected_one_leaves() {
+    let items = [1, 2, 3].map(|id| item(id, "A", "title", false));
+    let mut app = reloaded(items.to_vec());
+    app.item_row = 1;
+    app.detail_scroll = 3;
+    app.apply_reload(reload_of(vec![items[0].clone(), items[2].clone()]));
+    assert_eq!(app.selected_item().map(|i| i.id), Some(3));
+    assert_eq!(app.detail_scroll, 0);
+}
+
+#[test]
+fn the_selected_item_stays_selected_when_the_filters_change() {
+    let mut app = reloaded(vec![
+        item(1, "A", "one", false),
+        item(2, "B", "two", false),
+        item(3, "B", "three", false),
+    ]);
+    app.item_row = 2;
+    app.toggle_hidden("A");
+    assert_eq!(
+        app.selected_item().map(|i| i.id),
+        Some(3),
+        "a source hidden"
+    );
+    app.edit_filter(|text| text.push_str("three"));
+    assert_eq!(app.selected_item().map(|i| i.id), Some(3), "a text typed");
+    app.edit_filter(String::clear);
+    assert_eq!(app.selected_item().map(|i| i.id), Some(3), "a text cleared");
+}
+
 #[test]
 fn set_read_moves_the_source_unread_count_once() {
     let mut app = reloaded(vec![item(1, "A", "one", false), item(2, "A", "two", false)]);

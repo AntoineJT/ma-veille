@@ -64,20 +64,21 @@ fn handle_filter_input(key: KeyEvent, app: &mut App) {
     match key.code {
         KeyCode::Esc => {
             app.filtering = false;
-            app.filter_text.clear();
+            app.edit_filter(String::clear);
         }
         KeyCode::Enter => {
             app.filtering = false;
         }
         KeyCode::Backspace => {
-            app.filter_text.pop();
+            app.edit_filter(|text| {
+                text.pop();
+            });
         }
         KeyCode::Char(c) if is_text(key.modifiers) => {
-            app.filter_text.push(c);
+            app.edit_filter(|text| text.push(c));
         }
         _ => {}
     }
-    app.clamp_item_selection();
 }
 
 /// The keys of the three panels; `true` when the key quits.
@@ -141,10 +142,10 @@ fn handle_panels_input(key: KeyEvent, app: &mut App, db: &Db) -> bool {
         }
         KeyCode::Char('/') => {
             app.filtering = true;
-            app.filter_text.clear();
+            app.edit_filter(String::clear);
         }
         KeyCode::Esc => {
-            app.filter_text.clear();
+            app.edit_filter(String::clear);
         }
         KeyCode::Char('o') => open_selected_url(app),
         KeyCode::Enter => match app.focus {
