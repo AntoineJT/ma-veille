@@ -14,7 +14,7 @@ use ma_veille_core::{
     db::Db,
 };
 use ma_veille_tui::{
-    app::{AddFeedState, App, FeedRemoval, Focus, Reload},
+    app::{AddFeedState, App, FeedRemoval, Focus, Reload, web_address},
     events::{AppEvent, spawn_input_task},
     theme::{ThemeMode, themes_readable_on},
     ui::{self, View},
@@ -353,28 +353,20 @@ fn handle_input(ev: crossterm::event::Event, app: &mut App, db: &Db, config_path
     false
 }
 
-/// Open the selected item's URL in the system's default handler.
+/// Open the selected item's URL in the system's default handler. Only a web page: item URLs
+/// come from third-party feeds, and the system opener hands any scheme to its registered
+/// handler (file:, smb:, ms-msdt:, …).
 fn open_selected_url(app: &mut App) {
     let Some(url) = app.selected_item().and_then(|item| item.url.clone()) else {
         return;
     };
-    if !is_web_url(&url) {
-        app.status_message = Some("Not opened: only http and https links are".to_string());
+    let Some(url) = web_address(&url) else {
+        app.status_message = Some("Not opened: not a web address".to_string());
         return;
-    }
-    if let Err(e) = launch(&url) {
+    };
+    if let Err(e) = launch(url.as_str()) {
         app.status_message = Some(format!("Could not open link: {e}"));
     }
-}
-
-/// Item URLs come from third-party feeds, and the system opener hands any
-/// scheme to its registered handler (file:, smb:, ms-msdt:, …): only web pages
-/// are opened. The scheme is case-insensitive (RFC 3986); nothing is trimmed.
-fn is_web_url(url: &str) -> bool {
-    ["http://", "https://"].iter().any(|scheme| {
-        url.get(..scheme.len())
-            .is_some_and(|prefix| prefix.eq_ignore_ascii_case(scheme))
-    })
 }
 
 /// Hand a URL to the system opener: `open` on macOS, `xdg-open` (or a fallback)
