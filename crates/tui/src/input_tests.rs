@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::{configured_terminal_background, configured_theme, reread_feeds};
+use chrono::{Local, TimeZone};
 use ma_veille_core::config::{Config, FeedConfig};
 use ma_veille_core::models::NewItem;
 use ma_veille_core::models::SourceKind;
@@ -1096,7 +1097,7 @@ fn detail_short_content_does_not_scroll() {
         press(&mut app, &db, KeyCode::Char('j'));
     }
     let screen = render_at(&mut app, 80, 24);
-    assert!(screen.contains("Source: A (RSS)"), "header still shown");
+    assert!(screen.contains("Source:    A (RSS)"), "header still shown");
     assert!(screen.contains("summary line 3"), "content still shown");
 }
 
@@ -1912,4 +1913,44 @@ fn the_list_scrolls_no_more_than_the_selection_needs() {
     draw_with(&mut view, &mut app, 140, 3);
     app.items.clear();
     draw_with(&mut view, &mut app, 140, 13);
+}
+
+// ── dates of the Detail panel ────────────────────────────────────────────
+
+// Regression: the date shown was that of the fetch, whatever the age of the article.
+#[test]
+fn the_detail_tells_when_an_item_was_published_from_when_it_was_fetched() {
+    let at = |day| {
+        Local
+            .with_ymd_and_hms(2026, 12, day, 9, 30, 0)
+            .unwrap()
+            .to_utc()
+    };
+    let mut s = Session::new("[[feeds]]\nname = \"A\"\nurl = \"https://a.example\"\n");
+    let mut item = NewItem {
+        source_name: "A".to_string(),
+        published_at: Some(at(2)),
+        fetched_at: at(18),
+        ..test_item()
+    };
+    store(&s.db, item);
+    s = s.reloaded();
+    let screen = s.screen();
+    assert!(screen.contains("Published: 2026-12-02 09:30"), "{screen}");
+    assert!(screen.contains("Fetched:   2026-12-18 09:30"), "{screen}");
+
+    // A feed may not date its items.
+    item = NewItem {
+        guid: "undated".to_string(),
+        source_name: "A".to_string(),
+        published_at: None,
+        fetched_at: at(19),
+        ..test_item()
+    };
+    store(&s.db, item);
+    s = s.reloaded();
+    s.press(KeyCode::Char('g')); // the selection stayed on the first item
+    let screen = s.screen();
+    assert!(!screen.contains("Published:"), "{screen}");
+    assert!(screen.contains("Fetched:   2026-12-19 09:30"), "{screen}");
 }

@@ -344,33 +344,33 @@ fn draw_detail(
         SourceKind::Brew => "Homebrew",
     };
 
-    let date = app
-        .local(item.fetched_at)
-        .format("%Y-%m-%d %H:%M")
-        .to_string();
-
     let label_style = Style::default().fg(palette.source_fg);
     let url_style = Style::default().fg(palette.url_fg);
     let divider_style = Style::default().fg(palette.section_fg);
 
+    let date = |label, date| {
+        let date = app.local(date).format("%Y-%m-%d %H:%M").to_string();
+        Line::from(vec![Span::styled(label, label_style), Span::raw(date)])
+    };
     let mut lines: Vec<Line> = vec![
         Line::from(vec![
-            Span::styled("Title:  ", label_style),
+            Span::styled("Title:     ", label_style),
             Span::styled(
                 item.title.clone(),
                 Style::default().add_modifier(Modifier::BOLD),
             ),
         ]),
         Line::from(vec![
-            Span::styled("Source: ", label_style),
+            Span::styled("Source:    ", label_style),
             Span::raw(format!("{} ({})", item.source_name, kind_label)),
         ]),
-        Line::from(vec![Span::styled("Date:   ", label_style), Span::raw(date)]),
     ];
+    lines.extend(item.published_at.map(|at| date("Published: ", at)));
+    lines.push(date("Fetched:   ", item.fetched_at));
 
     if let Some(url) = &item.url {
         lines.push(Line::from(vec![
-            Span::styled("URL:    ", label_style),
+            Span::styled("URL:       ", label_style),
             Span::styled(url.clone(), url_style),
         ]));
     }
