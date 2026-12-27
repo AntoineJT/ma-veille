@@ -59,8 +59,16 @@ fn feed_item_to_item(
         .or(entry.updated)
         .map(|dt| dt.with_timezone(&Utc));
 
+    let guid = if entry.id.is_empty() {
+        // Neither id nor link: what the item says is all there is to know it by.
+        let title = entry.title.as_ref().map(|t| &t.content);
+        format!("{feed_name}\n{title:?}\n{:?}", text.map(|(text, _)| text))
+    } else {
+        entry.id.clone()
+    };
+
     NewItem {
-        guid: entry.id.clone(),
+        guid,
         source_name: feed_name.to_string(),
         title,
         url,
@@ -93,7 +101,14 @@ pub async fn poll_once(feed: &FeedConfig, client: &Client) -> Result<Vec<NewItem
 fn parse(bytes: &[u8], address: &Url, feed_name: &str) -> Result<Vec<NewItem>> {
     // The relative links are completed later, not by feed-rs: it leaves those of JSON Feed as
     // they are, and would make another id for the items that have only such a link.
-    let feed = parser::parse(bytes)?;
+    let feed = parser::Builder::new()
+        // Its last resort is a random id, new at each poll: leave these to `feed_item_to_item`.
+        .id_generator(|links, title, uri| match links {
+            [] => String::new(),
+            _ => parser::generate_id(links, title, uri),
+        })
+        .build()
+        .parse(bytes)?;
     // A link such as "#" would take the parameters, where a private feed has its token.
     let mut address = address.clone();
     address.set_query(None);
