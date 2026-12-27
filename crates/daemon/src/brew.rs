@@ -16,7 +16,13 @@ use ma_veille_core::models::{BREW_SOURCE, NewItem, SourceKind, brew_guid};
 
 /// Homebrew's API cache, or `None` when the system gives this user no home directory.
 pub fn brew_cache_dir() -> Option<PathBuf> {
-    BaseDirs::new().map(|dirs| dirs.cache_dir().join("Homebrew/api"))
+    // As Homebrew reads it: empty means unset.
+    let moved = std::env::var_os("HOMEBREW_CACHE").filter(|dir| !dir.is_empty());
+    let cache = match moved {
+        Some(dir) => PathBuf::from(dir),
+        None => BaseDirs::new()?.cache_dir().join("Homebrew"),
+    };
+    Some(cache.join("api"))
 }
 
 // ── JWS metadata parsing ──────────────────────────────────────────────────────
