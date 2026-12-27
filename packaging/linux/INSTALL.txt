@@ -6,14 +6,14 @@ You need an x86-64 system at least as recent as Ubuntu 24.04, with OpenSSL 3.
 1. Open a terminal in this folder.
 2. Start the background program, which collects the news:
 
-       ./ma-veille-daemon 2> daemon.log &
+       nohup ./ma-veille-daemon > /dev/null 2> daemon.log &
 
 3. Start the app, and press + to add a feed:
 
        ./ma-veille
 
-The background program keeps running after you quit the app. Start it again
-after a restart of the computer. To stop it:
+The background program keeps running after you quit the app and close the
+terminal. Start it again after a restart of the computer. To stop it:
 
        pkill -f ma-veille-daemon
 

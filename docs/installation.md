@@ -110,11 +110,11 @@ You need an x86-64 system at least as recent as Ubuntu 24.04, with OpenSSL 3. Do
 ```sh
 tar -xzf ma-veille-X.Y.Z-experimental-linux-x86_64.tar.gz
 cd ma-veille-X.Y.Z-experimental-linux-x86_64/
-./ma-veille-daemon 2> daemon.log &
+nohup ./ma-veille-daemon > /dev/null 2> daemon.log &
 ./ma-veille
 ```
 
-The daemon keeps running after you quit `ma-veille`. To stop it: `pkill -f ma-veille-daemon`. The config file goes in `~/.config/ma-veille/`, and the database in `~/.local/share/ma-veille/`.
+The daemon keeps running after you quit `ma-veille` and close the terminal, until you restart the computer. To stop it: `pkill -f ma-veille-daemon`. The config file goes in `~/.config/ma-veille/`, and the database in `~/.local/share/ma-veille/`.
 
 ### NixOS
 
@@ -144,7 +144,7 @@ Without a flake, or with Nix on another Linux system, install the programs alone
 
 ```sh
 nix --extra-experimental-features 'nix-command flakes' profile add github:AntoineJT/ma-veille/stable
-ma-veille-daemon 2> daemon.log &
+nohup ma-veille-daemon > /dev/null 2> daemon.log &
 ma-veille
 ```
 
