@@ -7,7 +7,7 @@ use ratatui::{
     style::{Color, Modifier, Style},
     text::{Line, Span, Text},
     widgets::{
-        Block, Borders, Cell, Clear, List, ListItem, ListState, Padding, Paragraph, Row, Table,
+        Block, Borders, Clear, List, ListItem, ListState, Padding, Paragraph, Row, Table,
         TableState, Wrap,
     },
 };
@@ -77,13 +77,13 @@ pub fn draw(f: &mut Frame, app: &mut App, view: &mut View) {
         .split(area);
 
     // Horizontal split: sources sidebar | items list | detail pane
-    let horizontal = Layout::default()
-        .direction(Direction::Horizontal)
-        .constraints([
-            Constraint::Percentage(18),
-            Constraint::Percentage(42),
-            Constraint::Percentage(40),
-        ])
+    // Sources keeps room for a short name and its counts on a narrow terminal.
+    let sources = if area.width < 100 {
+        Constraint::Length(18)
+    } else {
+        Constraint::Percentage(18)
+    };
+    let horizontal = Layout::horizontal([sources, Constraint::Percentage(42), Constraint::Fill(1)])
         .split(vertical[0]);
 
     draw_sources(f, app, palette, &mut view.sources, horizontal[0]);
@@ -129,6 +129,9 @@ fn border_style(app: &App, palette: &Palette, pane: Focus) -> Style {
     }
 }
 
+/// Marks the selected row of the Sources panel.
+const HIGHLIGHT_SYMBOL: &str = "> ";
+
 fn draw_sources(f: &mut Frame, app: &App, palette: &Palette, state: &mut ListState, area: Rect) {
     let block = Block::default()
         .title(" Sources ")
@@ -173,14 +176,21 @@ fn draw_sources(f: &mut Frame, app: &App, palette: &Palette, state: &mut ListSta
         }
     };
 
-    let source_prefix = |name: &str, base: &str| -> String {
-        if is_active(name) {
-            format!("► {}", base)
+    // The name of a source is what gives way when the panel is narrow, not its counts.
+    let row_width = usize::from(block.inner(area).width).saturating_sub(HIGHLIGHT_SYMBOL.len());
+    let source_label = |name: &str, icon: &str| -> String {
+        let state = if is_active(name) {
+            "► "
         } else if app.hidden_sources.contains(name) {
-            format!("· {}", base)
+            "· "
         } else {
-            base.to_string()
-        }
+            ""
+        };
+        let (unread, total) = counts.get(name).copied().unwrap_or((0, 0));
+        let counts = format!(" ({unread}/{total})");
+        let around = state.chars().count() + icon.chars().count() + counts.len();
+        let name = truncate_chars(name, row_width.saturating_sub(around));
+        format!("{state}{icon}{name}{counts}")
     };
 
     let rows: Vec<ListItem> = app
@@ -200,15 +210,11 @@ fn draw_sources(f: &mut Frame, app: &App, palette: &Palette, state: &mut ListSta
                 ListItem::new(Span::styled(title.clone(), section_style))
             }
             SidebarEntry::Source(name) => {
-                let (u, t) = counts.get(name.as_str()).copied().unwrap_or((0, 0));
-                let base = format!("{} ({}/{})", truncate_chars(name, 13), u, t);
-                let label = source_prefix(name, &base);
+                let label = source_label(name, "");
                 ListItem::new(Span::styled(label, source_style(name, Style::default())))
             }
             SidebarEntry::Builtin(name) => {
-                let (u, t) = counts.get(name.as_str()).copied().unwrap_or((0, 0));
-                let base = format!("⌘ {} ({}/{})", truncate_chars(name, 11), u, t);
-                let label = source_prefix(name, &base);
+                let label = source_label(name, "⌘ ");
                 ListItem::new(Span::styled(label, source_style(name, brew_style)))
             }
         })
@@ -222,10 +228,17 @@ fn draw_sources(f: &mut Frame, app: &App, palette: &Palette, state: &mut ListSta
                 .fg(palette.highlight_fg)
                 .add_modifier(Modifier::BOLD),
         )
-        .highlight_symbol("> ");
+        .highlight_symbol(HIGHLIGHT_SYMBOL);
 
     f.render_stateful_widget(list, area, state);
 }
+
+/// The source column of the list gives way to the title, down to nothing.
+const SOURCE_WIDTH: u16 = 16;
+const MIN_SOURCE_WIDTH: u16 = 8;
+const MIN_TITLE_WIDTH: u16 = 20;
+/// The longest date, such as 2026-06-10.
+const DATE_WIDTH: u16 = 10;
 
 fn draw_items(f: &mut Frame, app: &App, palette: &Palette, state: &mut TableState, area: Rect) {
     let block = Block::default()
@@ -244,47 +257,51 @@ fn draw_items(f: &mut Frame, app: &App, palette: &Palette, state: &mut TableStat
     let date_fg = palette.date_fg;
     let brew_fg = palette.brew_fg;
 
-    let rows: Vec<Row> = {
-        let filtered = app.filtered_items();
-        filtered
-            .iter()
-            .map(|item| {
-                let dot = if !item.read { "●" } else { " " };
-                let dot_style = if !item.read {
-                    Style::default().fg(unread_dot_color)
-                } else {
-                    Style::default()
-                };
-                let title_style = if !item.read {
-                    Style::default().add_modifier(Modifier::BOLD)
-                } else {
-                    Style::default().fg(read_fg)
-                };
-                let src_color = if item.kind == SourceKind::Brew {
-                    brew_fg
-                } else {
-                    source_fg
-                };
-                let date = format_date(app.local(item.fetched_at), app.relative_dates, app.now());
-                Row::new(vec![
-                    Cell::from(Span::styled(dot, dot_style)),
-                    Cell::from(Span::styled(item.title.clone(), title_style)),
-                    Cell::from(Span::styled(
-                        item.source_name.clone(),
-                        Style::default().fg(src_color),
-                    )),
-                    Cell::from(Span::styled(date, Style::default().fg(date_fg))),
-                ])
-            })
-            .collect()
-    };
+    let items = app.filtered_items();
+    // The highlight symbol, the dot, the date and the spaces between the columns.
+    let title_width = block.inner(area).width.saturating_sub(6 + DATE_WIDTH);
+    // The Detail panel names the source too: the title matters more.
+    let source_width = title_width
+        .saturating_sub(MIN_TITLE_WIDTH + 1)
+        .min(SOURCE_WIDTH);
+    let shows_source = source_width >= MIN_SOURCE_WIDTH;
 
-    let widths = [
-        Constraint::Length(2),
-        Constraint::Min(20),
-        Constraint::Length(16),
-        Constraint::Length(10),
-    ];
+    let rows: Vec<Row> = items
+        .iter()
+        .map(|item| {
+            let dot = if !item.read { "●" } else { " " };
+            let dot_style = if !item.read {
+                Style::default().fg(unread_dot_color)
+            } else {
+                Style::default()
+            };
+            let title_style = if !item.read {
+                Style::default().add_modifier(Modifier::BOLD)
+            } else {
+                Style::default().fg(read_fg)
+            };
+            let src_color = if item.kind == SourceKind::Brew {
+                brew_fg
+            } else {
+                source_fg
+            };
+            let source = shows_source
+                .then(|| Span::styled(item.source_name.clone(), Style::default().fg(src_color)));
+            let cells = [
+                Span::styled(dot, dot_style),
+                Span::styled(item.title.clone(), title_style),
+            ];
+            let date = format_date(app.local(item.fetched_at), app.relative_dates, app.now());
+            let date = Span::styled(date, Style::default().fg(date_fg));
+            Row::new(cells.into_iter().chain(source).chain([date]))
+        })
+        .collect();
+
+    let source = shows_source.then_some(Constraint::Length(source_width));
+    let widths = [Constraint::Length(2), Constraint::Fill(1)]
+        .into_iter()
+        .chain(source)
+        .chain([Constraint::Length(DATE_WIDTH)]);
 
     let table = Table::new(rows, widths)
         .block(block)
@@ -604,9 +621,9 @@ fn draw_feeds_window(
             let (unread, total) = app.source_counts.get(&feed.name).copied().unwrap_or((0, 0));
             let paused = if feed.enabled { "" } else { PAUSED };
             let address = shown_address(&feed.url);
-            let width = usize::from(address_width).saturating_sub(paused.len() + 1);
+            let width = usize::from(address_width).saturating_sub(paused.len());
             let row = Row::new([
-                Line::from(truncate_chars(&feed.name, usize::from(NAME_WIDTH) - 1)),
+                Line::from(truncate_chars(&feed.name, usize::from(NAME_WIDTH))),
                 Line::from(format!("{unread}/{total}")),
                 Line::from(vec![
                     Span::styled(paused, Style::default().fg(palette.unread_dot)),
@@ -796,15 +813,13 @@ where
     }
 }
 
-/// Truncate to `max_chars` Unicode scalar values, appending "…" if truncated.
+/// At most `max_chars` characters of `s`, the last one "…" when some are left out.
 fn truncate_chars(s: &str, max_chars: usize) -> String {
-    let mut chars = s.chars();
-    let truncated: String = chars.by_ref().take(max_chars).collect();
-    if chars.next().is_some() {
-        format!("{}…", truncated)
-    } else {
-        truncated
+    if s.chars().count() <= max_chars {
+        return s.to_string();
     }
+    let kept = s.chars().take(max_chars.saturating_sub(1));
+    kept.chain(['…']).collect()
 }
 
 /// The summary as shown in the Detail panel. RSS summaries are HTML, converted to

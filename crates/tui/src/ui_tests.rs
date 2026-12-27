@@ -92,13 +92,13 @@ fn truncate_chars_exact_length_unchanged() {
 
 #[test]
 fn truncate_chars_appends_ellipsis() {
-    assert_eq!(truncate_chars("hello world", 5), "hello…");
+    assert_eq!(truncate_chars("hello world", 5), "hell…");
 }
 
 #[test]
 fn truncate_chars_handles_multibyte_unicode() {
     // "日本語テスト" = 6 chars, each 3 bytes — old byte-slice would panic
-    assert_eq!(truncate_chars("日本語テスト", 3), "日本語…");
+    assert_eq!(truncate_chars("日本語テスト", 3), "日本…");
     assert_eq!(truncate_chars("日本語", 3), "日本語"); // exact, no ellipsis
 }
 
