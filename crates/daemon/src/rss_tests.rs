@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::*;
+use std::collections::HashSet;
 use std::io::{Read, Write};
 use std::net::TcpListener;
 
@@ -173,4 +174,22 @@ async fn a_link_does_not_take_the_login_of_the_feed() {
     let items = poll_once(&feed(url), &Client::new()).await.unwrap();
     let expected = format!("http://127.0.0.1:{port}/1");
     assert_eq!(items[0].url.as_deref(), Some(expected.as_str()));
+}
+
+// Regression: these items were given a random id, so they were stored again at each poll.
+#[test]
+fn an_item_without_id_nor_link_keeps_its_id() {
+    let ids = || -> Vec<_> {
+        let items = entries(
+            r#"<rss version="2.0"><channel><title>F</title>
+                <item><title>Backup</title><description>went well</description></item>
+                <item><title>Backup</title><description>failed</description></item>
+                <item><description>no title</description></item></channel></rss>"#,
+        );
+        items.into_iter().map(|item| item.guid).collect()
+    };
+    let first = ids();
+    assert_eq!(first, ids());
+    // All stored, as each has its own.
+    assert_eq!(first.iter().collect::<HashSet<_>>().len(), 3);
 }
