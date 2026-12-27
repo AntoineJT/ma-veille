@@ -1798,3 +1798,24 @@ fn a_look_that_did_not_change_writes_nothing() {
     let text = std::fs::read_to_string(&path).unwrap();
     assert_eq!(text, "[app]\ntheme = \"drak\"\n");
 }
+
+// Regression: `g` and `G` moved through the items whatever the panel.
+#[test]
+fn g_goes_to_the_top_and_bottom_of_the_panel_in_focus() {
+    let db = db_with_titles(&["one", "two"]);
+    add_item(&db, "B", SourceKind::Rss);
+    let mut app = loaded_app(&db);
+    app.focus = Focus::Sources;
+    press(&mut app, &db, KeyCode::Char('G'));
+    assert_eq!(selected_entry(&app), "B");
+    assert_eq!(app.item_row, 0);
+    press(&mut app, &db, KeyCode::Char('g'));
+    assert_eq!(app.source_row, 0);
+
+    let db = db_with_long_summary(60);
+    let mut app = detail_focused(&db);
+    press(&mut app, &db, KeyCode::Char('G'));
+    assert!(render_at(&mut app, 80, 24).contains("summary line 60"));
+    press(&mut app, &db, KeyCode::Char('g'));
+    assert_eq!(app.detail_scroll, 0);
+}

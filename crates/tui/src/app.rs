@@ -654,6 +654,11 @@ impl App {
         }
     }
 
+    pub fn last_source(&mut self) {
+        // The list never ends with a section header.
+        self.source_row = self.sidebar_entries.len() - 1;
+    }
+
     pub fn prev_source(&mut self) {
         self.source_row = self.source_row.saturating_sub(1);
         if matches!(

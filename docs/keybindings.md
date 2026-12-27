@@ -7,8 +7,8 @@
 | `j` / `↓` | Move selection down |
 | `k` / `↑` | Move selection up |
 | `Tab` | Cycle focus: Sources → Items → Detail |
-| `g` | Jump to top of list |
-| `G` | Jump to bottom of list |
+| `g` | Jump to the top of the panel |
+| `G` | Jump to the bottom of the panel |
 
 ## Items
 

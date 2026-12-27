@@ -106,8 +106,17 @@ fn handle_panels_input(key: KeyEvent, app: &mut App, db: &Db) -> bool {
             Focus::Sources => app.prev_source(),
             Focus::Detail => app.detail_scroll = app.detail_scroll.saturating_sub(1),
         },
-        KeyCode::Char('g') => app.jump_top(),
-        KeyCode::Char('G') => app.jump_bottom(),
+        KeyCode::Char('g') => match app.focus {
+            Focus::Items => app.jump_top(),
+            Focus::Sources => app.source_row = 0,
+            Focus::Detail => app.detail_scroll = 0,
+        },
+        KeyCode::Char('G') => match app.focus {
+            Focus::Items => app.jump_bottom(),
+            Focus::Sources => app.last_source(),
+            // Brought back to the last line when drawn.
+            Focus::Detail => app.detail_scroll = u16::MAX,
+        },
         KeyCode::Char('r') => {
             if let Some(item) = app.selected_item() {
                 let id = item.id;
