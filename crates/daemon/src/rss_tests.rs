@@ -229,7 +229,7 @@ fn a_title_is_one_line_of_html() {
             <entry><id>e2</id><title type="html">Tom &amp;amp; &lt;b&gt;Jerry&lt;/b&gt;</title></entry>
             </feed>"#,
     );
-    let titles: Vec<_> = atom.iter().map(|item| item.title.as_str()).collect();
+    let titles: Vec<_> = atom.iter().flat_map(|item| item.title.as_deref()).collect();
     assert_eq!(titles, ["Vec&lt;T&gt; explained", "Tom &amp; <b>Jerry</b>"]);
 }
 
@@ -248,4 +248,16 @@ second line</media:description></media:group></entry></feed>"#,
         items[0].summary.as_deref(),
         Some("First line, a &lt; b<br>second line")
     );
+}
+
+#[test]
+fn an_item_whose_title_is_missing_or_blank_has_none() {
+    let items = entries(
+        r#"<rss version="2.0"><channel><title>F</title>
+            <item><guid>1</guid><description>a post</description></item>
+            <item><guid>2</guid><title></title></item>
+            <item><guid>3</guid><title> </title></item></channel></rss>"#,
+    );
+    let titles: Vec<_> = items.iter().map(|item| item.title.as_deref()).collect();
+    assert_eq!(titles, [None, None, None]);
 }

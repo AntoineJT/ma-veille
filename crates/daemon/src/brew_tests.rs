@@ -27,7 +27,7 @@ fn brew_titles(db: &Db) -> Vec<String> {
         .load_items(true)
         .unwrap()
         .into_iter()
-        .map(|i| i.title)
+        .filter_map(|i| i.title)
         .collect();
     titles.sort();
     titles
@@ -209,7 +209,7 @@ fn make_brew_items_formula() {
     let items = make_brew_items(&["uv".to_string(), "mise".to_string()], "formula", &meta);
     assert_eq!(items.len(), 2);
     assert_eq!(items[0].guid, "brew:formula:uv");
-    assert_eq!(items[0].title, "New formula: uv");
+    assert_eq!(items[0].title.as_deref(), Some("New formula: uv"));
     assert_eq!(items[0].source_name, "Homebrew");
     assert!(
         items[0]
@@ -226,7 +226,7 @@ fn make_brew_items_cask() {
     let meta = HashMap::new();
     let items = make_brew_items(&["warp".to_string()], "cask", &meta);
     assert_eq!(items[0].guid, "brew:cask:warp");
-    assert_eq!(items[0].title, "New cask: warp");
+    assert_eq!(items[0].title.as_deref(), Some("New cask: warp"));
     assert!(
         items[0]
             .url

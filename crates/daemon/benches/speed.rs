@@ -101,7 +101,7 @@ fn known_items() -> (Db, Vec<NewItem>) {
         guid: format!("item-{n}"),
         known_by_link: false,
         source_name: format!("Source {}", n % 10),
-        title: format!("Some news worth reading, number {n}"),
+        title: Some(format!("Some news worth reading, number {n}")),
         url: Some(format!("https://example.com/{n}")),
         summary: Some("<p>What it is about, in a <em>few</em> words.</p>".repeat(5)),
         published_at: DateTime::from_timestamp(n * 60, 0),

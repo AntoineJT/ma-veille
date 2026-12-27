@@ -61,7 +61,7 @@ fn test_item() -> NewItem {
         guid: "guid".to_string(),
         known_by_link: false,
         source_name: "A".to_string(),
-        title: "item".to_string(),
+        title: Some("item".to_string()),
         url: None,
         summary: None,
         published_at: None,
@@ -88,7 +88,7 @@ fn db_with_titles(titles: &[&str]) -> Db {
             NewItem {
                 guid: format!("guid-{}", i),
                 source_name: "A".to_string(),
-                title: title.to_string(),
+                title: Some(title.to_string()),
                 fetched_at: chrono::Utc::now(),
                 ..test_item()
             },
@@ -964,7 +964,7 @@ for_sizes!(panels_show_whole_counts_and_dates, |w, h| {
                 NewItem {
                     guid: source.to_string(),
                     source_name: source.to_string(),
-                    title: "A title long enough to fill the list whatever its width".to_string(),
+                    title: Some("A title long enough to fill the list whatever its width".to_string()),
                     fetched_at: chrono::Utc::now() - chrono::Duration::hours(n as i64 + 2),
                     ..test_item()
                 },
@@ -1016,7 +1016,7 @@ fn db_with_long_summary(lines: usize) -> Db {
         NewItem {
             guid: "long".to_string(),
             source_name: "A".to_string(),
-            title: "Long item".to_string(),
+            title: Some("Long item".to_string()),
             summary: Some(summary.join("\n")),
             fetched_at: chrono::Utc::now(),
             ..test_item()
@@ -1112,7 +1112,7 @@ fn detail_scroll_counts_wrapped_lines() {
         NewItem {
             guid: "wrapped".to_string(),
             source_name: "A".to_string(),
-            title: "Wrapped item".to_string(),
+            title: Some("Wrapped item".to_string()),
             summary: Some(words.join(" ")),
             fetched_at: chrono::Utc::now(),
             ..test_item()
@@ -1139,7 +1139,7 @@ fn add_item(db: &Db, source: &str, kind: SourceKind) {
                 chrono::Utc::now().timestamp_nanos_opt().unwrap()
             ),
             source_name: source.to_string(),
-            title: format!("item from {source}"),
+            title: Some(format!("item from {source}")),
             fetched_at: chrono::Utc::now(),
             kind,
             ..test_item()
@@ -1212,7 +1212,7 @@ fn db_with_urls(urls: &[&str]) -> Db {
             NewItem {
                 guid: format!("url-{i}"),
                 source_name: "A".to_string(),
-                title: format!("item {i}"),
+                title: Some(format!("item {i}")),
                 url: Some(url.to_string()),
                 published_at: Some(chrono::Utc::now() - chrono::Duration::minutes(i as i64)),
                 fetched_at: chrono::Utc::now(),
@@ -1638,7 +1638,7 @@ fn feed_titles_and_links_carry_no_control_characters_to_the_screen() {
         NewItem {
             guid: "evil".to_string(),
             source_name: "A".to_string(),
-            title: "Evil \u{1b}]52;c;Zm9v\u{7} title \u{9b}31m".to_string(),
+            title: Some("Evil \u{1b}]52;c;Zm9v\u{7} title \u{9b}31m".to_string()),
             url: Some("https://example.com/\u{1b}[2J".to_string()),
             fetched_at: chrono::Utc::now(),
             ..test_item()

@@ -114,7 +114,7 @@ impl Db {
                 id: row.get(0)?,
                 guid: row.get(1)?,
                 source_name: row.get(2)?,
-                title: row.get(3)?,
+                title: stored_title(row.get(3)?),
                 url: row.get(4)?,
                 summary: row.get(5)?,
                 published_at: published_ts.and_then(|ts| Utc.timestamp_opt(ts, 0).single()),
@@ -206,7 +206,7 @@ impl DaemonDb<'_> {
         let rows = insert.execute(params![
             item.guid,
             item.source_name,
-            item.title,
+            item.title.as_deref().unwrap_or_default(),
             item.url,
             item.summary,
             item.published_at.map(|dt| dt.timestamp()),
@@ -308,6 +308,12 @@ impl DaemonDb<'_> {
         tx.commit()?;
         Ok(())
     }
+}
+
+/// The column takes no NULL: an item without a title has an empty one, or this text when
+/// 0.6.0 or an older version stored it.
+fn stored_title(title: String) -> Option<String> {
+    Some(title).filter(|title| !title.is_empty() && title != "(no title)")
 }
 
 pub fn db_path() -> Option<PathBuf> {

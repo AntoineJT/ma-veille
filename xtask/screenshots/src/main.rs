@@ -85,7 +85,7 @@ fn sample_db() -> Db {
         guid: guid.into(),
         known_by_link: false,
         source_name: source.into(),
-        title: title.into(),
+        title: Some(title.into()),
         url: Some(url.into()),
         summary: Some(summary.into()),
         published_at: Some(at(day, hour)),

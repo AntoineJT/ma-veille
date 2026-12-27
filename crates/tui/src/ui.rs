@@ -12,8 +12,10 @@ use ratatui::{
     },
 };
 
-use crate::app::{AddFeedField, App, FeedRemoval, FeedsWindow, Focus, SidebarEntry, shown_address};
-use crate::text::html_to_text;
+use crate::app::{
+    AddFeedField, App, FeedRemoval, FeedsWindow, Focus, SidebarEntry, shown_address, shown_title,
+};
+use crate::text::{html_to_text, truncate_chars};
 use crate::theme::Palette;
 use ma_veille_core::models::SourceKind;
 
@@ -296,7 +298,7 @@ fn draw_items(f: &mut Frame, app: &App, palette: &Palette, first_row: &mut usize
                 .then(|| Span::styled(item.source_name.clone(), Style::default().fg(src_color)));
             let cells = [
                 Span::styled(dot, dot_style),
-                Span::styled(item.title.clone(), title_style),
+                Span::styled(shown_title(item), title_style),
             ];
             let date = format_date(app.local(item.fetched_at), app.relative_dates, app.now());
             let date = Span::styled(date, Style::default().fg(date_fg));
@@ -357,7 +359,7 @@ fn draw_detail(
         Line::from(vec![
             Span::styled("Title:     ", label_style),
             Span::styled(
-                item.title.clone(),
+                shown_title(item).to_string(),
                 Style::default().add_modifier(Modifier::BOLD),
             ),
         ]),
@@ -820,15 +822,6 @@ where
         days @ 2..=6 => format!("{days}d ago"),
         _ => dt.format("%Y-%m-%d").to_string(),
     }
-}
-
-/// At most `max_chars` characters of `s`, the last one "…" when some are left out.
-fn truncate_chars(s: &str, max_chars: usize) -> String {
-    if s.chars().count() <= max_chars {
-        return s.to_string();
-    }
-    let kept = s.chars().take(max_chars.saturating_sub(1));
-    kept.chain(['…']).collect()
 }
 
 /// The summary as shown in the Detail panel. RSS summaries are HTML, converted to

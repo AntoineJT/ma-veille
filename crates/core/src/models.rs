@@ -37,7 +37,8 @@ pub struct Item {
     /// Dedup key: feed item id, or "brew:formula:NAME" / "brew:cask:NAME"
     pub guid: String,
     pub source_name: String,
-    pub title: String,
+    /// A post may have none, as on Mastodon.
+    pub title: Option<String>,
     pub url: Option<String>,
     pub summary: Option<String>,
     pub published_at: Option<DateTime<Utc>>,
@@ -55,7 +56,7 @@ pub struct NewItem {
     /// link and publication date is this one.
     pub known_by_link: bool,
     pub source_name: String,
-    pub title: String,
+    pub title: Option<String>,
     pub url: Option<String>,
     pub summary: Option<String>,
     pub published_at: Option<DateTime<Utc>>,

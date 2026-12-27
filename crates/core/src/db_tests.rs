@@ -10,7 +10,7 @@ fn item(guid: &str, source: &str, kind: SourceKind) -> NewItem {
         guid: guid.to_string(),
         known_by_link: false,
         source_name: source.to_string(),
-        title: format!("Title {}", guid),
+        title: Some(format!("Title {}", guid)),
         url: Some("https://example.com".to_string()),
         summary: None,
         published_at: None,
@@ -297,4 +297,24 @@ fn the_version_changes_with_every_write_and_only_then() {
     let id = tui.load_items(true).unwrap()[0].id;
     tui.mark_read(id, true).unwrap();
     assert_ne!(tui.version().unwrap(), after_the_daemon);
+}
+
+#[test]
+fn an_item_without_a_title_is_read_back_without_one() {
+    let db = Db::open_in_memory().unwrap();
+    let titled = |guid, title: Option<&str>| NewItem {
+        title: title.map(str::to_string),
+        ..item(guid, "Feed", SourceKind::Rss)
+    };
+    // The last one as 0.6.0 stored it.
+    let items = [
+        titled("a", None),
+        titled("b", Some("B")),
+        titled("c", Some("(no title)")),
+    ];
+    db.daemon().insert_items(&items, "test");
+    let mut stored = db.load_items(true).unwrap();
+    stored.sort_by_key(|item| item.id);
+    let titles: Vec<_> = stored.iter().map(|item| item.title.as_deref()).collect();
+    assert_eq!(titles, [None, Some("B"), None]);
 }
