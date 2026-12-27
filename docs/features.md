@@ -116,7 +116,7 @@ Press `f` to open the Feeds window. It lists every feed of `config.toml` by name
 - `p` pauses the selected feed, or resumes it. A paused feed is no longer fetched, and its items stay listed. Once resumed, it is fetched immediately.
 - `+` adds a feed (see below), and `Enter` closes the window to show the items of the selected one, clearing the text filter; when they are all read, the status bar says how to see them.
 
-Changes are written to `config.toml` at once; its comments and layout are kept, except that feeds written as a list (`feeds = [ … ]`) become `[[feeds]]` sections. Removing a feed also removes the comment right above it, but not one that a blank line sets apart.
+Changes are written to `config.toml` at once; its comments and layout are kept. Removing a feed also removes the comment right above it, but not one that a blank line sets apart. When the feeds are written as a list (`feeds = [ … ]`), every comment between the feed and the one before goes with it.
 
 ### Adding a feed
 
