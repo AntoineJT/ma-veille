@@ -121,7 +121,7 @@ What is not a valid `https://` or `http://` address is refused, and so is a name
 `Tab` switches between fields. `Enter` on the URL field moves to the Name field; `Enter` on the Name field confirms. `Esc` cancels at any time.
 
 On confirmation:
-1. The feed is added to `config.toml` — **persisted immediately**. The rest of the file, comments included, stays as it is. When the file has a mistake, nothing is saved and the modal says so.
+1. The feed is added to `config.toml` — **persisted immediately**. The rest of the file, comments included, stays as it is. When the file has a mistake, nothing is saved and the modal says which one.
 2. The modal closes, the Sources panel gets the focus, and the status bar confirms it for 2 seconds.
 3. The daemon notices the change and fetches the new feed immediately (without waiting for the next scheduled interval).
 

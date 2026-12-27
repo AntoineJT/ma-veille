@@ -343,6 +343,25 @@ fn a_config_that_cannot_be_edited_is_said_and_left_as_it_is() {
     assert_eq!(s.config(), "[app\n");
 }
 
+#[test]
+fn the_mistake_that_refuses_a_feed_is_shown_whole() {
+    for (config, why) in [
+        ("[app\n", "unclosed table, expected `]`"),
+        (
+            "[app]\ntheme = 3\n",
+            "invalid type: integer `3`, expected a string",
+        ),
+    ] {
+        let mut s = Session::new(config);
+        s.add("https://lwn.net/headlines/rss", "LWN");
+        // On several lines, between the borders of the window.
+        let screen = s.screen().replace('│', " ");
+        let words: Vec<&str> = screen.split_whitespace().collect();
+        let said = format!("Not saved: config.toml has a mistake: {why}");
+        assert!(words.join(" ").contains(&said), "{}", s.screen());
+    }
+}
+
 // Regression: when the list went empty, ratatui cleared the selection, and
 // the next reload with items selected the *last* one instead of the first.
 #[test]

@@ -6,7 +6,7 @@ use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
     style::{Modifier, Style},
     text::{Line, Span, Text},
-    widgets::{Block, Borders, Cell, Clear, List, ListItem, Paragraph, Row, Table, Wrap},
+    widgets::{Block, Borders, Cell, Clear, List, ListItem, Padding, Paragraph, Row, Table, Wrap},
 };
 
 use crate::app::{
@@ -522,8 +522,8 @@ fn draw_add_feed(f: &mut Frame, app: &App, area: Rect) {
         .add_modifier(Modifier::BOLD);
     let inactive_style = Style::default().fg(app.palette.read_fg);
 
-    // Modal inner width = 56 - 2 borders = 54. Label = 7 chars. Cursor = 1 char.
-    // Max text visible = 54 - 7 - 1 = 46 chars. Truncate from the left so the
+    // Modal inner width = 56 - 2 borders - 2 of padding = 52. Label = 5 chars. Cursor = 1
+    // char. Max text visible = 52 - 5 - 1 = 46 chars. Truncate from the left so the
     // end (where the user is typing) is always visible.
     let input_display = |value: &str, active: bool| -> String {
         const MAX: usize = 46;
@@ -550,7 +550,7 @@ fn draw_add_feed(f: &mut Frame, app: &App, area: Rect) {
         Line::from(""),
         Line::from(vec![
             Span::styled(
-                "  URL  ",
+                "URL  ",
                 if url_active {
                     active_style
                 } else {
@@ -562,7 +562,7 @@ fn draw_add_feed(f: &mut Frame, app: &App, area: Rect) {
         Line::from(""),
         Line::from(vec![
             Span::styled(
-                "  Name ",
+                "Name ",
                 if !url_active {
                     active_style
                 } else {
@@ -576,27 +576,30 @@ fn draw_add_feed(f: &mut Frame, app: &App, area: Rect) {
 
     if let Some(err) = &s.error {
         lines.push(Line::from(Span::styled(
-            format!("  ⚠ {}", err),
+            format!("⚠ {err}"),
             Style::default().fg(app.palette.unread_dot),
         )));
     } else {
         lines.push(Line::from(Span::styled(
-            "  [Tab] switch field  [Enter] confirm  [Esc] cancel",
+            "[Tab] switch field  [Enter] confirm  [Esc] cancel",
             Style::default().fg(app.palette.section_fg),
         )));
     }
 
-    let height = lines.len() as u16 + 2;
-    let popup_area = centered_rect(56, height, area);
-
     let block = Block::default()
         .title(" Add Feed ")
         .borders(Borders::ALL)
+        .padding(Padding::left(2))
         .border_style(Style::default().fg(app.palette.focused_border));
+    // An error can take several lines. line_count includes the borders.
+    let modal = Paragraph::new(lines)
+        .block(block)
+        .wrap(Wrap { trim: false });
+    let popup_area = centered_rect(56, modal.line_count(52) as u16, area);
 
     f.render_widget(Clear, popup_area);
     paint(f, app, popup_area);
-    f.render_widget(Paragraph::new(Text::from(lines)).block(block), popup_area);
+    f.render_widget(modal, popup_area);
 }
 
 /// Format a date as relative to `now` ("2h ago") or absolute ("2026-06-10").
