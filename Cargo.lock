@@ -1367,7 +1367,6 @@ dependencies = [
 name = "ma-veille-core"
 version = "0.6.0"
 dependencies = [
- "anyhow",
  "chrono",
  "directories",
  "rusqlite",

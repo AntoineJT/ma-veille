@@ -9,7 +9,6 @@ repository.workspace = true
 publish = false
 
 [dependencies]
-anyhow.workspace = true
 chrono.workspace = true
 directories.workspace = true
 rusqlite.workspace = true

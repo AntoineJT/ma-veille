@@ -1,13 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use anyhow::{Context, Result};
 use chrono::{TimeZone, Utc};
 use directories::ProjectDirs;
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, Result, params};
 use std::collections::{BTreeSet, HashMap};
+use std::io;
 use std::path::PathBuf;
 
 use crate::models::{Item, NewItem, brew_guid};
+
+/// Why the database cannot be used at all. Once open, its errors are SQLite's own.
+#[derive(Debug, thiserror::Error)]
+pub enum OpenError {
+    #[error("no folder for the database")]
+    NoFolder,
+    #[error("cannot create the folder {0}")]
+    Folder(PathBuf, #[source] io::Error),
+    #[error("cannot open the database {0}")]
+    Database(PathBuf, #[source] rusqlite::Error),
+}
 
 /// The database, as a user interface has it: everything to read, and only what the user
 /// decides to write. What fills it is apart, in [`DaemonDb`].
@@ -16,15 +27,17 @@ pub struct Db {
 }
 
 impl Db {
-    pub fn open() -> Result<Self> {
-        let path = db_path().context("Could not determine data directory")?;
+    pub fn open() -> Result<Self, OpenError> {
+        let path = db_path().ok_or(OpenError::NoFolder)?;
         if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).with_context(|| {
-                format!("Failed to create data directory: {}", parent.display())
-            })?;
+            std::fs::create_dir_all(parent).map_err(|e| OpenError::Folder(parent.into(), e))?;
         }
-        let conn = Connection::open(&path)
-            .with_context(|| format!("Failed to open database: {}", path.display()))?;
+        Connection::open(&path)
+            .and_then(Self::with_schema)
+            .map_err(|e| OpenError::Database(path, e))
+    }
+
+    fn with_schema(conn: Connection) -> Result<Self> {
         let db = Self { conn };
         db.init_schema()?;
         Ok(db)
@@ -92,7 +105,7 @@ impl Db {
              FROM items WHERE ?1 OR read = 0 ORDER BY fetched_at DESC",
         )?;
 
-        let map_row = |row: &rusqlite::Row| -> rusqlite::Result<Item> {
+        let map_row = |row: &rusqlite::Row| -> Result<Item> {
             let published_ts: Option<i64> = row.get(6)?;
             let fetched_ts: i64 = row.get(7)?;
             let read: i64 = row.get(8)?;
@@ -116,7 +129,7 @@ impl Db {
 
         let items = stmt
             .query_map(params![show_read], map_row)?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
+            .collect::<Result<Vec<_>>>()?;
 
         Ok(items)
     }
@@ -149,9 +162,8 @@ impl Db {
 
     /// The newest item id stored, read or not.
     pub fn max_item_id(&self) -> Result<Option<i64>> {
-        Ok(self
-            .conn
-            .query_row("SELECT MAX(id) FROM items", [], |row| row.get(0))?)
+        self.conn
+            .query_row("SELECT MAX(id) FROM items", [], |row| row.get(0))
     }
 
     /// Unread and total item counts per source, over every item whatever the TUI loads:
@@ -170,7 +182,7 @@ impl Db {
                     ),
                 ))
             })?
-            .collect::<rusqlite::Result<_>>()?;
+            .collect::<Result<_>>()?;
         Ok(counts)
     }
 }
@@ -255,7 +267,7 @@ impl DaemonDb<'_> {
             .prepare("SELECT name FROM brew_known_names WHERE kind = ?1")?;
         let names = stmt
             .query_map(params![kind], |row| row.get(0))?
-            .collect::<rusqlite::Result<_>>()?;
+            .collect::<Result<_>>()?;
         Ok(names)
     }
 
@@ -302,17 +314,14 @@ pub fn db_path() -> Option<PathBuf> {
 impl Db {
     /// A fresh, empty database that lives only as long as the returned `Db`.
     /// Used by tests, including the TUI binary's, which cannot see `cfg(test)` items of the lib.
-    pub fn open_in_memory() -> anyhow::Result<Self> {
-        let conn = Connection::open_in_memory()?;
-        let db = Self { conn };
-        db.init_schema()?;
-        Ok(db)
+    pub fn open_in_memory() -> Result<Self> {
+        Self::with_schema(Connection::open_in_memory()?)
     }
 
     /// Makes every later write fail, as a locked or read-only database would. Used by
     /// tests of the error paths, including the TUI binary's.
     #[doc(hidden)]
-    pub fn refuse_writes(&self) -> anyhow::Result<()> {
+    pub fn refuse_writes(&self) -> Result<()> {
         self.conn.execute_batch("PRAGMA query_only = ON")?;
         Ok(())
     }
