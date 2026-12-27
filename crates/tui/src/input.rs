@@ -28,58 +28,60 @@ pub fn handle(ev: Event, app: &mut App, db: &Db, config_path: &Path) -> bool {
         return true;
     }
 
-    // Help overlay: only closing and scrolling are active
+    // The Add Feed modal opens over the Feeds window.
     if app.show_help {
-        match key.code {
-            KeyCode::Char('?') | KeyCode::Esc => {
-                app.show_help = false;
-                app.help_scroll = 0;
-            }
-            KeyCode::Char('j') | KeyCode::Down => {
-                app.help_scroll = app.help_scroll.saturating_add(1);
-            }
-            KeyCode::Char('k') | KeyCode::Up => {
-                app.help_scroll = app.help_scroll.saturating_sub(1);
-            }
-            _ => {}
-        }
-        return false;
-    }
-
-    // Add-feed modal
-    if app.add_feed.active {
+        handle_help_input(key, app);
+    } else if app.add_feed.active {
         handle_add_feed_input(key, app, db, config_path);
-        return false;
-    }
-
-    // Under the Add Feed modal, which it can open
-    if app.feeds_window.is_some() {
+    } else if app.feeds_window.is_some() {
         handle_feeds_input(key, app, db, config_path);
-        return false;
+    } else if app.filtering {
+        handle_filter_input(key, app);
+    } else {
+        return handle_panels_input(key, app, db);
     }
+    false
+}
 
-    // Filter mode input
-    if app.filtering {
-        match key.code {
-            KeyCode::Esc => {
-                app.filtering = false;
-                app.filter_text.clear();
-            }
-            KeyCode::Enter => {
-                app.filtering = false;
-            }
-            KeyCode::Backspace => {
-                app.filter_text.pop();
-            }
-            KeyCode::Char(c) if is_text(key.modifiers) => {
-                app.filter_text.push(c);
-            }
-            _ => {}
+/// Only closes the help overlay or scrolls it.
+fn handle_help_input(key: KeyEvent, app: &mut App) {
+    match key.code {
+        KeyCode::Char('?') | KeyCode::Esc => {
+            app.show_help = false;
+            app.help_scroll = 0;
         }
-        app.clamp_item_selection();
-        return false;
+        KeyCode::Char('j') | KeyCode::Down => {
+            app.help_scroll = app.help_scroll.saturating_add(1);
+        }
+        KeyCode::Char('k') | KeyCode::Up => {
+            app.help_scroll = app.help_scroll.saturating_sub(1);
+        }
+        _ => {}
     }
+}
 
+fn handle_filter_input(key: KeyEvent, app: &mut App) {
+    match key.code {
+        KeyCode::Esc => {
+            app.filtering = false;
+            app.filter_text.clear();
+        }
+        KeyCode::Enter => {
+            app.filtering = false;
+        }
+        KeyCode::Backspace => {
+            app.filter_text.pop();
+        }
+        KeyCode::Char(c) if is_text(key.modifiers) => {
+            app.filter_text.push(c);
+        }
+        _ => {}
+    }
+    app.clamp_item_selection();
+}
+
+/// The keys of the three panels; `true` when the key quits.
+fn handle_panels_input(key: KeyEvent, app: &mut App, db: &Db) -> bool {
     // Quit
     if key.code == KeyCode::Char('q') && key.modifiers.is_empty() {
         return true;
