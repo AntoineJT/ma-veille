@@ -1864,3 +1864,53 @@ fn the_items_title_says_when_the_read_ones_are_hidden() {
     app.show_read = true;
     assert!(!render(&mut app).contains("(unread)"));
 }
+
+/// The selected row and the first and last titles on the screen, `height` rows high.
+fn list_window(view: &mut View, app: &mut App, height: u16) -> (String, String) {
+    let buffer = draw_with(view, app, 140, height);
+    let screen: Vec<String> = buffer
+        .content()
+        .chunks(140)
+        .map(|row| row.iter().map(|c| c.symbol()).collect())
+        .collect();
+    let title = |row: &String| {
+        row.split_whitespace()
+            .find(|word| word.starts_with("n-"))
+            .map(str::to_string)
+    };
+    let shown: Vec<String> = screen.iter().filter_map(title).collect();
+    let selected = screen.iter().find(|row| row.contains("▶")).and_then(title);
+    assert!(
+        selected.is_some(),
+        "the selected item is not shown: {screen:?}"
+    );
+    (
+        shown.first().cloned().unwrap(),
+        shown.last().cloned().unwrap(),
+    )
+}
+
+#[test]
+fn the_list_scrolls_no_more_than_the_selection_needs() {
+    let titles: Vec<String> = (10..40).map(|n| format!("n-{n}")).collect();
+    let titles: Vec<&str> = titles.iter().rev().map(String::as_str).collect();
+    let db = db_with_titles(&titles);
+    let mut app = loaded_app(&db);
+    app.items.sort_by(|a, b| a.title.cmp(&b.title));
+    let mut view = View::new(true);
+    let window = |first: &str, last: &str| (first.to_string(), last.to_string());
+    // 13 rows: 10 items, the borders and the status bar.
+    assert_eq!(list_window(&mut view, &mut app, 13), window("n-10", "n-19"));
+    app.item_row = 10;
+    assert_eq!(list_window(&mut view, &mut app, 13), window("n-11", "n-20"));
+    app.item_row = 5;
+    assert_eq!(list_window(&mut view, &mut app, 13), window("n-11", "n-20"));
+    app.jump_bottom();
+    assert_eq!(list_window(&mut view, &mut app, 13), window("n-30", "n-39"));
+    app.jump_top();
+    assert_eq!(list_window(&mut view, &mut app, 13), window("n-10", "n-19"));
+    // No room for a single row, then an empty list.
+    draw_with(&mut view, &mut app, 140, 3);
+    app.items.clear();
+    draw_with(&mut view, &mut app, 140, 13);
+}
