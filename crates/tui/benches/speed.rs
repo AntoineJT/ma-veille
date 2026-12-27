@@ -78,12 +78,42 @@ fn reload_10000_items(db: Db) -> Db {
     db
 }
 
+/// Apart from the benchmarks: the count stops at a function whose name holds theirs, as
+/// that of a closure written in them does.
+fn draw(app: &mut App, view: &mut View, terminal: &mut Terminal<TestBackend>) {
+    terminal.draw(|f| ui::draw(f, app, view)).unwrap();
+}
+
 #[library_benchmark]
 #[bench::items(setup = screen)]
 fn draw_the_screen(
     (mut app, mut view, mut terminal): (App, View, Terminal<TestBackend>),
 ) -> (App, View, Terminal<TestBackend>) {
-    terminal.draw(|f| ui::draw(f, &mut app, &mut view)).unwrap();
+    draw(&mut app, &mut view, &mut terminal);
+    (app, view, terminal)
+}
+
+/// The screen with an article of 40 KB to show, converted from HTML when it is selected.
+fn article() -> (App, View, Terminal<TestBackend>) {
+    let part = "<h2>A title</h2><p>What it is &amp; what it <em>does</em>, with \
+        <a href=\"https://example.com/more\">a link</a> to read more about it.</p>\
+        <ul><li>One thing</li><li>Another one</li></ul><pre>let code = 1;</pre>";
+    let mut item = items().remove(0);
+    item.summary = Some(part.repeat(40_000 / part.len()));
+    let db = Db::open_in_memory().unwrap();
+    db.daemon().insert_items(&[item], "bench");
+    let (mut app, view, terminal) = screen();
+    app.apply_reload(Reload::read(&db, true));
+    (app, view, terminal)
+}
+
+#[library_benchmark]
+#[bench::article(setup = article)]
+fn show_a_long_article(
+    (mut app, mut view, mut terminal): (App, View, Terminal<TestBackend>),
+) -> (App, View, Terminal<TestBackend>) {
+    draw(&mut app, &mut view, &mut terminal);
+    assert!(view.summary.is_some());
     (app, view, terminal)
 }
 
@@ -96,6 +126,11 @@ fn filter_the_list(app: App) -> App {
 
 library_benchmark_group!(
     name = tui,
-    benchmarks = [reload_10000_items, draw_the_screen, filter_the_list]
+    benchmarks = [
+        reload_10000_items,
+        draw_the_screen,
+        show_a_long_article,
+        filter_the_list
+    ]
 );
 main!(library_benchmark_groups = tui);
