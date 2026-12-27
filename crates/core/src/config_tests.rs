@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn defaults_when_empty_toml() {
-    let config: Config = toml::from_str("").unwrap();
+    let config: Config = "".parse().unwrap();
     assert_eq!(config.app.poll_interval_secs, 300);
     assert!(!config.app.show_read);
     assert_eq!(config.app.theme, "dark");
@@ -14,14 +14,13 @@ fn defaults_when_empty_toml() {
 
 #[test]
 fn parses_app_section() {
-    let config: Config = toml::from_str(
-        r#"
+    let config: Config = r#"
 [app]
 poll_interval_secs = 60
 show_read = true
 theme = "light"
-"#,
-    )
+"#
+    .parse()
     .unwrap();
     assert_eq!(config.app.poll_interval_secs, 60);
     assert!(config.app.show_read);
@@ -30,8 +29,7 @@ theme = "light"
 
 #[test]
 fn parses_feeds_and_filters_disabled() {
-    let config: Config = toml::from_str(
-        r#"
+    let config: Config = r#"
 [[feeds]]
 name = "Active Feed"
 url = "https://example.com/rss"
@@ -41,8 +39,8 @@ enabled = true
 name = "Inactive Feed"
 url = "https://example.com/rss2"
 enabled = false
-"#,
-    )
+"#
+    .parse()
     .unwrap();
     assert_eq!(config.feeds.len(), 2);
     let enabled = config.enabled_feeds();
@@ -52,13 +50,12 @@ enabled = false
 
 #[test]
 fn feed_enabled_defaults_to_true() {
-    let config: Config = toml::from_str(
-        r#"
+    let config: Config = r#"
 [[feeds]]
 name = "Feed"
 url = "https://example.com/rss"
-"#,
-    )
+"#
+    .parse()
     .unwrap();
     assert!(config.feeds[0].enabled);
 }
@@ -74,7 +71,7 @@ fn appended(initial: &str, feeds: &[(&str, &str)]) -> Config {
     for (name, url) in feeds {
         append_feed_to(&path, name, url).unwrap();
     }
-    toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap()
+    std::fs::read_to_string(&path).unwrap().parse().unwrap()
 }
 
 #[test]
@@ -118,7 +115,7 @@ fn append_feed_creates_a_missing_file_and_its_directory() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("ma-veille/config.toml");
     append_feed_to(&path, "A", "https://a.com/rss").unwrap();
-    let config: Config = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let config: Config = std::fs::read_to_string(&path).unwrap().parse().unwrap();
     assert_eq!(config.feeds.len(), 1);
 }
 
@@ -163,7 +160,7 @@ fn a_look_is_saved_in_a_new_file_and_in_a_section_on_one_line() {
         "[app]\ntheme = \"neon\"\n\n[app.backgrounds]\nneon = \"terminal\"\n"
     );
     let saved = with_look("app = { theme = \"dark\" }\n", &after);
-    let config: Config = toml::from_str(&saved).unwrap();
+    let config: Config = saved.parse().unwrap();
     assert_eq!(config.app.theme, "neon");
     assert_eq!(config.app.backgrounds, after.backgrounds);
 }

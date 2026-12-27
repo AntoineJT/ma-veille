@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use std::fs::Metadata;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
 use tempfile::NamedTempFile;
 use toml_edit::{DocumentMut, Item, Table, TableLike, TomlError, Value};
 
@@ -82,7 +83,7 @@ pub enum ConfigError {
     #[error("cannot read config.toml: {0}")]
     Unreadable(io::Error),
     #[error("config.toml has a mistake, start ma-veille to see where")]
-    Mistake(toml::de::Error),
+    Mistake(TomlError),
 }
 
 /// Why config.toml was not changed.
@@ -98,6 +99,15 @@ pub enum SaveError {
     Unwritable(#[source] io::Error),
 }
 
+/// The one place that reads the text of config.toml.
+impl FromStr for Config {
+    type Err = TomlError;
+
+    fn from_str(text: &str) -> Result<Self, TomlError> {
+        Ok(toml_edit::de::from_str(text)?)
+    }
+}
+
 impl Config {
     pub fn load() -> Result<Self, ConfigError> {
         let path = config_path().ok_or(ConfigError::NoFolder)?;
@@ -105,7 +115,7 @@ impl Config {
             return Ok(Self::default());
         }
         let content = std::fs::read_to_string(&path).map_err(ConfigError::Unreadable)?;
-        toml::from_str(&content).map_err(ConfigError::Mistake)
+        content.parse().map_err(ConfigError::Mistake)
     }
 
     pub fn enabled_feeds(&self) -> Vec<FeedConfig> {
