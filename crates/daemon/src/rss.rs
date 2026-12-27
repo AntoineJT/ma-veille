@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use anyhow::Result;
+use anyhow::{Result, bail};
 use chrono::Utc;
 use feed_rs::parser;
-use reqwest::Client;
+use reqwest::{Client, Response};
 use std::time::Duration;
 use tokio::sync::watch;
 
@@ -11,6 +11,9 @@ use feed_rs::model::FeedType;
 use ma_veille_core::config::{Config, FeedConfig};
 use ma_veille_core::db::Db;
 use ma_veille_core::models::{NewItem, SourceKind};
+
+/// The largest feed read. Those that keep every article since their first weigh a few MB.
+const MAX_FEED_BYTES: usize = 20_000_000;
 
 fn feed_item_to_item(
     entry: &feed_rs::model::Entry,
@@ -76,12 +79,9 @@ fn as_html(text: &str, plain: bool) -> String {
 }
 
 pub async fn poll_once(feed: &FeedConfig, client: &Client) -> Result<Vec<NewItem>> {
-    // The address of a private feed holds its token, and this error goes to the log.
-    let bytes = download(&feed.url, client)
-        .await
-        .map_err(reqwest::Error::without_url)?;
+    let bytes = download(&feed.url, client).await?;
 
-    let feed_data = parser::parse(bytes.as_ref())?;
+    let feed_data = parser::parse(bytes.as_slice())?;
     let items = feed_data
         .entries
         .iter()
@@ -91,15 +91,28 @@ pub async fn poll_once(feed: &FeedConfig, client: &Client) -> Result<Vec<NewItem
     Ok(items)
 }
 
-async fn download(url: &str, client: &Client) -> reqwest::Result<impl AsRef<[u8]>> {
-    client
+/// The errors never hold the address: that of a private feed has its token, and they go to
+/// the log.
+async fn download(url: &str, client: &Client) -> Result<Vec<u8>> {
+    let mut response = client
         .get(url)
         .timeout(Duration::from_secs(15))
         .send()
-        .await?
-        .error_for_status()?
-        .bytes()
         .await
+        .and_then(Response::error_for_status)
+        .map_err(reqwest::Error::without_url)?;
+    let mut body = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(reqwest::Error::without_url)?
+    {
+        if body.len() + chunk.len() > MAX_FEED_BYTES {
+            bail!("larger than {} MB", MAX_FEED_BYTES / 1_000_000);
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(body)
 }
 
 /// Fetch all feeds concurrently and return all items.

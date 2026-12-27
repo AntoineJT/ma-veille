@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::*;
+use std::io::{Read, Write};
+use std::net::TcpListener;
 
 fn entries(feed: &str) -> Vec<NewItem> {
     let parsed = feed_rs::parser::parse(feed.as_bytes()).unwrap();
@@ -64,4 +66,41 @@ async fn a_fetch_error_does_not_show_the_address() {
     let logged = format!("{error:#}");
     assert!(!logged.contains("127.0.0.1:1/"), "{logged}");
     assert!(!logged.contains("s3cret"), "{logged}");
+}
+
+/// Answers one request with `head`, then `body` over and over until the client hangs up.
+/// Returns the port.
+fn serve(head: &'static str, body: &'static str, times: usize) -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let _ = stream.read(&mut [0; 4096]).unwrap();
+        let head = format!("HTTP/1.1 200 OK\r\n{head}Connection: close\r\n\r\n");
+        stream.write_all(head.as_bytes()).unwrap();
+        for _ in 0..times {
+            if stream.write_all(body.as_bytes()).is_err() {
+                break;
+            }
+        }
+    });
+    port
+}
+
+fn feed(url: String) -> FeedConfig {
+    FeedConfig {
+        name: "F".into(),
+        url,
+        enabled: true,
+    }
+}
+
+// The size is not always announced: a feed is measured as it arrives.
+#[tokio::test]
+async fn a_feed_too_large_is_refused() {
+    let line = "<!-- a comment that never says anything of interest, again and again -->";
+    let port = serve("", line, 2 * MAX_FEED_BYTES / line.len());
+    let url = format!("http://127.0.0.1:{port}/feed?token=s3cret");
+    let error = poll_once(&feed(url), &Client::new()).await.unwrap_err();
+    assert_eq!(format!("{error:#}"), "larger than 20 MB");
 }
