@@ -204,18 +204,20 @@ impl DaemonDb<'_> {
         Ok(rows == 1)
     }
 
-    /// Inserts the items not stored yet and returns how many were. A failed insert is
-    /// logged under `[tag]` and skipped: one bad item must not drop the rest of a poll
-    /// or a `brew update`.
+    /// Inserts the items not stored yet and returns how many were. An error, logged under
+    /// `[tag]`, stores none of them: a locked database or a full disk refuses them all, and
+    /// the next poll or `brew update` brings them back.
     pub fn insert_items(&self, items: &[Item], tag: &str) -> usize {
         self.insert_together(items).unwrap_or_else(|e| {
-            eprintln!("[{tag}] DB error, storing the items one by one: {e:#}");
-            self.insert_one_by_one(items, tag)
+            eprintln!(
+                "[{tag}] DB error, {} item(s) not stored: {e:#}",
+                items.len()
+            );
+            0
         })
     }
 
-    /// In one transaction: written to disk once, rather than once per item. All of them
-    /// or, on any error, none.
+    /// In one transaction: written to disk once, rather than once per item.
     fn insert_together(&self, items: &[Item]) -> Result<usize> {
         let tx = self.0.conn.unchecked_transaction()?;
         let mut inserted = 0;
@@ -224,17 +226,6 @@ impl DaemonDb<'_> {
         }
         tx.commit()?;
         Ok(inserted)
-    }
-
-    fn insert_one_by_one(&self, items: &[Item], tag: &str) -> usize {
-        let mut inserted = 0;
-        for item in items {
-            match self.insert_item_if_new(item) {
-                Ok(new) => inserted += usize::from(new),
-                Err(e) => eprintln!("[{tag}] DB error for {}: {e:#}", item.guid),
-            }
-        }
-        inserted
     }
 
     /// Refresh the summary of all brew items already in the DB.

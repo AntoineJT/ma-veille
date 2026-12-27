@@ -3,6 +3,7 @@
 use super::*;
 use crate::models::{Item, SourceKind};
 use chrono::Utc;
+use std::time::{Duration, Instant};
 
 fn item(guid: &str, source: &str, kind: SourceKind) -> Item {
     Item {
@@ -78,22 +79,33 @@ fn unchanged_brew_metadata_writes_nothing() {
     assert_eq!(db.conn.total_changes(), before);
 }
 
-// A full disk makes SQLite cancel the whole transaction, the items before it included.
+// Regression: once the items failed together, each was tried alone, and each waited for the
+// lock again: 5 seconds an item.
 #[test]
-fn an_item_that_cancels_the_transaction_does_not_drop_the_others() {
-    let db = Db::open_in_memory().unwrap();
-    db.conn
-        .execute_batch(
-            "CREATE TRIGGER full BEFORE INSERT ON items WHEN NEW.guid = 'bad'
-             BEGIN SELECT RAISE(ROLLBACK, 'disk full'); END",
-        )
-        .unwrap();
-    let items = ["a", "bad", "c"].map(|guid| item(guid, "Feed", SourceKind::Rss));
-    assert_eq!(db.daemon().insert_items(&items, "test"), 2);
-    let stored = db.load_items(true).unwrap();
-    let mut guids: Vec<&str> = stored.iter().map(|i| i.guid.as_str()).collect();
-    guids.sort();
-    assert_eq!(guids, ["a", "c"]);
+fn a_locked_database_is_waited_for_once() {
+    const WAIT: Duration = Duration::from_millis(100);
+    let folder = tempfile::tempdir().unwrap();
+    let open = || Connection::open(folder.path().join("test.db")).unwrap();
+    let db = Db { conn: open() };
+    db.init_schema().unwrap();
+    db.conn.busy_timeout(WAIT).unwrap();
+    let items: Vec<Item> = (0..20)
+        .map(|n| item(&format!("item-{n}"), "Feed", SourceKind::Rss))
+        .collect();
+
+    let other_program = open();
+    other_program.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let start = Instant::now();
+    assert_eq!(db.daemon().insert_items(&items, "test"), 0);
+    let waited = start.elapsed();
+    assert!(waited < WAIT * 5, "waited {waited:?} for {WAIT:?} at most");
+
+    other_program.execute_batch("ROLLBACK").unwrap();
+    assert_eq!(
+        db.daemon().insert_items(&items, "test"),
+        20,
+        "the next poll"
+    );
 }
 
 #[test]
