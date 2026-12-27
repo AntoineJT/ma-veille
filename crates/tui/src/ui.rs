@@ -23,7 +23,8 @@ pub struct View {
     /// the 256 xterm colors.
     true_color: bool,
     sources: ListState,
-    items: TableState,
+    /// The first row the list of items shows.
+    first_item_row: usize,
     feeds: TableState,
     pub summary: Option<RenderedSummary>,
 }
@@ -42,7 +43,7 @@ impl View {
         Self {
             true_color,
             sources: ListState::default(),
-            items: TableState::default(),
+            first_item_row: 0,
             feeds: TableState::default(),
             summary: None,
         }
@@ -62,7 +63,6 @@ pub fn draw(f: &mut Frame, app: &mut App, view: &mut View) {
     let area = f.area();
     let palette = &view.palette(app);
     view.sources.select(Some(app.source_row));
-    view.items.select(Some(app.item_row));
     view.feeds
         .select(app.feeds_window.as_ref().map(|window| window.row));
     paint(f, palette, area);
@@ -84,7 +84,7 @@ pub fn draw(f: &mut Frame, app: &mut App, view: &mut View) {
         .split(vertical[0]);
 
     draw_sources(f, app, palette, &mut view.sources, horizontal[0]);
-    draw_items(f, app, palette, &mut view.items, horizontal[1]);
+    draw_items(f, app, palette, &mut view.first_item_row, horizontal[1]);
     draw_detail(f, app, palette, &mut view.summary, horizontal[2]);
     draw_status(f, app, palette, vertical[1]);
 
@@ -232,7 +232,7 @@ const MIN_TITLE_WIDTH: u16 = 20;
 /// The longest date, such as 2026-06-10.
 const DATE_WIDTH: u16 = 10;
 
-fn draw_items(f: &mut Frame, app: &App, palette: &Palette, state: &mut TableState, area: Rect) {
+fn draw_items(f: &mut Frame, app: &App, palette: &Palette, first_row: &mut usize, area: Rect) {
     let mut title = " Items ".to_string();
     if !app.show_read {
         title.push_str("(unread) ");
@@ -252,7 +252,16 @@ fn draw_items(f: &mut Frame, app: &App, palette: &Palette, state: &mut TableStat
     let date_fg = palette.date_fg;
     let brew_fg = palette.brew_fg;
 
+    // Only the rows on the screen are built: there can be tens of thousands of items.
     let items = app.filtered_items();
+    let height = usize::from(block.inner(area).height).max(1);
+    let selected = app.item_row.min(items.len().saturating_sub(1));
+    let first = (*first_row)
+        .min(items.len().saturating_sub(height))
+        .clamp((selected + 1).saturating_sub(height), selected);
+    *first_row = first;
+    let mut state = TableState::new().with_selected(selected - first);
+
     // The highlight symbol, the dot, the date and the spaces between the columns.
     let title_width = block.inner(area).width.saturating_sub(6 + DATE_WIDTH);
     // The Detail panel names the source too: the title matters more.
@@ -263,6 +272,8 @@ fn draw_items(f: &mut Frame, app: &App, palette: &Palette, state: &mut TableStat
 
     let rows: Vec<Row> = items
         .iter()
+        .skip(first)
+        .take(height)
         .map(|item| {
             let dot = if !item.read { "●" } else { " " };
             let dot_style = if !item.read {
@@ -307,7 +318,7 @@ fn draw_items(f: &mut Frame, app: &App, palette: &Palette, state: &mut TableStat
         )
         .highlight_symbol("▶ ");
 
-    f.render_stateful_widget(table, area, state);
+    f.render_stateful_widget(table, area, &mut state);
 }
 
 fn draw_detail(
