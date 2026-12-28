@@ -61,7 +61,7 @@
     },
     {
       "description": "gungraun refuses a runner of another version than the crate: one pull request for both, and not automerged, as the benchmarks run in no required check",
-      "matchPackageNames": [
+      "matchDepNames": [
         "gungraun",
         "github:gungraun/gungraun"
       ],
@@ -73,7 +73,7 @@
       "matchManagers": [
         "mise"
       ],
-      "matchPackageNames": [
+      "matchDepNames": [
         "cargo-deny",
         "github:EmbarkStudios/cargo-about"
       ],
