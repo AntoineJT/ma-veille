@@ -573,6 +573,28 @@ fn an_unknown_option_is_refused() {
     assert_eq!(daemon.0.wait().unwrap().code(), Some(2));
 }
 
+/// The user has to know which file to repair or to delete.
+#[test]
+#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
+fn a_damaged_database_is_named() {
+    let home = home_with_config(NO_FEED);
+    let folder = if cfg!(windows) {
+        windows_folder("LOCALAPPDATA").join("data")
+    } else if cfg!(target_os = "macos") {
+        config_dir(home.path())
+    } else {
+        home.path().join(".local/share/ma-veille")
+    };
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("ma-veille.db"), "not a database").unwrap();
+    let mut daemon = start_daemon(home.path());
+    daemon
+        .watch_stderr_for("ma-veille.db")
+        .recv_timeout(STARTUP_TIMEOUT)
+        .expect("the database is not named");
+    assert_eq!(daemon.0.wait().unwrap().code(), Some(1));
+}
+
 /// Regression: a mistake in `config.toml` stopped the daemon when it started, while it only
 /// logs one made later.
 #[test]
