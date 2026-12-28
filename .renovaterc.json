@@ -121,7 +121,7 @@
         "before 9am on the first day of the month"
       ],
       "prBodyNotes": [
-        "What it changes in the package is in the summary of the CI run, under `test-nix`. Worth merging when OpenSSL or SQLite moves: NixOS users get theirs from here."
+        "What it changes in the package comes as a comment, once `test-nix` has passed. Worth merging when OpenSSL or SQLite moves: NixOS users get theirs from here."
       ],
       "automerge": false
     },
