@@ -229,6 +229,8 @@ jobs:
   test-nix:
     runs-on: ubuntu-26.04
     permissions: *read-only
+    outputs:
+      changes: ${{ steps.nixpkgs.outputs.changes }}
 
     steps:
       - uses: actions/checkout@v7
@@ -241,8 +243,9 @@ jobs:
       - name: Build the package and test its service
         run: nix flake check --print-build-logs
       # flake.lock only holds the identifier of a nixpkgs: this tells what the new
-      # one brings to the package, libraries included, in the summary of the run.
-      - name: Tell what a new nixpkgs changes in the package
+      # one brings to the package, libraries included, for comment-nixpkgs.
+      - name: Compare the package with the one of the previous nixpkgs
+        id: nixpkgs
         if: github.event_name == 'pull_request'
         run: |
           if git diff --quiet HEAD^1 -- flake.lock; then exit 0; fi
@@ -250,12 +253,43 @@ jobs:
           before=$(nix build --no-link --print-out-paths --no-write-lock-file --override-input nixpkgs "github:NixOS/nixpkgs/$old")
           after=$(nix build --no-link --print-out-paths)
           changes=$(NO_COLOR=1 nix store diff-closures "$before" "$after")
+          echo "${changes:=No version changes.}"
+          # On one line, as an output wants it.
+          echo "changes=$(jq -Rsc 'rtrimstr("\n")' <<< "$changes")" >> "$GITHUB_OUTPUT"
+
+  # Apart from the build, so that no code of the pull request runs in a job holding a
+  # token that can write. A fork's token cannot: there, the changes are in test-nix's log.
+  comment-nixpkgs:
+    needs: test-nix
+    if: >-
+      needs.test-nix.outputs.changes &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-26.04
+    permissions:
+      pull-requests: write # writes the comment
+
+    steps:
+      - name: Tell on the pull request what the new nixpkgs changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          CHANGES: ${{ needs.test-nix.outputs.changes }}
+        run: |
+          changes=$(jq -r . <<< "$CHANGES")
+          # Such as "openssl: 3.6.2 → 3.6.3, +12.3 KiB": anything else is not shown.
+          if grep -qvE '^(No version changes\.|[A-Za-z0-9._+-]+: [A-Za-z0-9._+, →∅ε-]+)$' <<< "$changes"; then
+            echo "::error::Unexpected text in the changes: read the log of test-nix"
+            exit 1
+          fi
           {
             echo "### What the new nixpkgs changes in the package"
+            echo
+            echo "Worth merging when OpenSSL or SQLite moves: the programs are linked to them."
             echo '```'
-            echo "${changes:-No version changes.}"
+            echo "$changes"
             echo '```'
-          } | tee -a "$GITHUB_STEP_SUMMARY"
+          } > comment.md
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --edit-last --create-if-none --body-file comment.md
 
   # Checks every version in Cargo.lock against OSV's malicious-packages
   # advisories (`MAL-…`): versions published to do harm, a hijacked account or
