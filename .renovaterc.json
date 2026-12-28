@@ -12,12 +12,15 @@
   "prHourlyLimit": 0,
   "separateMultipleMajor": true,
   "platformAutomerge": true,
+  "constraints": {
+    "rust": "1.100"
+  },
   "lockFileMaintenance": {
     "enabled": true,
     "schedule": [
       "before 9am on Monday"
     ],
-    "description": "Weekly, in the Monday slot: small diffs, and transitive fixes within a week. The slot is repeated here, since Renovate's own default for lock file maintenance would win over the global one. No release age here: Renovate cannot date a whole-lockfile refresh and would leave its stability-days check pending forever. So it is never automerged: a version published hours before could reach main before any malware advisory exists, the 7 days being what keeps those out elsewhere",
+    "description": "Weekly, in the Monday slot: small diffs, and transitive fixes in a week. The slot is repeated here, since Renovate's own default for lock file maintenance would win over the global one. No release age here: Renovate cannot date a whole-lockfile refresh and would leave its stability-days check pending forever. Cargo holds each version back 7 days itself (global-min-publish-age in .cargo/config.toml), which an older Cargo would ignore without a word: hence the version of Rust above. Never automerged",
     "minimumReleaseAge": null,
     "automerge": false
   },

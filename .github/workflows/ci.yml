@@ -227,9 +227,9 @@ jobs:
 
   # Checks every version in Cargo.lock against OSV's malicious-packages
   # advisories (`MAL-…`): versions published to do harm, a hijacked account or
-  # a typosquat, that the 7-day release age of Renovate did not keep out, or
-  # that a lockfile maintenance pull request (no release age) brings in. Known
-  # vulnerabilities are cargo deny's (supply-chain job), and are not printed here.
+  # a typosquat, that the 7-day release age of Renovate and Cargo did not keep
+  # out. Known vulnerabilities are cargo deny's (supply-chain job), and are not
+  # printed here.
   malware:
     runs-on: ubuntu-26.04
     permissions: *read-only
