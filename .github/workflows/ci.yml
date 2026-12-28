@@ -136,6 +136,10 @@ jobs:
             runner: windows-2025
     runs-on: ${{ matrix.runner }}
     permissions: *read-only
+    # What the release publishes: each system fills its own line.
+    outputs:
+      linux-x86_64: ${{ matrix.system == 'linux-x86_64' && steps.upload.outputs.artifact-id || '' }}
+      windows-x86_64: ${{ matrix.system == 'windows-x86_64' && steps.upload.outputs.artifact-id || '' }}
     steps: &programs-steps
       - uses: actions/checkout@v7
         with:
@@ -165,6 +169,7 @@ jobs:
             COPYING THIRD-PARTY-NOTICES.md config.toml.example "$dir"
           if [ "$RUNNER_OS" != Windows ]; then tar -czf "$dir.tar.gz" "$dir"; fi
       - uses: actions/upload-artifact@v7
+        id: upload
         with:
           name: ma-veille-${{ matrix.system }}
           path: ${{ runner.os == 'Windows' && 'ma-veille-*/**' || 'ma-veille-*.tar.gz' }}
@@ -305,6 +310,8 @@ jobs:
     needs: [test-macos, test-linux, test-windows, supply-chain, malware]
     runs-on: ubuntu-26.04
     permissions: *read-only
+    outputs:
+      notes: ${{ steps.upload.outputs.artifact-id }}
 
     steps:
       # The whole history and the tags: the range starts at the previous tag.
@@ -357,6 +364,7 @@ jobs:
           - **Linux** and **Windows**, experimental: download the file for your system below, extract it, and follow its \`INSTALL.txt\`.
           EOF
       - uses: actions/upload-artifact@v7
+        id: upload
         with:
           name: release-notes
           path: release-notes.md
@@ -372,14 +380,21 @@ jobs:
       contents: write # creates the release, or edits its notes
 
     steps:
+      # By the identifier its job gave, never by name: whatever runs in this workflow, a
+      # third-party action included, can upload an artifact of any name. One download for
+      # each, as several only warn about a missing one. No identifier is 0, which fails:
+      # an empty one would download everything.
       - uses: actions/download-artifact@v8
         with:
-          name: release-notes
+          artifact-ids: ${{ needs.release-notes.outputs.notes || '0' }}
       - uses: actions/download-artifact@v8
         with:
-          pattern: ma-veille-*
+          artifact-ids: ${{ needs.programs.outputs.linux-x86_64 || '0' }}
           path: programs
-          merge-multiple: true
+      - uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.programs.outputs.windows-x86_64 || '0' }}
+          path: programs
       # Linux's tar is ready; Windows' folder becomes a zip, which it opens by
       # itself.
       - name: Pack the Windows programs
