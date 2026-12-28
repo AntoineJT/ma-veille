@@ -24,6 +24,7 @@ deny = [
     { crate = "reqwest", wrappers = ["ma-veille-daemon"], reason = "only the daemon goes on the network" },
     { crate = "feed-rs", wrappers = ["ma-veille-daemon"], reason = "only the daemon reads feeds" },
     { crate = "ratatui", wrappers = ["ma-veille-tui", "xtask-screenshots"], reason = "only the TUI draws in a terminal" },
+    { crate = "anyhow", wrappers = ["ma-veille-daemon", "ma-veille-tui"], reason = "crates/core/ has typed errors, which its callers can tell apart" },
 ]
 
 [sources]
