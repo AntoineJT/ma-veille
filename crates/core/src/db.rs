@@ -187,7 +187,9 @@ impl DaemonDb<'_> {
             "INSERT OR IGNORE INTO items
                 (guid, source_name, title, url, summary, published_at, fetched_at, read, kind)
              SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8
-             WHERE NOT EXISTS (SELECT 1 FROM items WHERE guid = ?1)",
+             WHERE NOT EXISTS (SELECT 1 FROM items WHERE guid = ?1)
+             AND NOT EXISTS (SELECT 1 FROM items WHERE ?9 AND source_name = ?2
+                             AND url = ?4 AND published_at = ?6)",
             params![
                 item.guid,
                 item.source_name,
@@ -197,6 +199,7 @@ impl DaemonDb<'_> {
                 item.published_at.map(|dt| dt.timestamp()),
                 item.fetched_at.timestamp(),
                 item.kind.as_str(),
+                item.known_by_link,
             ],
         )?;
         Ok(rows == 1)

@@ -455,6 +455,7 @@ fn make_brew_items(
         .iter()
         .map(|name| NewItem {
             guid: brew_guid(subkind, name),
+            known_by_link: false,
             source_name: BREW_SOURCE.to_string(),
             title: format!("New {}: {}", subkind, name),
             url: Some(format!("https://formulae.brew.sh/{}/{}", subkind, name)),

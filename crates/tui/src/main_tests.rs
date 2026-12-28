@@ -77,6 +77,7 @@ fn the_items_are_read_again_only_after_a_change() {
     let db = Db::open_in_memory().unwrap();
     let item = NewItem {
         guid: "guid".to_string(),
+        known_by_link: false,
         source_name: "A".to_string(),
         title: "one".to_string(),
         url: None,

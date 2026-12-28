@@ -2,12 +2,13 @@
 
 use super::*;
 use crate::models::{NewItem, SourceKind};
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use std::time::{Duration, Instant};
 
 fn item(guid: &str, source: &str, kind: SourceKind) -> NewItem {
     NewItem {
         guid: guid.to_string(),
+        known_by_link: false,
         source_name: source.to_string(),
         title: format!("Title {}", guid),
         url: Some("https://example.com".to_string()),
@@ -134,6 +135,30 @@ fn insert_deduplicates_by_guid() {
     assert!(db.daemon().insert_item_if_new(&it).unwrap()); // new
     assert!(!db.daemon().insert_item_if_new(&it).unwrap()); // duplicate
     assert_eq!(db.load_items(true).unwrap().len(), 1);
+}
+
+// Regression: an item without an id came back as new each time its title was corrected.
+#[test]
+fn an_item_known_by_its_link_is_stored_once() {
+    let db = Db::open_in_memory().unwrap();
+    let stored = |guid: &str, change: fn(&mut NewItem)| {
+        let mut item = item(guid, "Feed", SourceKind::Rss);
+        item.published_at = DateTime::from_timestamp(1_000, 0);
+        item.known_by_link = true;
+        change(&mut item);
+        db.daemon().insert_item_if_new(&item).unwrap()
+    };
+    assert!(stored("a", |_| {}));
+    assert!(!stored("b", |_| {}), "same link and date");
+    assert!(stored("c", |item| item.source_name = "Other".into()));
+    assert!(stored("d", |item| item.url = Some("https://other".into())));
+    assert!(stored("e", |item| {
+        item.published_at = DateTime::from_timestamp(2_000, 0);
+    }));
+    assert!(stored("f", |item| item.known_by_link = false));
+    // Nothing tells two undated items of one page apart but their title.
+    assert!(stored("g", |item| item.published_at = None));
+    assert!(stored("h", |item| item.published_at = None));
 }
 
 #[test]

@@ -96,6 +96,7 @@ fn read_a_feed((feed, address): (String, Url)) -> Vec<NewItem> {
 fn known_items() -> (Db, Vec<NewItem>) {
     let item = |n: i64| NewItem {
         guid: format!("item-{n}"),
+        known_by_link: false,
         source_name: format!("Source {}", n % 10),
         title: format!("Some news worth reading, number {n}"),
         url: Some(format!("https://example.com/{n}")),

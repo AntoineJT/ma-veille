@@ -31,6 +31,7 @@ fn items() -> Vec<NewItem> {
         let date = DateTime::<Utc>::UNIX_EPOCH + TimeDelta::minutes(n);
         NewItem {
             guid: format!("item-{n}"),
+            known_by_link: false,
             source_name: format!("Source {}", n % SOURCES),
             title: format!("Some {topic} worth reading, number {n}"),
             url: Some(format!("https://example.com/{n}")),
