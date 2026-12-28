@@ -29,7 +29,7 @@ jobs:
   # its result once merged, then what it merges into, which in a stack is the pull request
   # below it. The runners are those of the released programs (ci.yml).
   measure-linux:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions: &read-only
       contents: read
     env:
