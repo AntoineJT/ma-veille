@@ -747,6 +747,14 @@ fn one_brew_update_is_handled_once() {
     // macOS may still report the files written before the start.
     while brew_log.recv_timeout(Duration::from_secs(2)).is_ok() {}
 
+    // Asleep while the lists are written: on a slow machine, a long pause between two of them
+    // would make two updates, rightly.
+    let signal = |name: &str| {
+        let pid = daemon.0.id().to_string();
+        let sent = Command::new("kill").args([name, &pid]).status().unwrap();
+        assert!(sent.success());
+    };
+    signal("-STOP");
     let mut formulae = "git\n".to_string();
     for name in ["mise", "ripgrep", "uv"] {
         formulae.push_str(&format!("{name}\n"));
@@ -754,6 +762,7 @@ fn one_brew_update_is_handled_once() {
         std::thread::sleep(Duration::from_millis(20));
     }
     std::fs::write(list("cask"), "warp\nzed\n").unwrap();
+    signal("-CONT");
 
     let mut logged = Vec::new();
     while let Ok(line) = brew_log.recv_timeout(Duration::from_secs(3)) {
