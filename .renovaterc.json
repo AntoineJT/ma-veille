@@ -118,6 +118,22 @@
       "additionalBranchPrefix": "nix-",
       "commitMessageSuffix": "for Nix",
       "automerge": false
+    },
+    {
+      "description": "Automerge the tools of the contributors and of optional jobs (minor, patch): Node.js runs commitlint, which checks the commit messages, lefthook runs the git hooks, cargo-llvm-cov measures the coverage, and rust is the Cargo of Renovate (constraints above). None runs beside a release. What does stays manual: the actions, whose publisher chooses the date Renovate counts the 7 days from, osv-scanner, whose own report would judge it, and git-cliff. So does cargo-mutants, which no pull request runs",
+      "matchDepNames": [
+        "node",
+        "lefthook",
+        "github:taiki-e/cargo-llvm-cov",
+        "@commitlint/cli",
+        "@commitlint/config-conventional",
+        "rust"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "automerge": true
     }
   ]
 }
