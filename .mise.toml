@@ -9,7 +9,7 @@ git-cliff = "2.14.2"
 lefthook = "2.3.3"
 node = "24.18.0"
 osv-scanner = "2.7.1"
-cargo-deny = "0.20.2"
+cargo-deny = "0.22.3"
 "github:EmbarkStudios/cargo-about" = "0.9.3"
 "github:taiki-e/cargo-llvm-cov" = "0.9.4"
 # Runs the benchmarks (`cargo bench`): the same version as the crate, in Cargo.toml. It needs
