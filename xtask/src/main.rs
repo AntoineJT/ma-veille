@@ -10,8 +10,9 @@
 
 mod after_edit;
 mod check;
+mod update;
 
-const USAGE: &str = "usage: cargo xtask check [name…]\n       cargo xtask screenshots [--check]\n       cargo xtask release-check\n       cargo xtask after-edit < CALL.json";
+const USAGE: &str = "usage: cargo xtask check [name…]\n       cargo xtask screenshots [--check]\n       cargo xtask release-check\n       cargo xtask check-update COMMIT\n       cargo xtask after-edit < CALL.json";
 
 fn main() {
     // Cargo mixes up worktrees that share a target folder: it can run the program, or skip
@@ -31,6 +32,7 @@ fn main() {
         ["screenshots", "--check"] => screenshots(&["--check"]),
         ["check", ref names @ ..] => check::run(names),
         ["release-check"] => check::release(),
+        ["check-update", before] => update::check(before),
         ["after-edit"] => after_edit::run(),
         _ => {
             eprintln!("{USAGE}");
