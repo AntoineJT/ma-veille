@@ -24,13 +24,13 @@
     "schedule": [
       "before 9am on Monday"
     ],
-    "description": "Weekly, in the Monday slot: small diffs, and transitive fixes in a week. The slot is repeated here, since Renovate's own default for lock file maintenance would win over the global one. No release age here: Renovate cannot date a whole-lockfile refresh and would leave its stability-days check pending forever. Cargo holds each version back 7 days itself (global-min-publish-age in .cargo/config.toml), which an older Cargo would ignore without a word: hence the version of Rust above. Never automerged",
+    "description": "Weekly, in the Monday slot: small diffs, and transitive fixes in a week. The slot is repeated here, since Renovate's own default for lock file maintenance would win over the global one. No release age here: Renovate cannot date a whole-lockfile refresh and would leave its stability-days check pending forever. Cargo holds each version back 7 days itself (global-min-publish-age in .cargo/config.toml), which an older Cargo would ignore without a word: hence the version of Rust above. Automerged: every required check must pass, the malware job included",
     "minimumReleaseAge": null,
-    "automerge": false
+    "automerge": true
   },
   "nix": {
     "enabled": true,
-    "description": "Off by default. The weekly lock file maintenance then also moves the nixpkgs of flake.lock, whose OpenSSL and SQLite the Nix package uses"
+    "description": "Off by default. The weekly lock file maintenance then also moves the nixpkgs of flake.lock, whose OpenSSL and SQLite the Nix package uses, in a pull request of its own (rule below)"
   },
   "customManagers": [
     {
@@ -84,6 +84,18 @@
         "cargo-deny",
         "github:EmbarkStudios/cargo-about"
       ],
+      "automerge": false
+    },
+    {
+      "description": "flake.lock apart from Cargo.lock, and merged by hand: nothing holds a new nixpkgs back 7 days, nor does the malware job read it",
+      "matchManagers": [
+        "nix"
+      ],
+      "matchUpdateTypes": [
+        "lockFileMaintenance"
+      ],
+      "additionalBranchPrefix": "nix-",
+      "commitMessageSuffix": "for Nix",
       "automerge": false
     }
   ]
