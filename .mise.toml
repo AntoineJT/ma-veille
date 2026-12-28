@@ -8,7 +8,7 @@ git-cliff = "2.14.2"
 # The git hooks (lefthook.yml), and npx for the one that runs commitlint.
 lefthook = "2.3.3"
 node = "26.15.1"
-osv-scanner = "2.7.1"
+osv-scanner = "2.8.0"
 cargo-deny = "0.22.3"
 "github:EmbarkStudios/cargo-about" = "0.9.3"
 "github:taiki-e/cargo-llvm-cov" = "0.9.4"
