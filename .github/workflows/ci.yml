@@ -204,6 +204,7 @@ jobs:
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           install_args: cargo-deny github:EmbarkStudios/cargo-about
+          minimum_release_age: 7d
           cache: false
       - name: Check the dependencies
         run: cargo deny check
@@ -242,6 +243,7 @@ jobs:
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           install_args: osv-scanner
+          minimum_release_age: 7d
           cache: false
       # Exit status 1 only means something was found; anything above is a scan
       # that did not complete, and must not pass for a clean one. A malicious
@@ -307,6 +309,7 @@ jobs:
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           install_args: git-cliff
+          minimum_release_age: 7d
           cache: false
       - name: Write the release notes
         env:

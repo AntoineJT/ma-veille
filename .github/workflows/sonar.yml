@@ -54,6 +54,7 @@ jobs:
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           install_args: github:taiki-e/cargo-llvm-cov
+          minimum_release_age: 7d
           cache: false
       # The daemon's end-to-end tests run the real binary, instrumented too, and
       # kill it: without the continuous mode, which writes the counters as they
