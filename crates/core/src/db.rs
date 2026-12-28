@@ -181,7 +181,7 @@ pub struct DaemonDb<'a>(&'a Db);
 impl DaemonDb<'_> {
     /// Returns true if the item was inserted, false if it already existed.
     pub fn insert_item_if_new(&self, item: &NewItem) -> Result<bool> {
-        let rows = self.0.conn.execute(
+        let mut insert = self.0.conn.prepare_cached(
             // Not left to OR IGNORE alone: it uses up an id, so it writes, for each item
             // already stored.
             "INSERT OR IGNORE INTO items
@@ -190,18 +190,18 @@ impl DaemonDb<'_> {
              WHERE NOT EXISTS (SELECT 1 FROM items WHERE guid = ?1)
              AND NOT EXISTS (SELECT 1 FROM items WHERE ?9 AND source_name = ?2
                              AND url = ?4 AND published_at = ?6)",
-            params![
-                item.guid,
-                item.source_name,
-                item.title,
-                item.url,
-                item.summary,
-                item.published_at.map(|dt| dt.timestamp()),
-                item.fetched_at.timestamp(),
-                item.kind.as_str(),
-                item.known_by_link,
-            ],
         )?;
+        let rows = insert.execute(params![
+            item.guid,
+            item.source_name,
+            item.title,
+            item.url,
+            item.summary,
+            item.published_at.map(|dt| dt.timestamp()),
+            item.fetched_at.timestamp(),
+            item.kind.as_str(),
+            item.known_by_link,
+        ])?;
         Ok(rows == 1)
     }
 
