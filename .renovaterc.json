@@ -134,6 +134,17 @@
         "patch"
       ],
       "automerge": true
+    },
+    {
+      "description": "The Linux programs of a release are built on the oldest Ubuntu that GitHub offers without a removal date: a program runs on the glibc it was built with or a newer one, so that moving up drops systems. Changed by hand, in ci.yml and program-sizes.yml together, when GitHub deprecates it",
+      "matchDatasources": [
+        "github-runners"
+      ],
+      "matchPackageNames": [
+        "ubuntu"
+      ],
+      "matchCurrentValue": "24.04",
+      "enabled": false
     }
   ]
 }
