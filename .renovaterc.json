@@ -48,6 +48,27 @@
   ],
   "packageRules": [
     {
+      "description": "Automerge the crate updates that Cargo takes for compatible: the lock file maintenance, automerged, would bring the same versions. The tests, the screenshots, cargo deny, the notices and the malware job judge them. Majors stay manual, and so do the minors of a 0.x, which may break its API",
+      "matchManagers": [
+        "cargo"
+      ],
+      "matchUpdateTypes": [
+        "patch"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "The rest of the rule above: the minors from 1.0 on",
+      "matchManagers": [
+        "cargo"
+      ],
+      "matchUpdateTypes": [
+        "minor"
+      ],
+      "matchCurrentVersion": "!/^0\\./",
+      "automerge": true
+    },
+    {
       "description": "GitHub's own actions stay on their tags, as .github/zizmor.yml requires: helpers:pinGitHubActionDigests would otherwise pin them by hash like the third-party ones",
       "matchDepTypes": [
         "action"
