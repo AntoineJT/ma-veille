@@ -126,7 +126,21 @@
       "automerge": false
     },
     {
-      "description": "Automerge the tools of the contributors and of optional jobs (minor, patch): Node.js runs commitlint, which checks the commit messages, lefthook runs the git hooks, cargo-llvm-cov measures the coverage, and rust is the Cargo of Renovate (constraints above). None runs beside a release. What does stays manual: the actions, whose publisher chooses the date Renovate counts the 7 days from, osv-scanner, whose own report would judge it, and git-cliff. So does cargo-mutants, which no pull request runs",
+      "description": "Automerge the actions (minor, patch): nobody reads their diff. The supply-chain job, a required check, does what a reader would not (cargo xtask check-update): the pinned commit is the one of the tag, and has been on the action's main branch for 7 days by GitHub's own dates, since the publisher chooses the one Renovate counts from. Majors stay manual, and so do digests: a new commit under the same tag means that the tag was moved",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepTypes": [
+        "action"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "Automerge the tools of the contributors and of optional jobs (minor, patch): Node.js runs commitlint, which checks the commit messages, lefthook runs the git hooks, cargo-llvm-cov measures the coverage, and rust is the Cargo of Renovate (constraints above). None runs beside a release. What does stays manual: osv-scanner, whose own report would judge it, and git-cliff. So does cargo-mutants, which no pull request runs",
       "matchDepNames": [
         "node",
         "lefthook",
