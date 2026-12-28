@@ -51,6 +51,9 @@ pub struct Item {
 pub struct NewItem {
     /// See [`Item::guid`].
     pub guid: String,
+    /// The feed gives it no id, so its guid changes with its title: an item of the same source,
+    /// link and publication date is this one.
+    pub known_by_link: bool,
     pub source_name: String,
     pub title: String,
     pub url: Option<String>,

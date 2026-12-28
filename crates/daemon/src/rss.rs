@@ -8,6 +8,7 @@ use anyhow::{Result, bail};
 use chrono::Utc;
 use feed_rs::parser;
 use reqwest::{Client, Response, Url};
+use std::collections::HashMap;
 use std::time::Duration;
 use tokio::sync::watch;
 
@@ -59,16 +60,19 @@ fn feed_item_to_item(
         .or(entry.updated)
         .map(|dt| dt.with_timezone(&Utc));
 
-    let guid = if entry.id.is_empty() {
+    let guid = if !entry.id.is_empty() {
+        entry.id.clone()
+    } else if entry.links.is_empty() {
         // Neither id nor link: what the item says is all there is to know it by.
         let title = entry.title.as_ref().map(|t| &t.content);
         format!("{feed_name}\n{title:?}\n{:?}", text.map(|(text, _)| text))
     } else {
-        entry.id.clone()
+        parser::generate_id(&entry.links, &entry.title, None)
     };
 
     NewItem {
         guid,
+        known_by_link: entry.id.is_empty() && !entry.links.is_empty(),
         source_name: feed_name.to_string(),
         title,
         url,
@@ -102,18 +106,24 @@ pub fn parse(bytes: &[u8], address: &Url, feed_name: &str) -> Result<Vec<NewItem
     // The relative links are completed later, not by feed-rs: it leaves those of JSON Feed as
     // they are, and would make another id for the items that have only such a link.
     let feed = parser::Builder::new()
-        // Its last resort is a random id, new at each poll: leave these to `feed_item_to_item`.
-        .id_generator(|links, title, uri| match links {
-            [] => String::new(),
-            _ => parser::generate_id(links, title, uri),
-        })
+        // It would hide that an item has no id: `feed_item_to_item` makes one.
+        .id_generator(|_, _, _| String::new())
         .build()
         .parse(bytes)?;
     // A link such as "#" would take the parameters, where a private feed has its token.
     let mut address = address.clone();
     address.set_query(None);
     let to_item = |entry| feed_item_to_item(entry, &feed.feed_type, &address, feed_name);
-    Ok(feed.entries.iter().map(to_item).collect())
+    let mut items: Vec<_> = feed.entries.iter().map(to_item).collect();
+    // The items of one page, such as a changelog, are told apart by their titles.
+    let mut uses = HashMap::new();
+    for item in &items {
+        *uses.entry(item.url.clone()).or_insert(0) += 1;
+    }
+    for item in &mut items {
+        item.known_by_link &= uses.get(&item.url) == Some(&1);
+    }
+    Ok(items)
 }
 
 /// A feed and the address it was found at, redirects followed. The errors never hold the

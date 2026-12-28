@@ -58,6 +58,7 @@ fn type_text(app: &mut App, db: &Db, text: &str) {
 fn test_item() -> NewItem {
     NewItem {
         guid: "guid".to_string(),
+        known_by_link: false,
         source_name: "A".to_string(),
         title: "item".to_string(),
         url: None,

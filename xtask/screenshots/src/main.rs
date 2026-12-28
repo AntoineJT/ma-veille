@@ -83,6 +83,7 @@ fn sample_db() -> Db {
                 day,
                 hour| NewItem {
         guid: guid.into(),
+        known_by_link: false,
         source_name: source.into(),
         title: title.into(),
         url: Some(url.into()),

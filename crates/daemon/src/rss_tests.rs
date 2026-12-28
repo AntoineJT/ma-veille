@@ -193,3 +193,28 @@ fn an_item_without_id_nor_link_keeps_its_id() {
     // All stored, as each has its own.
     assert_eq!(first.iter().collect::<HashSet<_>>().len(), 3);
 }
+
+// Regression: feed-rs makes the id of an item that has none from its link and title, so an item
+// came back as new each time its title was corrected.
+#[test]
+fn an_item_without_id_is_known_by_its_link() {
+    let known_by_link = |items: &str| -> Vec<_> {
+        let feed = format!(r#"<rss version="2.0"><channel>{items}</channel></rss>"#);
+        entries(&feed).iter().map(|i| i.known_by_link).collect()
+    };
+    let one = "<item><title>A</title><link>https://f/1</link></item>";
+    let other = "<item><title>B</title><link>https://f/2</link></item>";
+    assert_eq!(known_by_link(&format!("{one}{other}")), [true, true]);
+    // Several items of one page, such as a changelog: only their titles tell them apart.
+    let same_page = "<item><title>C</title><link>https://f/1</link></item>";
+    assert_eq!(
+        known_by_link(&format!("{one}{other}{same_page}")),
+        [false, true, false]
+    );
+    let with_id = "<item><guid>3</guid><link>https://f/3</link></item>";
+    let without_link = "<item><title>D</title></item>";
+    assert_eq!(
+        known_by_link(&format!("{with_id}{without_link}")),
+        [false, false]
+    );
+}
