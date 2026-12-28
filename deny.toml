@@ -33,6 +33,8 @@ unknown-registry = "deny"
 unknown-git = "deny"
 
 [advisories]
+# The dependencies of our dependencies too: from 0.22 on, cargo-deny looks only at our own by default.
+unmaintained = "all"
 ignore = [
     # chrono is unmaintained, with no fixed release. It is both a direct dependency
     # and one feed-rs exposes in its public API (entry dates are chrono::DateTime),
