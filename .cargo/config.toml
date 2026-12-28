@@ -1,6 +1,15 @@
 [alias]
 xtask = "run --quiet --locked --package xtask --"
 
+# No version published in the last 7 days enters Cargo.lock, the dependencies of our dependencies
+# included: time for a malicious one to be found. Cargo older than 1.100 ignores this.
+# A security fix that cannot wait: `cargo update <crate>` with
+# CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow in the environment. Until it is 7 days old, a plain
+# `cargo update`, which Renovate runs each week, puts the older version back: for a dependency of
+# ours, ask for the fixed version in Cargo.toml too, which makes that update fail instead.
+[registry]
+global-min-publish-age = "7 days"
+
 # The programs then need no Visual C++ runtime, which a Windows machine may not have.
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]
