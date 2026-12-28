@@ -221,10 +221,28 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          # The commit before the pull request too, for its flake.lock.
+          fetch-depth: 2
       - name: Set up Nix
         uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       - name: Build the package and test its service
         run: nix flake check --print-build-logs
+      # flake.lock only holds the identifier of a nixpkgs: this tells what the new
+      # one brings to the package, libraries included, in the summary of the run.
+      - name: Tell what a new nixpkgs changes in the package
+        if: github.event_name == 'pull_request'
+        run: |
+          if git diff --quiet HEAD^1 -- flake.lock; then exit 0; fi
+          old=$(git show HEAD^1:flake.lock | jq -er .nodes.nixpkgs.locked.rev)
+          before=$(nix build --no-link --print-out-paths --no-write-lock-file --override-input nixpkgs "github:NixOS/nixpkgs/$old")
+          after=$(nix build --no-link --print-out-paths)
+          changes=$(NO_COLOR=1 nix store diff-closures "$before" "$after")
+          {
+            echo "### What the new nixpkgs changes in the package"
+            echo '```'
+            echo "${changes:-No version changes.}"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Checks every version in Cargo.lock against OSV's malicious-packages
   # advisories (`MAL-…`): versions published to do harm, a hijacked account or
