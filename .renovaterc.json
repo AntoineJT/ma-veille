@@ -15,6 +15,10 @@
   "constraints": {
     "rust": "1.100"
   },
+  "vulnerabilityAlerts": {
+    "description": "Security fixes are taken by hand: an open [SECURITY] pull request shows publicly that the project is exposed, and Cargo would refuse a fix younger than 7 days (.cargo/config.toml)",
+    "enabled": false
+  },
   "lockFileMaintenance": {
     "enabled": true,
     "schedule": [
