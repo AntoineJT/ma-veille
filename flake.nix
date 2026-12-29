@@ -32,9 +32,9 @@
             pkgs.pkg-config
             pkgs.makeWrapper
           ];
-          # nixpkgs makes the build use the system's SQLite rather than the bundled one.
+          # nixpkgs makes the build use its own copies rather than the bundled ones.
           buildInputs = [
-            pkgs.openssl
+            pkgs.aws-lc
             pkgs.sqlite
           ];
 

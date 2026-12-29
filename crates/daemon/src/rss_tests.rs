@@ -92,6 +92,34 @@ fn feed(url: String) -> FeedConfig {
     }
 }
 
+// Regression: on macOS, a feed whose server accepts only TLS 1.3 was never fetched, as the
+// system's library stops at TLS 1.2.
+#[tokio::test]
+async fn tls_1_3_is_offered_to_a_server() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    // The first message of a client lists the versions it speaks: hanging up is enough.
+    let hello = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut hello = vec![0; 4096];
+        let n = stream.read(&mut hello).unwrap();
+        hello.truncate(n);
+        hello
+    });
+    let _ = poll_once(&feed(format!("https://127.0.0.1:{port}")), &Client::new()).await;
+    let hello = hello.join().unwrap();
+    // The extension 0x002b, its length, then the versions after their own length.
+    let offered = hello.windows(5).enumerate().any(|(i, bytes)| {
+        let [0x00, 0x2b, 0x00, length, versions] = *bytes else {
+            return false;
+        };
+        let (pairs, _) = hello[i + 5..].as_chunks::<2>();
+        let mut listed = pairs.iter().take(usize::from(versions) / 2);
+        length == versions + 1 && listed.any(|version| version == &[0x03, 0x04])
+    });
+    assert!(offered, "TLS 1.3 is not among the versions offered");
+}
+
 // The size is not always announced: a feed is measured as it arrives.
 #[tokio::test]
 async fn a_feed_too_large_is_refused() {

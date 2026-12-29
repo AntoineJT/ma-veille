@@ -114,8 +114,8 @@ flowchart LR
 ## Development
 
 You can contribute from Linux, macOS or Windows. Building from a clone needs
-[Rust](https://rustup.rs) and, on Linux, a C compiler, `pkg-config` and
-OpenSSL's headers (`build-essential pkg-config libssl-dev` on Debian and Ubuntu):
+[Rust](https://rustup.rs) and, on Linux, a C compiler (`build-essential` on
+Debian and Ubuntu):
 
 ```sh
 cargo run --bin ma-veille-daemon   # the background program

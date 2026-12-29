@@ -105,7 +105,7 @@ Both are experimental: the programs are built and tested automatically, but few 
 
 ### Linux
 
-You need an x86-64 system at least as recent as Ubuntu 24.04, with OpenSSL 3. Download the file ending in `experimental-linux-x86_64.tar.gz`, then from its folder, with the version you downloaded:
+You need an x86-64 system at least as recent as Ubuntu 24.04. Download the file ending in `experimental-linux-x86_64.tar.gz`, then from its folder, with the version you downloaded:
 
 ```sh
 tar -xzf ma-veille-X.Y.Z-experimental-linux-x86_64.tar.gz

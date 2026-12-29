@@ -12,6 +12,8 @@ allow = [
 # ma-veille's own crates (publish = false) are GPL and not checked. No GPL in the list
 # above: a GPL dependency would be compatible, but should be a deliberate choice.
 private = { ignore = true }
+# Built on Android only, where no program of ours runs.
+exceptions = [{ crate = "webpki-root-certs", allow = ["CDLA-Permissive-2.0"] }]
 
 [bans]
 wildcards = "deny"
