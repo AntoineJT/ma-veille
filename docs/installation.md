@@ -118,7 +118,7 @@ The daemon keeps running after you quit `ma-veille` and close the terminal, unti
 
 ### NixOS
 
-The downloaded programs do not start on NixOS ("Could not start dynamically linked executable"). If your system's configuration is a flake, on NixOS 26.05 or later, add ma-veille to it instead:
+The downloaded programs do not start on NixOS ("Could not start dynamically linked executable"). On NixOS 26.05 or later, add ma-veille to your system's configuration instead. If it is a flake:
 
 ```nix
 {
@@ -136,11 +136,29 @@ The downloaded programs do not start on NixOS ("Could not start dynamically link
 }
 ```
 
+Without a flake, in `configuration.nix`, where `imports` may already list other files:
+
+```nix
+{
+  imports = [
+    (builtins.getFlake "github:AntoineJT/ma-veille/stable").nixosModules.default
+  ];
+  services.ma-veille.enable = true;
+  nix.settings.experimental-features = [ "nix-command" "flakes" ];
+}
+```
+
+The last line lets Nix read ma-veille, which is itself a flake. It only applies once the system is rebuilt, so the first time, run:
+
+```sh
+sudo env NIX_CONFIG="extra-experimental-features = flakes" nixos-rebuild switch
+```
+
 After `nixos-rebuild switch`, `ma-veille` is installed and its daemon runs, now and each time you log in. Its log: `journalctl --user -u ma-veille-daemon`.
 
-To update, `nix flake update ma-veille`, then `nixos-rebuild switch`. To uninstall, remove these lines, then `nixos-rebuild switch`.
+To update, `nix flake update ma-veille` if your configuration is a flake, then `nixos-rebuild switch`, which is enough without one. To uninstall, remove these lines, then `nixos-rebuild switch`.
 
-Without a flake, or with Nix on another Linux system, install the programs alone, and start the daemon yourself:
+With Nix on another Linux system, install the programs alone, and start the daemon yourself:
 
 ```sh
 nix --extra-experimental-features 'nix-command flakes' profile add github:AntoineJT/ma-veille/stable
