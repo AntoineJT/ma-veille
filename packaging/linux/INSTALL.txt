@@ -1,7 +1,7 @@
 ma-veille for Linux (experimental)
 
 The programs are built and tested automatically, but few people have used them.
-You need an x86-64 system at least as recent as Ubuntu 24.04, with OpenSSL 3.
+You need an x86-64 system at least as recent as Ubuntu 24.04.
 
 1. Open a terminal in this folder.
 2. Start the background program, which collects the news:
