@@ -64,7 +64,7 @@ re-read at runtime:
 | `brew.enabled` | Read once at daemon startup — restart the daemon. |
 | `show_read`, `theme`, `terminal_background`, `backgrounds` | Read by the TUI at startup — restart `ma-veille`; the daemon is not involved. |
 
-Restart the daemon with `brew services restart ma-veille`.
+Restart the daemon with `brew services restart ma-veille`, or on NixOS with `systemctl --user restart ma-veille-daemon`. Elsewhere, stop it and start it again: see [Linux and Windows](installation.md#linux-and-windows).
 
 When `config.toml` has a mistake, the daemon log says so: start `ma-veille` to see where it is.
 A running daemon keeps the feeds it had; one that is starting waits for the file to be

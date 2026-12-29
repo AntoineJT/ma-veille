@@ -16,10 +16,11 @@ The two programs:
 - **`ma-veille-daemon`** (`crates/daemon/src/main.rs`) — the background service. It watches
   Homebrew, polls RSS feeds, and writes what it finds to a local database. `brew services`
   starts it at login.
-- **`ma-veille`** (`crates/tui/src/main.rs`) — the terminal UI. It only reads the database, every
-  5 seconds, and writes back two things: whether an item is read, and the deletion of a
-  removed feed's items when the user asks for it. The feeds added, removed or paused there
-  go in `config.toml`, and so do the theme and its background when it quits.
+- **`ma-veille`** (`crates/tui/src/main.rs`) — the terminal UI. It reads the database, where it
+  looks for changes every 5 seconds, and writes back two things only: whether an item is
+  read, and the deletion of a removed feed's items when the user asks for it. The feeds
+  added, removed or paused there go in `config.toml`, and so do the theme and its background
+  when it quits.
 
 The two never talk to each other: they only share the database and `config.toml`, where the
 daemon finds the feeds changed from the UI. Either can be stopped, restarted or upgraded
@@ -43,7 +44,7 @@ flowchart LR
     config -->|"reread when saved"| daemon
     config -->|"feed list, at each reload"| tui
     daemon -->|"new items, descriptions"| db
-    db -->|"read every 5 s"| tui
+    db -->|"reread when it changes"| tui
     tui -->|"read / unread, deletions"| db
     tui -->|"feeds added, removed, paused"| config
     you -->|"keys"| tui
@@ -86,8 +87,9 @@ sequenceDiagram
     Daemon->>DB: stores the new packages and their names
     Daemon->>DB: refreshes the descriptions already stored
     loop every 5 seconds
-        UI->>DB: loads every item and the counts
+        UI->>DB: anything written since the last time?
     end
+    UI->>DB: loads the items and the counts
     UI->>You: the new packages, and Homebrew flashing in the sidebar
 ```
 
@@ -135,8 +137,8 @@ a connection slower than that, the answer passes for key presses.
 
 ### Filtering
 
-Every item is loaded on each reload, whatever the filter; filtering by source, by text and
-hiding sources happens in memory. That keeps each source's count in the sidebar right
+Each reload brings the items of every source, whatever the filter; filtering by source, by
+text and hiding sources happens in memory. That keeps each source's count in the sidebar right
 while the list shows only one of them. Source filters and hidden sources last for the
 session only.
 
@@ -157,6 +159,8 @@ startup are not new.
 
 One local database (`crates/core/src/db.rs`) holds the items (`crates/core/src/models.rs`), each
 with a unique key (a feed item's id, or the Homebrew package name and kind) so that
-nothing is stored twice, and the names of the Homebrew packages already seen.
+nothing is stored twice, and the names of the Homebrew packages already seen. An item whose
+feed gives it no id is recognized by its link and its publication date, so that a corrected
+title does not make a second item.
 Configuration lives in `config.toml`. Each sits in the platform's
 usual directory for it, the same one on macOS; the Homebrew cache is only ever read.

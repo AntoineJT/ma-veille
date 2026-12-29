@@ -9,7 +9,7 @@
 ## Sources
 
 ### RSS / Atom feeds
-Any RSS 2.0 or Atom feed URL. Each feed has a name and can be enabled or disabled individually without removing it from the config. A feed larger than 20 MB is not read, and the daemon's log names it.
+Any RSS 2.0 or Atom feed URL. Each feed has a name and can be enabled or disabled individually without removing it from the config. A feed larger than 20 MB is not read, and the daemon's log names it. An item already collected keeps the title and the text it had, even if the site corrects them later.
 
 Useful feed types beyond blogs:
 - GitHub releases: `https://github.com/<user>/<repo>/releases.atom`
@@ -181,7 +181,7 @@ Press `d` to toggle between relative dates ("2h ago", "yesterday") and absolute 
 
 ## Data persistence
 
-- All items are stored in a local SQLite database (`~/Library/Application Support/ma-veille/ma-veille.db` on macOS, `~/.local/share/ma-veille/ma-veille.db` on Linux).
+- All items are stored in a local SQLite database (`~/Library/Application Support/ma-veille/ma-veille.db` on macOS, `~/.local/share/ma-veille/ma-veille.db` on Linux, `%LOCALAPPDATA%\ma-veille\data\ma-veille.db` on Windows).
 - The TUI only writes `read` status back to the DB, and deletes the items of a removed feed when asked — everything else is written by the daemon.
 - The theme and its background are saved in `config.toml` when you quit.
 - Hidden sources, show-read toggle and relative dates are session-only (not persisted).
@@ -195,4 +195,4 @@ Press `d` to toggle between relative dates ("2h ago", "yesterday") and absolute 
 - Filtering by keyword at ingest time
 - Full-text search across item content
 - Importing/exporting OPML
-- Multiple instances (two daemons writing to the same DB produce no data corruption due to `INSERT OR IGNORE`, but the second daemon's metadata refresh may race with the first)
+- Multiple instances (two daemons writing to the same DB store nothing twice, but the second daemon's metadata refresh may race with the first)
