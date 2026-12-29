@@ -1365,7 +1365,7 @@ dependencies = [
 
 [[package]]
 name = "ma-veille-core"
-version = "0.7.0-rc.1"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "directories",
@@ -1378,7 +1378,7 @@ dependencies = [
 
 [[package]]
 name = "ma-veille-daemon"
-version = "0.7.0-rc.1"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1397,7 +1397,7 @@ dependencies = [
 
 [[package]]
 name = "ma-veille-tui"
-version = "0.7.0-rc.1"
+version = "0.7.0"
 dependencies = [
  "anstyle-lossy",
  "anyhow",
