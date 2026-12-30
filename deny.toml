@@ -42,4 +42,8 @@ ignore = [
     # so migrating ma-veille's own code to jiff or time would not drop it from the
     # build. Revisit when feed-rs moves off chrono or a maintained fork appears.
     { id = "RUSTSEC-2026-0543", reason = "unmaintained, no fix; required by feed-rs's public API" },
+    # The app never turns on the footnotes this is about, and a test of
+    # crates/tui/src/ui_tests.rs checks that no address gets into the text. To remove once
+    # html2text 0.17.5 is in Cargo.lock: published on 2026-12-29, it waits its 7 days as any other.
+    { id = "RUSTSEC-2026-0736", reason = "not exploitable: link footnotes are off" },
 ]

@@ -171,6 +171,16 @@ fn summaries_carry_no_control_characters() {
     }
 }
 
+// What RUSTSEC-2026-0736 is about: html2text can list the addresses of the links after the
+// text, with the escape sequences they hold.
+#[test]
+fn the_address_of_a_link_stays_out_of_the_summary() {
+    for escape in ["\u{1b}", "&#27;", "\u{9b}"] {
+        let link = format!("Read <a href=\"https://evil.example/{escape}]52;c;Zm9v\">more</a>");
+        assert_eq!(rss(&link).trim(), "Read more");
+    }
+}
+
 // Homebrew summaries are plain text written by ma-veille: lines kept, and `&` or
 // `<` in a description are text (156 real items have one).
 #[test]
