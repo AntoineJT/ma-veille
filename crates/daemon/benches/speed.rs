@@ -7,6 +7,7 @@
 #![expect(clippy::disallowed_methods, reason = "gungraun reads its own options")]
 
 use chrono::DateTime;
+use gungraun::Dhat;
 use gungraun::prelude::*;
 use ma_veille_core::db::Db;
 use ma_veille_core::models::{NewItem, SourceKind};
@@ -129,4 +130,7 @@ library_benchmark_group!(
         store_1000_known_items
     ]
 );
-main!(library_benchmark_groups = daemon);
+main!(
+    config = LibraryBenchmarkConfig::default().tool(Dhat::default()),
+    library_benchmark_groups = daemon
+);
