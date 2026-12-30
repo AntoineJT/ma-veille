@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! How much work the TUI does with a large database, in instructions rather than seconds:
-//! the count is the same on a busy machine. Linux only, as it runs under valgrind.
+//! the count is the same on a busy machine. The memory asked for is counted too: in total,
+//! as the peak DHAT gives is that of the whole process, its setup included. Linux only, as it runs under valgrind.
 //! `.github/workflows/program-sizes.yml` compares it on each pull request.
 
 #![expect(clippy::unwrap_used, reason = "a benchmark that fails is a panic")]
@@ -13,6 +14,7 @@
 use std::hint::black_box;
 
 use chrono::{DateTime, TimeDelta, Utc};
+use gungraun::Dhat;
 use gungraun::prelude::*;
 use ma_veille_core::db::Db;
 use ma_veille_core::look::ThemeMode;
@@ -132,4 +134,7 @@ library_benchmark_group!(
         filter_the_list
     ]
 );
-main!(library_benchmark_groups = tui);
+main!(
+    config = LibraryBenchmarkConfig::default().tool(Dhat::default()),
+    library_benchmark_groups = tui
+);

@@ -1,8 +1,8 @@
-name: Program sizes and speed
+name: Program sizes, memory and speed
 
-# How a pull request changes the size of the programs a user downloads, on each system, and
-# the work they do: tables in one comment, rewritten at each push. It informs and blocks
-# nothing.
+# How a pull request changes the size of the programs a user downloads, on each system, the
+# memory they take and the work they do: tables in one comment, rewritten at each push. It
+# informs and blocks nothing.
 
 on:
   pull_request:
@@ -11,6 +11,7 @@ on:
       - .cargo/**
       - Cargo.toml
       - Cargo.lock
+      - tests/memory.py
       - .github/workflows/program-sizes.yml
 
 # Every job declares the permissions it needs; a job that forgets gets none,
@@ -44,20 +45,27 @@ jobs:
       - name: Build both versions and measure them
         shell: bash
         run: |
-          exe=''
-          if [ "$RUNNER_OS" = Windows ]; then exe=.exe; fi
+          exe='' python=python3
+          if [ "$RUNNER_OS" = Windows ]; then exe=.exe python=python; fi
+          cp tests/memory.py "$RUNNER_TEMP" # the same for both versions
           for version in after before; do
             if [ "$version" = before ]; then git checkout --quiet --detach HEAD^1; fi
             cargo build --release --locked --bin ma-veille --bin ma-veille-daemon
             for program in ma-veille ma-veille-daemon; do
               echo "$SYSTEM $version $program $(($(wc -c < "target/release/$program$exe")))" >> "sizes-$SYSTEM.txt"
             done
+            # Windows ends its lines with a carriage return.
+            "$python" "$RUNNER_TEMP/memory.py" target/release > memory.txt &&
+              tr -d '\r' < memory.txt | sed "s/^/$SYSTEM $version /" >> "memory-$SYSTEM.txt" ||
+              echo "::warning::The memory of the version $version could not be measured"
           done
           cat "sizes-$SYSTEM.txt"
       - uses: actions/upload-artifact@v7
         with:
           name: sizes-${{ env.SYSTEM }}
-          path: sizes-${{ env.SYSTEM }}.txt
+          path: |
+            sizes-${{ env.SYSTEM }}.txt
+            memory-${{ env.SYSTEM }}.txt
           retention-days: 1
 
   measure-windows:
@@ -74,8 +82,8 @@ jobs:
       SYSTEM: macOS
     steps: *measure-steps
 
-  # The work is counted in instructions, which valgrind gives nearly the same at each run
-  # whatever else the machine does, unlike a duration.
+  # The work is counted in instructions and in memory asked for, which valgrind gives nearly
+  # the same at each run whatever else the machine does, unlike a duration.
   speed:
     runs-on: ubuntu-26.04
     permissions: *read-only
@@ -98,7 +106,11 @@ jobs:
             local version=$1
             cargo bench --locked --bench speed -- --parallel --output-format=json > "$version.jsonl" &&
               jq -r --arg version "$version" '
-                "\($version) \(.package_dir) \(.function_name) \(.profiles[0].data.total.metrics.Ir.values.new)"
+                "\($version) \(.package_dir) \(.function_name) " + (
+                  .profiles[].data.total.metrics
+                  | (.Ir // empty | "instructions \(.values.new)"),
+                    (.TotalBytes // empty | "allocated \(.values.new)")
+                )
               ' "$version.jsonl" >> speed.txt
           }
           measure after
@@ -138,7 +150,8 @@ jobs:
         run: |
           # In a stack, github.base_ref names main and not the pull request below.
           BASE=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json baseRefName --jq .baseRefName)
-          touch measures/sizes-none.txt measures/speed.txt # for what is not measured yet
+          # For what is not measured yet.
+          touch measures/sizes-none.txt measures/memory-none.txt measures/speed.txt
           cat measures/sizes-*.txt | jq -nRr --arg base "$BASE" '
             def digits: tostring | if length < 2 then "0" + . else . end;
             def mb: (. / 10000 | round) | "\(. / 100 | floor).\(. % 100 | digits) MB";
@@ -159,27 +172,50 @@ jobs:
               (("ma-veille", "ma-veille-daemon") as $program
                 | "| `\($program)` | \([.[$program][("macOS", "Linux", "Windows")] | cell] | join(" | ")) |")
           ' > table.md
+          cat measures/memory-*.txt | jq -nRr '
+            def signed: if . > 0 then "+\(.)" else "\(.)" end;
+            def mb: . / 100000 | round / 10;
+            # The same version differs by as much from one run to the next.
+            def noise: if . == ["ma-veille", "rest"] then 1 else 5 end;
+            def cell($noise):
+              if .before == null or .after == null then "not measured yet"
+              else (.after - .before) as $change
+                | ($change / .before * 1000 | round / 10) as $percent
+                | "\(.after | mb) MB (" + (if ($percent | fabs) < $noise then "=)"
+                    else "**\($change | mb | signed) MB**, \($percent | signed)%)" end)
+              end;
+            reduce (inputs
+              | capture("^(?<system>macOS|Linux|Windows) (?<version>before|after) (?<program>ma-veille(-daemon)?) (?<moment>rest|peak) (?<bytes>[1-9][0-9]*)$")
+            ) as $line ({}; .[$line.program][$line.moment][$line.system][$line.version] = ($line.bytes | tonumber))
+            | "\n### Memory\n\nOnce merged, with 10,000 items. `=`: less than 1% for `ma-veille` at rest, 5% for the others, as they change by that much from one start to the next.\n",
+              "| Program | macOS | Linux | Windows |",
+              "|---|---|---|---|",
+              (("ma-veille", "ma-veille-daemon") as $program
+                | (["rest", "at rest"], ["peak", "at most"]) as [$moment, $name]
+                | ([$program, $moment] | noise) as $noise
+                | "| `\($program)`, \($name) | \([.[$program][$moment][("macOS", "Linux", "Windows")] | cell($noise)] | join(" | ")) |")
+          ' >> table.md
           cat measures/speed.txt | jq -nRr '
             def signed: if . > 0 then "+\(.)" else "\(.)" end;
             def millions: . / 100000 | round / 10;
-            def cell:
+            def cell($unit):
               if .after == null then "gone"
-              elif .before == null then "\(.after | millions) M (new)"
+              elif .before == null then "\(.after | millions) \($unit) (new)"
               else (.after - .before) as $change
                 | ($change / .before * 1000 | round / 10) as $percent
-                | "\(.after | millions) M (" + (if $percent == 0 then "=)"
-                    else "**\($change | millions | signed) M**, \($percent | signed)%)" end)
+                | "\(.after | millions) \($unit) (" + (if $percent == 0 then "=)"
+                    else "**\($change | millions | signed) \($unit)**, \($percent | signed)%)" end)
               end;
             reduce (inputs
-              | capture("^(?<version>before|after) crates/(?<crate>tui|daemon) (?<work>[a-z0-9_]{1,40}) (?<count>[1-9][0-9]*)$")
-            ) as $line ({}; .[$line.crate][$line.work][$line.version] = ($line.count | tonumber))
+              | capture("^(?<version>before|after) crates/(?<crate>tui|daemon) (?<work>[a-z0-9_]{1,40}) (?<what>instructions|allocated) (?<count>[1-9][0-9]*)$")
+            ) as $line ({}; .[$line.crate][$line.work][$line.what][$line.version] = ($line.count | tonumber))
             | if . == {} then "\nThe speed is not measured yet."
-              else "\n### Speed\n\nInstructions run, once merged: the fewer, the faster.\n",
-                "| Program | Work | Linux |",
-                "|---|---|---|",
+              else "\n### Work\n\nOn Linux, once merged. The fewer instructions, the faster. The memory asked for counts what is given back along the way: it is more than what the program takes at once.\n",
+                "| Program | Work | Instructions | Memory asked for |",
+                "|---|---|---|---|",
                 ((["tui", "ma-veille"], ["daemon", "ma-veille-daemon"]) as [$crate, $program]
                   | .[$crate] // {} | to_entries[]
-                  | "| `\($program)` | \(.key | gsub("_"; " ")) | \(.value | cell) |")
+                  | "| `\($program)` | \(.key | gsub("_"; " ")) | \(.value.instructions | cell("M")) | \(.value.allocated | cell("MB")) |")
               end
           ' >> table.md
           cat table.md >> "$GITHUB_STEP_SUMMARY"
