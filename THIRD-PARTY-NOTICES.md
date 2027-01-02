@@ -124,6 +124,10 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 | [is_terminal_polyfill](https://github.com/polyfill-rs/is_terminal_polyfill) | MIT OR Apache-2.0 |
 | [itertools](https://github.com/rust-itertools/itertools) | MIT OR Apache-2.0 |
 | [itoa](https://github.com/dtolnay/itoa) | MIT OR Apache-2.0 |
+| [jiff](https://github.com/BurntSushi/jiff) | Unlicense OR MIT |
+| [jiff-core](https://github.com/BurntSushi/jiff) | Unlicense OR MIT |
+| [jiff-tzdb](https://github.com/BurntSushi/jiff) | Unlicense OR MIT |
+| [jiff-tzdb-platform](https://github.com/BurntSushi/jiff) | Unlicense OR MIT |
 | [jobserver](https://github.com/rust-lang/jobserver-rs) | MIT OR Apache-2.0 |
 | [kasuari](https://github.com/ratatui/kasuari) | MIT OR Apache-2.0 |
 | [libc](https://github.com/rust-lang/libc) | MIT OR Apache-2.0 |
@@ -269,10 +273,6 @@ cargo about generate THIRD-PARTY-NOTICES.md.hbs -o THIRD-PARTY-NOTICES.md
 | [windows-strings](https://github.com/microsoft/windows-rs) | MIT OR Apache-2.0 |
 | [windows-sys](https://github.com/microsoft/windows-rs) | MIT OR Apache-2.0 |
 | [windows-sys](https://github.com/microsoft/windows-rs) | MIT OR Apache-2.0 |
-| [windows-sys](https://github.com/microsoft/windows-rs) | MIT OR Apache-2.0 |
-| [windows-targets](https://github.com/microsoft/windows-rs) | MIT OR Apache-2.0 |
-| [windows_x86_64_gnu](https://github.com/microsoft/windows-rs) | MIT OR Apache-2.0 |
-| [windows_x86_64_msvc](https://github.com/microsoft/windows-rs) | MIT OR Apache-2.0 |
 | [winnow](https://github.com/winnow-rs/winnow) | MIT |
 | [writeable](https://github.com/unicode-org/icu4x) | Unicode-3.0 |
 | [xterm-color](https://github.com/tautropfli/terminal-colorsaurus) | MIT OR Apache-2.0 |
@@ -3668,10 +3668,6 @@ Used by:
 - [windows-strings](https://github.com/microsoft/windows-rs)
 - [windows-sys](https://github.com/microsoft/windows-rs)
 - [windows-sys](https://github.com/microsoft/windows-rs)
-- [windows-sys](https://github.com/microsoft/windows-rs)
-- [windows-targets](https://github.com/microsoft/windows-rs)
-- [windows_x86_64_gnu](https://github.com/microsoft/windows-rs)
-- [windows_x86_64_msvc](https://github.com/microsoft/windows-rs)
 
 ```text
 MIT License
@@ -4018,6 +4014,10 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 Used by:
 
 - [aho-corasick](https://github.com/BurntSushi/aho-corasick)
+- [jiff-core](https://github.com/BurntSushi/jiff)
+- [jiff-tzdb-platform](https://github.com/BurntSushi/jiff)
+- [jiff-tzdb](https://github.com/BurntSushi/jiff)
+- [jiff](https://github.com/BurntSushi/jiff)
 - [memchr](https://github.com/BurntSushi/memchr)
 - [walkdir](https://github.com/BurntSushi/walkdir)
 
@@ -4234,6 +4234,38 @@ SOFTWARE.
 
 Used by:
 
+- [quick-xml](https://github.com/tafia/quick-xml)
+
+```text
+The MIT License (MIT)
+
+Copyright (c) 2016 Johann Tuffe
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+```
+### MIT License
+
+Used by:
+
 - [ratatui-core](https://github.com/ratatui/ratatui)
 - [ratatui-crossterm](https://github.com/ratatui/ratatui)
 - [ratatui-widgets](https://github.com/ratatui/ratatui)
@@ -4357,38 +4389,6 @@ HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
 WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
-
-```
-### MIT License
-
-Used by:
-
-- [quick-xml](https://github.com/tafia/quick-xml)
-
-```text
-The MIT License (MIT)
-
-Copyright (c) 2016 Johann Tuffe
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
 
 ```
 ### MIT License
