@@ -1456,7 +1456,7 @@ checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
 name = "ma-veille-core"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "chrono",
  "directories",
@@ -1469,7 +1469,7 @@ dependencies = [
 
 [[package]]
 name = "ma-veille-daemon"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1488,7 +1488,7 @@ dependencies = [
 
 [[package]]
 name = "ma-veille-tui"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "anstyle-lossy",
  "anyhow",
