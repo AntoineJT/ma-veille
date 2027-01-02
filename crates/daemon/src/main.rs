@@ -6,10 +6,7 @@ mod rss;
 
 use anyhow::{Context, Result};
 use config_watch::ConfigWatch;
-use ma_veille_core::{
-    config::{self, Config},
-    db::Db,
-};
+use ma_veille_core::{config::Config, db::Db, paths};
 use tokio::sync::watch;
 
 #[tokio::main]
@@ -20,7 +17,7 @@ async fn main() -> Result<()> {
     eprintln!("[daemon] Starting ma-veille daemon");
 
     // Watched before it is read, so that no change falls between the two.
-    let config_path = config::config_path().context("Could not determine config directory")?;
+    let config_path = paths::config_path().context("Could not determine config directory")?;
     let mut config_watch = ConfigWatch::start(&config_path);
     let config = match &mut config_watch {
         Some(watch) => watch.valid_config()?,

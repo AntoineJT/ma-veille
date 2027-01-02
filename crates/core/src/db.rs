@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use chrono::{TimeZone, Utc};
-use directories::ProjectDirs;
 use rusqlite::{Connection, Result, params};
 use std::collections::{BTreeSet, HashMap};
 use std::io;
 use std::path::PathBuf;
 
 use crate::models::{Item, NewItem, brew_guid};
+use crate::paths::db_path;
 
 /// Why the database cannot be used at all. Once open, its errors are SQLite's own.
 #[derive(Debug, thiserror::Error)]
@@ -314,10 +314,6 @@ impl DaemonDb<'_> {
 /// 0.6.0 or an older version stored it.
 fn stored_title(title: String) -> Option<String> {
     Some(title).filter(|title| !title.is_empty() && title != "(no title)")
-}
-
-pub fn db_path() -> Option<PathBuf> {
-    ProjectDirs::from("", "", "ma-veille").map(|dirs| dirs.data_local_dir().join("ma-veille.db"))
 }
 
 impl Db {

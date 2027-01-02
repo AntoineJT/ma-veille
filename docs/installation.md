@@ -191,7 +191,7 @@ The config file goes in `%APPDATA%\ma-veille\config\`, and the database in `%LOC
 
 ## Trying the latest changes
 
-After a merge into `main`, both programs are built for macOS (Apple silicon), Linux (x86-64) and Windows (x86-64), and kept for 30 days. They use the same config and database as an installed copy, so stop its daemon first: `brew services stop ma-veille`.
+After a merge into `main`, both programs are built for macOS (Apple silicon), Linux (x86-64) and Windows (x86-64), and kept for 30 days. They use the same config and database as an installed copy, so stop its daemon first: `brew services stop ma-veille`. To try them apart instead, with their own feeds and items, [give them another folder](configuration.md).
 
 With [GitHub's command line](https://cli.github.com), signed in, download the latest ones that passed every check into a new folder, and run them from there. On Linux, replace `ma-veille-macos-arm64` with `ma-veille-linux-x86_64`:
 

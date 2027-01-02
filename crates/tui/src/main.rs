@@ -13,6 +13,7 @@ use anyhow::{Context, Result, anyhow};
 use ma_veille_core::{
     config::{self, Config, ConfigError, FeedConfig},
     db::Db,
+    paths,
 };
 use ma_veille_tui::{
     app::{App, Reload},
@@ -30,7 +31,7 @@ fn main() -> Result<()> {
     // Before the config and the database: --version and --help need neither.
     clap::command!("ma-veille").get_matches();
 
-    let config_path = config::config_path().context("Could not determine config directory")?;
+    let config_path = paths::config_path().context("Could not determine config directory")?;
     let config = Config::load().map_err(|e| match e {
         ConfigError::Mistake(where_and_what) => anyhow!("config.toml: {where_and_what}"),
         e => e.into(),

@@ -6,9 +6,8 @@
 //! `directories` resolves the config, database and Homebrew cache underneath it and
 //! nothing touches the developer's own data.
 //!
-//! Windows gives these folders through its API, whatever the environment says. There the
-//! tests use the real ones, so they are ignored by default and run in the CI only, on a
-//! machine thrown away afterwards: one at a time, each deleting what it made (`Home`).
+//! Windows gives these folders through its API, whatever `HOME` says: there, the tests name
+//! theirs with `MA_VEILLE_HOME`.
 
 #![expect(
     clippy::unwrap_used,
@@ -21,7 +20,6 @@ use std::net::TcpListener;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
-use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 /// How long to wait for a line to appear on the daemon's stderr.
@@ -105,66 +103,15 @@ impl Drop for Daemon {
 }
 
 /// Where the daemon looks for its config under `home`: `directories`' convention for
-/// the OS, which `start_daemon` keeps from being moved elsewhere by `XDG_*`.
+/// the OS, which `start_daemon` keeps from being moved elsewhere by `XDG_*`, or on Windows
+/// the folder `start_daemon` names.
 fn config_dir(home: &Path) -> std::path::PathBuf {
     if cfg!(windows) {
-        windows_folder("APPDATA").join("config")
+        home.join("ma-veille")
     } else if cfg!(target_os = "macos") {
         home.join("Library/Application Support/ma-veille")
     } else {
         home.join(".config/ma-veille")
-    }
-}
-
-/// ma-veille's own folder in the one Windows names `variable`.
-fn windows_folder(variable: &str) -> std::path::PathBuf {
-    let parent = std::env::var_os(variable).expect("a variable Windows always sets");
-    Path::new(&parent).join("ma-veille")
-}
-
-/// The user's folder the daemon runs with: a temporary one, except on Windows, where it is
-/// the real one, held by one test at a time and emptied of ma-veille's folders at the end.
-struct Home {
-    dir: tempfile::TempDir,
-    _alone: Option<MutexGuard<'static, ()>>,
-}
-
-const WINDOWS_FOLDERS: [&str; 2] = ["APPDATA", "LOCALAPPDATA"];
-
-impl Home {
-    fn new() -> Self {
-        static REAL_FOLDERS: Mutex<()> = Mutex::new(());
-        let alone = cfg!(windows).then(|| {
-            // A failed test must not fail the next ones.
-            let alone = REAL_FOLDERS.lock().unwrap_or_else(PoisonError::into_inner);
-            assert!(
-                std::env::var_os("GITHUB_ACTIONS").is_some(),
-                "this test uses and deletes the real ma-veille folders: it runs in the CI only"
-            );
-            for folder in WINDOWS_FOLDERS.map(windows_folder) {
-                assert!(!folder.exists(), "{} already exists", folder.display());
-            }
-            alone
-        });
-        Self {
-            dir: tempfile::tempdir().expect("temp home"),
-            _alone: alone,
-        }
-    }
-
-    fn path(&self) -> &Path {
-        self.dir.path()
-    }
-}
-
-impl Drop for Home {
-    fn drop(&mut self) {
-        // `_alone` is set only once the folders were seen not to exist.
-        if self._alone.is_some() {
-            for folder in WINDOWS_FOLDERS.map(windows_folder) {
-                let _ = std::fs::remove_dir_all(folder);
-            }
-        }
     }
 }
 
@@ -178,9 +125,9 @@ fn brew_api_dir(home: &Path) -> std::path::PathBuf {
     }
 }
 
-/// Creates a [`Home`] containing `config.toml` with the given body.
-fn home_with_config(config: &str) -> Home {
-    let home = Home::new();
+/// Creates a temporary home containing `config.toml` with the given body.
+fn home_with_config(config: &str) -> tempfile::TempDir {
+    let home = tempfile::tempdir().expect("temp home");
     let config_dir = config_dir(home.path());
     std::fs::create_dir_all(&config_dir).unwrap();
     std::fs::write(config_dir.join("config.toml"), config).unwrap();
@@ -217,6 +164,7 @@ fn daemon_command(home: &Path) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_ma-veille-daemon"));
     command
         .env("HOME", home)
+        .env_remove("MA_VEILLE_HOME")
         // On Linux these would place the config, the database and the cache
         // outside the temporary HOME (a CI runner sets XDG_CONFIG_HOME).
         .env_remove("XDG_CONFIG_HOME")
@@ -225,6 +173,9 @@ fn daemon_command(home: &Path) -> Command {
         .env_remove("HOMEBREW_CACHE")
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
+    if cfg!(windows) {
+        command.env("MA_VEILLE_HOME", config_dir(home));
+    }
     command
 }
 
@@ -240,7 +191,6 @@ fn feed_entry(port: u16) -> String {
 
 /// The nominal path: feeds present in `config.toml` at startup are polled.
 #[test]
-#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn daemon_polls_feeds_present_at_startup() {
     let (port, fetched) = spawn_feed_server();
     let home = home_with_config(&format!(
@@ -255,10 +205,30 @@ fn daemon_polls_feeds_present_at_startup() {
         .expect("daemon never fetched a feed that was configured at startup");
 }
 
+/// `MA_VEILLE_HOME` holds the config and the database, and the usual folders stay unused.
+#[test]
+fn daemon_keeps_its_files_in_the_folder_it_is_given() {
+    let (port, fetched) = spawn_feed_server();
+    let home = tempfile::tempdir().expect("temp home");
+    let folder = tempfile::tempdir().expect("temp folder");
+    std::fs::write(
+        folder.path().join("config.toml"),
+        format!("{NO_FEED}{}", feed_entry(port)),
+    )
+    .unwrap();
+
+    let _daemon = start(daemon_command(home.path()).env("MA_VEILLE_HOME", folder.path()));
+
+    fetched
+        .recv_timeout(FETCH_TIMEOUT)
+        .expect("the config of the given folder was not read");
+    assert!(folder.path().join("ma-veille.db").exists());
+    assert_eq!(std::fs::read_dir(home.path()).unwrap().count(), 0);
+}
+
 /// With nothing to do — no feeds, no brew — the daemon must still stay up, because
 /// the config watcher can hand it work at any moment.
 #[test]
-#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn daemon_stays_alive_with_no_feeds_and_brew_disabled() {
     let home = home_with_config("[app]\npoll_interval_secs = 3600\n\n[brew]\nenabled = false\n");
 
@@ -310,7 +280,6 @@ fn daemon_stays_alive_with_brew_enabled() {
 /// including through the TUI's `+` modal, was written to `config.toml` and never
 /// fetched until the daemon was restarted.
 #[test]
-#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn daemon_polls_a_feed_added_after_starting_with_none() {
     let (port, fetched) = spawn_feed_server();
     // A fresh install: no feeds at all. The long poll interval means any fetch we
@@ -344,10 +313,9 @@ fn daemon_polls_a_feed_added_after_starting_with_none() {
 /// woke the poller into fetching every feed, whatever `poll_interval_secs` said —
 /// and since storing what it fetched is such a write, it never stopped.
 #[test]
-#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn daemon_ignores_other_files_next_to_a_config_created_after_start() {
     let (port, fetched) = spawn_feed_server();
-    let tmp = Home::new();
+    let tmp = tempfile::tempdir().expect("temp home");
     // Canonical, as a real HOME is: FSEvents reports /private/var/… for the temp dir's
     // /var/… path, and a directory watched through the symlink would see no event.
     let home = tmp.path().canonicalize().unwrap();
@@ -402,7 +370,7 @@ fn daemon_ignores_other_files_next_to_a_config_created_after_start() {
 #[cfg(unix)]
 fn daemon_reloads_a_symlinked_config() {
     let (port, fetched) = spawn_feed_server();
-    let tmp = Home::new();
+    let tmp = tempfile::tempdir().expect("temp home");
     let home = tmp.path().canonicalize().unwrap();
     let config_dir = config_dir(&home);
     std::fs::create_dir_all(&config_dir).unwrap();
@@ -437,10 +405,9 @@ fn daemon_reloads_a_symlinked_config() {
 /// the first feed is added. The daemon failed to watch it and gave up, so that feed was
 /// never fetched.
 #[test]
-#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn daemon_polls_a_feed_added_when_the_config_directory_did_not_exist() {
     let (port, fetched) = spawn_feed_server();
-    let home = Home::new();
+    let home = tempfile::tempdir().expect("temp home");
 
     let mut daemon = start_daemon(home.path());
     daemon
@@ -487,7 +454,6 @@ const NO_FEED: &str = "[app]\npoll_interval_secs = 3600\n\n[brew]\nenabled = fal
 /// Regression: on Linux a watched file is followed, not its name: once an editor had
 /// replaced `config.toml`, the daemon watched the deleted one and saw no later change.
 #[test]
-#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn daemon_sees_every_save_that_replaces_the_config() {
     let home = home_with_config(NO_FEED);
     assert_every_replacement_is_seen(home.path(), &config_file(home.path()));
@@ -497,7 +463,7 @@ fn daemon_sees_every_save_that_replaces_the_config() {
 #[test]
 #[cfg(unix)]
 fn daemon_sees_every_save_that_replaces_a_symlinked_config() {
-    let home = Home::new();
+    let home = tempfile::tempdir().expect("temp home");
     let dotfiles = home.path().join("dotfiles");
     std::fs::create_dir_all(&dotfiles).unwrap();
     std::fs::create_dir_all(config_dir(home.path())).unwrap();
@@ -510,7 +476,6 @@ fn daemon_sees_every_save_that_replaces_a_symlinked_config() {
 /// A config that cannot be read, half typed say, must not stop the daemon nor its watch: once
 /// repaired, it is reloaded.
 #[test]
-#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn daemon_reloads_a_config_repaired_after_a_mistake() {
     let home = home_with_config(NO_FEED);
     let config = config_file(home.path());
@@ -538,7 +503,6 @@ const MISTAKE: &str = "[[feeds]]\nname = \"A\"\nurl = \"http://127.0.0.1/rss?tok
 
 /// Regression: the log quoted the faulty line, the token of a private feed included.
 #[test]
-#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn a_config_mistake_is_logged_without_quoting_the_file() {
     let home = home_with_config(NO_FEED);
     let mut daemon = start_daemon(home.path());
@@ -568,7 +532,6 @@ fn wait_for_line(log: &Receiver<String>, text: &str) {
 
 /// Regression: only `--version` was looked at, so `--help` or a typo started the daemon.
 #[test]
-#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn an_unknown_option_is_refused() {
     let home = home_with_config(NO_FEED);
     let mut daemon = start_daemon_with(home.path(), &["--bogus"]);
@@ -581,15 +544,12 @@ fn an_unknown_option_is_refused() {
 
 /// The user has to know which file to repair or to delete.
 #[test]
-#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn a_damaged_database_is_named() {
     let home = home_with_config(NO_FEED);
-    let folder = if cfg!(windows) {
-        windows_folder("LOCALAPPDATA").join("data")
-    } else if cfg!(target_os = "macos") {
-        config_dir(home.path())
-    } else {
+    let folder = if cfg!(target_os = "linux") {
         home.path().join(".local/share/ma-veille")
+    } else {
+        config_dir(home.path())
     };
     std::fs::create_dir_all(&folder).unwrap();
     std::fs::write(folder.join("ma-veille.db"), "not a database").unwrap();
@@ -604,7 +564,6 @@ fn a_damaged_database_is_named() {
 /// Regression: a mistake in `config.toml` stopped the daemon when it started, while it only
 /// logs one made later.
 #[test]
-#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn daemon_started_with_a_config_mistake_waits_for_its_repair() {
     let home = home_with_config("[app]\npoll_interval_secs = \n");
     let mut daemon = start_daemon(home.path());
@@ -628,7 +587,6 @@ fn daemon_started_with_a_config_mistake_waits_for_its_repair() {
 /// Regression: every save of `config.toml` made the daemon fetch every feed again, a change
 /// of theme included.
 #[test]
-#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn a_config_change_that_leaves_the_feeds_alone_fetches_nothing() {
     let (port, fetched) = spawn_feed_server();
     let text = format!("{NO_FEED}{}", feed_entry(port));
@@ -839,7 +797,6 @@ fn the_cache_is_followed_where_homebrew_cache_says() {
 /// Regression: `poll_interval_secs = 0` was taken as is, and `sleep(0)` returns at
 /// once: the daemon fetched every feed in a tight loop, hammering the servers.
 #[test]
-#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn a_zero_poll_interval_does_not_fetch_in_a_loop() {
     let (port, fetched) = spawn_feed_server();
     let home = home_with_config(&format!(
@@ -861,7 +818,6 @@ fn a_zero_poll_interval_does_not_fetch_in_a_loop() {
 /// only `Fetch error: <parse error>`, naming neither the feed nor the status. The
 /// User-Agent also stayed `ma-veille/0.1` whatever the version.
 #[test]
-#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn a_feed_error_names_the_feed_and_the_status() {
     let (port, requests) = spawn_server("404 Not Found", "<html>gone</html>");
     let home = home_with_config(&format!(
@@ -887,7 +843,6 @@ fn a_feed_error_names_the_feed_and_the_status() {
 
 /// Regression: a feed whose server cannot be reached was logged without the reason.
 #[test]
-#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn an_unreachable_feed_is_logged_with_the_reason() {
     // Nothing listens on port 1, and the system never hands it out: a port freed for this
     // test went to the feed server of another one.
@@ -903,7 +858,6 @@ fn an_unreachable_feed_is_logged_with_the_reason() {
 /// Regression: what was fetched while an editor saved config.toml was dropped, as the file is
 /// empty for a moment.
 #[test]
-#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn a_feed_fetched_while_the_config_is_being_saved_is_stored() {
     let (port, asked, answer) = spawn_slow_feed_server();
     let config = format!("{NO_FEED}{}", feed_entry(port));
@@ -944,7 +898,6 @@ fn spawn_slow_feed_server() -> (u16, Receiver<()>, mpsc::Sender<()>) {
 /// A feed removed while it is being fetched must stay without its items: the TUI may have
 /// just deleted them, as the user asked.
 #[test]
-#[cfg_attr(windows, ignore = "uses the real folders: CI only")]
 fn a_feed_removed_while_it_is_fetched_stores_nothing() {
     const OTHER_FEED: &str = r#"<rss version="2.0"><channel><title>Kept</title>
         <item><title>Kept</title><guid>kept-1</guid></item></channel></rss>"#;
